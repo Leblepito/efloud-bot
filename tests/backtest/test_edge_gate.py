@@ -276,15 +276,13 @@ def test_commission_sensitivity_recomputes_r_at_005_and_007():
     out = run_gate(spec, [_result(_edge_set(), 0.05)], [_result(_baseline(), 0.05)])
     rates = {r["commission_pct"]: r for r in out["by_commission"]}
     assert set(rates) == {0.05, 0.07}
-    t = _edge_set()[0]
-    extra = 0.02 / 100 * t["size"] * (t["entry"] + t["exit"])
     d = rates[0.05]["info"]["mean_net_r"] - rates[0.07]["info"]["mean_net_r"]
     assert d == pytest.approx(np.mean([0.02 / 100 * x["size"] * (x["entry"] + x["exit"])
                                        / (abs(x["entry"] - x["sl"]) * x["size"])
                                        for x in _edge_set()]))
-    assert extra > 0
-    assert out["verdict"] == ("GO" if all(r["verdict"] == "GO" for r in rates.values())
-                              else "NO-GO")
+    assert d > 0
+    assert [rates[p]["verdict"] for p in (0.05, 0.07)] == ["GO", "GO"]
+    assert out["verdict"] == "GO"
 
 
 def test_cli_exit_codes(tmp_path):
@@ -422,3 +420,10 @@ def test_cli_missing_entry_time_exits_3(tmp_path):
     base = _write(tmp_path, "b.json", _result(_baseline()))
     assert main(["--spec", str(spec), "--baseline", str(base),
                  "--candidate", str(cand)]) == EXIT_ERROR
+
+
+def test_report_shows_dirty_tree():
+    cand = _result(_edge_set())
+    cand["provenance"]["git"]["dirty"] = True
+    out = run_gate(SPEC, [cand], [_result(_baseline())])
+    assert out["git_sha"] == ["abc", "abc+dirty"]

@@ -290,7 +290,8 @@ def run_gate(spec: dict, candidate: list[dict], baseline: list[dict], *,
                        oos_start=spec["oos_start"], k=k, window_days=window_days,
                        same_window=len(set(windows)) == 1, samples=samples, seed=seed)
         by_rate.append({"commission_pct": pct, **res})
-    shas = sorted({str((r.get("provenance") or {}).get("git", {}).get("sha")) for r in results})
+    gits = [(r.get("provenance") or {}).get("git") or {} for r in results]
+    shas = sorted({str(g.get("sha")) + ("+dirty" if g.get("dirty") else "") for g in gits})
     return {
         "verdict": "GO" if all(x["verdict"] == "GO" for x in by_rate) else "NO-GO",
         "verdict_adr_as_written": ("GO" if all(x["verdict_adr_as_written"] == "GO"
