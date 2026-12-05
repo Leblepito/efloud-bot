@@ -1,14 +1,14 @@
 # engine/edge_costs.py
-"""Cost netting for shadow edge in R-units. Fees+funding+slippage subtracted from raw R."""
+"""Cost netting for shadow edge in R-units: the canonical cost model.
 
-def net_r(direction, entry, sl, raw_r, holding_hours, funding_pct_sum,
-          taker_rate=0.0004, slippage_r=0.05):
-    risk = abs(float(entry) - float(sl))
-    if risk == 0:
-        return raw_r
-    entry = float(entry)
-    fee_price = 2.0 * taker_rate * entry
-    fee_r = fee_price / risk
-    funding_price = float(funding_pct_sum) * entry
-    funding_r = (funding_price / risk) * (1.0 if direction == "LONG" else -1.0)
-    return raw_r - fee_r - funding_r - float(slippage_r)
+bt-09 (audit 2026-12-05 M6 / C12): this module used to hold its own
+``net_r`` (2 x taker on the entry, a flat 0.05 R slippage, a signed real-funding
+sum), a fourth cost model that read the forward shadow ~0.15-0.2 R/trade better
+than the offline backtest on the same trades. It now re-exports the one
+canonical model (``backtest/costs.py``, parameters from the config
+``backtest:`` block) so the forward and offline legs of the ADR-0011 gate are
+netted identically. Measurement only: no order path imports this module.
+"""
+from backtest.costs import CostModel, cost_model_from_config, trade_net_r
+
+__all__ = ["CostModel", "cost_model_from_config", "trade_net_r"]

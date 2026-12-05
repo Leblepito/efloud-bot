@@ -63,7 +63,8 @@ def race_sl_tp(rec, bars, fill_ts, horizon_ms):
         hit = _touch(rec.direction, b, rec.sl, rec.tp1)
         if hit == "sl":
             return {"outcome": "sl", "hypo_r_raw": -1.0, "mfe_r": mfe, "mae_r": mae,
-                    "bars_to_resolve": n, "ts_resolved": b["ts"]}
+                    "bars_to_resolve": n, "ts_resolved": b["ts"],
+                    "exit_legs": [(rec.sl, 1.0, "SL", b["ts"])]}
         if hit == "tp":
             return _resolve_tp(rec, bars, b, n, risk, mfe, mae, horizon_ms, fill_ts)
     # no hit within horizon -> carry the accumulated excursions so the timeout
@@ -74,20 +75,25 @@ def _resolve_tp(rec, bars, tp1_bar, n, risk, mfe, mae, horizon_ms, fill_ts):
     rr1 = (rec.tp1 - rec.emitted_entry) / risk if rec.direction == "LONG" else (rec.emitted_entry - rec.tp1) / risk
     if rec.exit_model == "single_target" or rec.tp2 is None:
         return {"outcome": "tp1", "hypo_r_raw": rr1, "mfe_r": mfe, "mae_r": mae,
-                "bars_to_resolve": n, "ts_resolved": tp1_bar["ts"]}
+                "bars_to_resolve": n, "ts_resolved": tp1_bar["ts"],
+                "exit_legs": [(rec.tp1, 1.0, "TP", tp1_bar["ts"])]}
     rr2 = (rec.tp2 - rec.emitted_entry) / risk if rec.direction == "LONG" else (rec.emitted_entry - rec.tp2) / risk
     after = [b for b in bars if b["ts"] > tp1_bar["ts"] and b["ts"] <= fill_ts + horizon_ms]
     runner = 0.0
+    # bt-09: the runner leg for the canonical cost model. No touch within the
+    # horizon is booked as break-even (gross runner 0) at the last bar seen.
+    runner_leg = (None, 0.5, "BE", after[-1]["ts"] if after else tp1_bar["ts"])
     for b in after:
         h2 = _touch(rec.direction, b, rec.emitted_entry, rec.tp2)
         if h2 == "tp":
-            runner = rr2; break
+            runner = rr2; runner_leg = (rec.tp2, 0.5, "TP", b["ts"]); break
         if h2 == "sl":
-            runner = 0.0; break
+            runner = 0.0; runner_leg = (None, 0.5, "BE", b["ts"]); break
     blended = 0.5 * rr1 + 0.5 * runner
     out = "tp2" if runner == rr2 else "tp1"
     return {"outcome": out, "hypo_r_raw": blended, "mfe_r": mfe, "mae_r": mae,
-            "bars_to_resolve": n, "ts_resolved": tp1_bar["ts"]}
+            "bars_to_resolve": n, "ts_resolved": tp1_bar["ts"],
+            "exit_legs": [(rec.tp1, 0.5, "TP", tp1_bar["ts"]), runner_leg]}
 
 def resolve_signal(rec, bars, smc_version, max_horizon_hours, fill_window_bars=8):
     horizon_ms = int(max_horizon_hours * 3600 * 1000)
@@ -104,14 +110,15 @@ def resolve_signal(rec, bars, smc_version, max_horizon_hours, fill_window_bars=8
             "ts_filled": fill["ts_filled"], "bars_to_fill": fill["bars_to_fill"],
             "hypo_r_gross": raced["hypo_r_raw"], "mfe_r": raced["mfe_r"], "mae_r": raced["mae_r"],
             "bars_to_resolve": raced["bars_to_resolve"], "ts_resolved": raced["ts_resolved"],
-            "resolved_at_granularity": "1m"}
+            "resolved_at_granularity": "1m", "exit_legs": raced["exit_legs"]}
 
 # ---------------------------------------------------------------------------
 # Task 4 — Resolver orchestration: fetch abstraction, cost netting, heartbeat
 # ---------------------------------------------------------------------------
 import json, time, logging
 from pathlib import Path
-from engine.edge_costs import net_r
+import pandas as pd
+from engine.edge_costs import trade_net_r
 
 log = logging.getLogger("efloud.signal_resolver")
 
@@ -165,12 +172,9 @@ def resolve_open_signals(ledger, fetcher, cfg):
             if int(time.time() * 1000) < rec.ts_emitted + horizon_ms:
                 counters["still_open"] += 1
                 continue  # not finalized — retried next pass
+        legs = patch.pop("exit_legs", None)
         if patch.get("hypo_r_gross") is not None:
-            ts_res = patch.get("ts_resolved", until)
-            hold_h = max((ts_res - rec.ts_emitted) / 3_600_000.0, 0.0)
-            funding = fetcher.funding_sum(rec.symbol, rec.ts_emitted, ts_res)
-            patch["hypo_r_net"] = net_r(rec.direction, rec.emitted_entry, rec.sl,
-                                        patch["hypo_r_gross"], hold_h, funding)
+            patch["hypo_r_net"] = _canonical_net_r(rec, patch, legs, cfg.get("costs"))
         ledger.update_resolution(rec.signal_id, **patch)
         st = patch["status"]
         if st == "resolved":
@@ -188,6 +192,27 @@ def resolve_open_signals(ledger, fetcher, cfg):
     _maybe_alert(cfg, counters)
     # threshold echoed so the scheduler wrapper can derive ok (item D)
     return {**counters, "fetch_fail_alert_pct": cfg["fetch_fail_alert_pct"]}
+
+def _canonical_net_r(rec, patch, legs, costs):
+    """bt-09 (audit 2026-12-05 M6 / C12): NET R under the canonical cost model
+    (``backtest/costs.py``, the config ``backtest:`` block) the offline backtest
+    uses, so the forward and offline legs of the ADR-0011 gate net identically.
+
+    Entry = ``emitted_entry`` (the basis of ``hypo_r_gross``), opened at the
+    fill time; funding is the config's symmetric per-stamp drag, not the real
+    funding sum. No ``costs`` -> ``None`` (no NET without the canonical model).
+    """
+    if costs is None or not legs:
+        return None
+    return trade_net_r(rec.direction, rec.emitted_entry, rec.sl,
+                       [(px, frac, leg, _ms_ts(ts)) for px, frac, leg, ts in legs],
+                       _ms_ts(patch["ts_filled"]), costs)
+
+
+def _ms_ts(ms):
+    """Epoch ms -> naive-UTC timestamp (the backtest's bar-index convention)."""
+    return pd.Timestamp(int(ms), unit="ms")
+
 
 def _write_heartbeat(cfg, counters):
     state_dir = Path(cfg.get("state_dir", "./state"))
@@ -299,6 +324,9 @@ def main(cfg_path="configs/config.phase2_1k.yaml"):
     from engine.signal_ledger import ledger_enabled
     if not ledger_enabled(cfg):
         return {"skipped": "signal_ledger disabled (config/env)"}
+    # bt-09: canonical cost model, fail-closed (no backtest: block -> raises)
+    from engine.edge_costs import cost_model_from_config
+    cfg["costs"] = cost_model_from_config(cfg_all)
     ledger = SignalLedger(Path(cfg["state_dir"]) / "signal_ledger.jsonl")
     fetcher = _FetcherAdapter(OHLCVFetcher())
     return resolve_open_signals(ledger, fetcher, cfg)

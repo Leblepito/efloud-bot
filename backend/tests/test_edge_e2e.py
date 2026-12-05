@@ -7,7 +7,13 @@ consumable by edge_metrics.aggregate and edge_report.build_report.
 from engine.signal_ledger import SignalLedger
 from engine.edge_metrics import aggregate
 from scripts.routines.resolve_signals import resolve_open_signals
+from backtest.slippage import SlippageConfig
+from engine.edge_costs import CostModel
 from scripts.routines.edge_report import build_report
+
+# bt-09: NET R needs the canonical cost model (config backtest: block values)
+COSTS = CostModel(commission_pct=0.07, funding_pct_per_8h=0.01,
+                  slippage=SlippageConfig(0.02, 0.10, 0.05))
 
 
 class FakeFetcher:
@@ -34,7 +40,7 @@ def _sig(symbol, brk_ts):
 def _cfg(tmp_path):
     return {"resolution_tf": "1m", "max_horizon_hours": 48, "max_symbols": 25,
             "fetch_fail_alert_pct": 20, "smc_version": "v1", "fill_window_bars": 8,
-            "state_dir": str(tmp_path)}
+            "state_dir": str(tmp_path), "costs": COSTS}
 
 
 def test_full_chain_record_resolve_aggregate_report(tmp_path):

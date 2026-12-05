@@ -3,6 +3,12 @@ import json
 from pathlib import Path
 from engine.signal_ledger import SignalLedger
 from scripts.routines.resolve_signals import resolve_open_signals
+from backtest.slippage import SlippageConfig
+from engine.edge_costs import CostModel
+
+# bt-09: NET R needs the canonical cost model (config backtest: block values)
+COSTS = CostModel(commission_pct=0.07, funding_pct_per_8h=0.01,
+                  slippage=SlippageConfig(0.02, 0.10, 0.05))
 
 class FakeFetcher:
     """Mirrors the resolver-facing interface: fetch_bars + funding_sum (the real
@@ -28,7 +34,7 @@ def _bars():
 def _cfg(tmp_path):
     return {"resolution_tf":"1m","max_horizon_hours":48,"max_symbols":25,
             "fetch_fail_alert_pct":20,"smc_version":"v1","fill_window_bars":8,
-            "state_dir": str(tmp_path)}
+            "state_dir": str(tmp_path), "costs": COSTS}
 
 def test_resolves_and_nets_costs(tmp_path):
     led = SignalLedger(tmp_path / "sig.jsonl"); sid = led.record_signal(**BASE)
@@ -54,3 +60,12 @@ def test_heartbeat_written(tmp_path):
     resolve_open_signals(led, f, _cfg(tmp_path))
     hb = Path(tmp_path) / "signal_resolver_heartbeat.json"
     assert hb.exists() and json.loads(hb.read_text())["scanned"] == 1
+
+def test_no_cost_model_leaves_net_unset(tmp_path):
+    """bt-09: without the canonical cost model there is no NET (fail-closed)."""
+    led = SignalLedger(tmp_path / "sig.jsonl"); sid = led.record_signal(**BASE)
+    cfg = _cfg(tmp_path); cfg.pop("costs")
+    resolve_open_signals(led, FakeFetcher({"T/USDT": _bars()}), cfg)
+    rec = [r for r in led.all_signals() if r.signal_id == sid][0]
+    assert rec.status == "resolved" and rec.hypo_r_gross is not None
+    assert rec.hypo_r_net is None
