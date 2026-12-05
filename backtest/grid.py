@@ -64,6 +64,14 @@ class GridRunner:
 
     Each completed config's result is saved to `{output_dir}/configs/{hash}.json` atomically.
     Re-running with the same configs skips already-completed ones.
+
+    DEAD CODE MARK (audit 2026-12-05 L13 / MS-07; kept, not deleted, per CLAUDE.md):
+    resume is unreachable from the CLI (``cmd_grid`` makes a fresh uuid dir per
+    call). Called programmatically on a reused dir it is also wrong: an
+    ``{"error": ...}`` result is cached as complete, the file name hashes the
+    worker payload while the stored ``config_hash`` hashes the config, and
+    ``run()`` returns every ``*.json`` in the dir (other windows included).
+    Fix these before relying on resume.
     """
 
     def __init__(self, output_dir: Path | str):

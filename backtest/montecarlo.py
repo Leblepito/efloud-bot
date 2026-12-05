@@ -13,6 +13,13 @@ that risk:
     the one realized ordering).
 
 Pure functions, no I/O. Randomness is seeded for reproducibility.
+
+UNUSED MARK (audit 2026-12-05 L13 / MS-08; kept, not deleted, per CLAUDE.md):
+nothing calls these helpers and no test covers them. Before wiring any of them
+into a gate: ``_percentile`` is index-based (p05 of 100 values picks the 6th,
+about one rank optimistic) and the bootstrap is i.i.d., which ignores the
+serial correlation and cross-symbol overlap of real trades (use a block
+bootstrap by day). Not part of the ADR-0011 gate.
 """
 from __future__ import annotations
 

@@ -339,6 +339,9 @@ def cmd_grid(args):
     results = runner.run(cfgs, run_one_fn=_grid_run_one, workers=args.workers)
 
     # Rank by sharpe-like (descending); skip results with errors
+    # Audit 2026-12-05 L13 / MS-07: per-trade sharpe_like with no minimum n and
+    # no OOS ranks few-trade luck first. This ranking is exploration only, never
+    # a gate (the gate is scripts/edge_gate.py, ADR-0011).
     ranked = sorted(
         (r for r in results if "error" not in r),
         key=lambda r: r.get("sharpe_like", 0),
