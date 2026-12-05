@@ -42,7 +42,7 @@ Market data fetch/cache + timeframe profiles
 Paths: `data/`
 Downstream consumers: backend-api, backtest, orchestrator, routines, scripts-misc, smc-v2, social-pipeline
 Regression acceptance command: `python scripts/regression_ledger.py run data`
-Mapped tests: 13
+Mapped tests: 12
 
 <details><summary>test files</summary>
 
@@ -52,7 +52,6 @@ Mapped tests: 13
 - `backend/tests/test_tf_normalization.py`
 - `backend/tests/test_timeframe_profiles.py`
 - `tests/backtest/test_balance_ledger.py`
-- `tests/backtest/test_canonical_cost.py`
 - `tests/backtest/test_entry_fill.py`
 - `tests/backtest/test_exit_authority.py`
 - `tests/backtest/test_live_parity.py`
@@ -383,7 +382,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 102
+Mapped tests: 101
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -446,7 +445,6 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_trade_journal_wiring.py`
 - `tests/backtest/test_balance_ledger.py`
 - `tests/backtest/test_breaker_sim_time.py`
-- `tests/backtest/test_canonical_cost.py`
 - `tests/backtest/test_cost_model.py`
 - `tests/backtest/test_entry_fill.py`
 - `tests/backtest/test_exit_authority.py`
@@ -652,7 +650,7 @@ Scheduled routines (breaker/margin watch, reports, digests)
 Paths: `scripts/routines/`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run routines`
-Mapped tests: 22
+Mapped tests: 21
 
 <details><summary>test files</summary>
 
@@ -665,7 +663,6 @@ Mapped tests: 22
 - `backend/tests/test_routines_registered.py`
 - `backend/tests/test_telegram_digest.py`
 - `backend/tests/test_timeout_panel_seam.py`
-- `tests/backtest/test_canonical_cost.py`
 - `tests/routines/test_alert.py`
 - `tests/routines/test_base.py`
 - `tests/routines/test_breaker_watch.py`
@@ -726,9 +723,9 @@ Note: Pine compile itself is manual (TradingView MCP `pine_smart_compile`, 0 err
 NET-cost backtest harness (drives the live SafeOrchestrator)
 
 Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`
-Downstream consumers: orchestrator, scripts-misc, smc-v2
+Downstream consumers: scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run backtest`
-Mapped tests: 30
+Mapped tests: 24
 Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 
 <details><summary>test files</summary>
@@ -744,13 +741,8 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 - `backend/tests/test_backtest_metrics_tp2_optional.py`
 - `backend/tests/test_backtest_sim_time.py`
 - `backend/tests/test_backtest_social_tags.py`
-- `backend/tests/test_edge_costs.py`
-- `backend/tests/test_edge_e2e.py`
 - `backend/tests/test_evaluate_backtest_gates.py`
-- `backend/tests/test_resolve_open_signals.py`
 - `tests/backtest/test_balance_ledger.py`
-- `tests/backtest/test_canonical_cost.py`
-- `tests/backtest/test_compare_live_basis.py`
 - `tests/backtest/test_cost_model.py`
 - `tests/backtest/test_edge_gate.py`
 - `tests/backtest/test_entry_fill.py`
@@ -762,7 +754,6 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_fvg_entry.py`
 - `tests/test_backtest_max_hold.py`
-- `tests/tools/test_fvg_offline_replay.py`
 
 </details>
 
@@ -913,7 +904,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 57
+Mapped tests: 56
 
 <details><summary>test files</summary>
 
@@ -945,7 +936,6 @@ Mapped tests: 57
 - `backend/tests/test_timeframe_profiles.py`
 - `backend/tests/test_trade_journal_wiring.py`
 - `tests/backtest/test_balance_ledger.py`
-- `tests/backtest/test_canonical_cost.py`
 - `tests/backtest/test_cost_model.py`
 - `tests/backtest/test_entry_fill.py`
 - `tests/backtest/test_exit_authority.py`
