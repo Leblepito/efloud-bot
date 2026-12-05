@@ -102,17 +102,21 @@ def _misaligned():
 
 
 def test_every_symbol_sees_the_entry_bar_of_the_cycle_timestamp(monkeypatch, cfg):
-    """H2 repro: entry_offset_h == 0 on every cycle, for every symbol."""
+    """H2 repro: every symbol's last entry bar is the cycle's decision bar.
+
+    bt-07 / L5: ``now`` is that bar's CLOSE (live calls run_cycle just after the
+    candle closes), so now == e_last + one entry bar on every cycle."""
     data, clock = _misaligned()
     _, rec = _run(monkeypatch, cfg, data)
-    offset_h = (rec["e_last"] - rec["now"]).dt.total_seconds() / 3600
-    assert (offset_h == 0).all(), rec[offset_h != 0].groupby("symbol").size().to_dict()
+    bar = pd.Timedelta(minutes=15)
+    aligned = rec["now"] == rec["e_last"] + bar
+    assert aligned.all(), rec[~aligned].groupby("symbol").size().to_dict()
     counts = rec.groupby("symbol").size().to_dict()
     # a symbol with no bar at the cycle timestamp sits that cycle out
     assert counts == {"AAA/USDT": ENTRY - WARM,
                       "BBB/USDT": ENTRY - LATE,
                       "CCC/USDT": ENTRY - WARM - (GAP.stop - GAP.start)}
-    assert rec[rec.symbol == "BBB/USDT"]["now"].min() == clock[LATE]
+    assert rec[rec.symbol == "BBB/USDT"]["e_last"].min() == clock[LATE]
 
 
 def test_late_listed_trade_holding_time_is_its_own_bars(monkeypatch, cfg):

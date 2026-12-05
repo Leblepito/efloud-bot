@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+import pandas as pd
+
 
 def _run(cmd: list[str]) -> str:
     """Run a command, return stdout stripped, or empty string on failure."""
@@ -70,3 +72,48 @@ def capture_provenance(run_dir: Path | str, *, allow_dirty: bool = True) -> dict
             (run_dir / "provenance_diff.patch").write_text(diff)
 
     return prov
+
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def git_state() -> dict:
+    """SHA and dirty flag of the repo the backtest code lives in (not the cwd)."""
+    git = ["git", "-C", str(_REPO_ROOT)]
+    return {"sha": _run(git + ["rev-parse", "HEAD"]),
+            "dirty": bool(_run(git + ["status", "--porcelain"]))}
+
+
+def run_manifest(*, args, config_path, data: dict, start_ms: int, end_ms: int,
+                 result: dict) -> dict:
+    """bt-07 / M11 (audit 2026-12-05 MS-06): what a run needs to be re-run.
+
+    Deterministic by design (no wall clock, no host): window, config file hash,
+    per symbol/TF the exact frames the engine was given (first/last bar, rows,
+    sha256), the resolved cost + slippage parameters and the code's git state.
+    Two runs on the same code, config, cache content and ``--end`` produce the
+    same block. ``provenance.json`` keeps the wall-clock environment record.
+    """
+    from data.cache import hash_dataframe  # lazy: keeps this module light
+
+    frames = {
+        sym: {tf: {"min_ts": str(df.index[0]) if len(df) else None,
+                   "max_ts": str(df.index[-1]) if len(df) else None,
+                   "rows": int(len(df)),
+                   "sha256": hash_dataframe(df)}
+              for tf, df in sorted(tfs.items())}
+        for sym, tfs in sorted(data.items())
+    }
+    return {
+        "window": {"start": str(pd.Timestamp(start_ms, unit="ms")),
+                   "end": str(pd.Timestamp(end_ms, unit="ms")),
+                   "period_days": int(getattr(args, "period_days", 0) or 0)},
+        "config": {"path": str(config_path),
+                   "sha256": hashlib.sha256(Path(config_path).read_bytes()).hexdigest()},
+        "data": frames,
+        "costs": {"commission_pct": result.get("commission_pct"),
+                  "funding_pct_per_8h": result.get("funding_pct_per_8h"),
+                  "slippage": result.get("slippage")},
+        "git": git_state(),
+        "args": {k: v for k, v in sorted(vars(args).items()) if k != "func"},
+    }

@@ -8,8 +8,10 @@
 ## 1. Ön koşullar
 
 1. **Temiz git ağacı.** Her koşu `provenance.json` yazar (`git_sha`, `git_dirty`; `backtest/reproducibility.py:29-56`).
-   `grid` kirli ağaçta reddeder (`backtest/cli.py:193`); `single` / `portfolio` koşar ama `git_dirty: true` işaretler —
-   kirli ağaçtan çıkan sonuç kapı kanıtı sayılmaz.
+   `grid` kirli ağaçta reddeder (`backtest/cli.py: cmd_grid`); `single` / `portfolio` koşar ama `git_dirty: true`
+   işaretler (`provenance.json` ve `result.json` → `provenance.git.dirty`) — kirli ağaçtan çıkan sonuç kapı kanıtı
+   sayılmaz. CLI'da ayrı bir "kapı modu" bayrağı yoktur; bu kural rapor kontrolüyle uygulanır (`git.dirty: false`
+   olmayan `result.json` kapıya girmez).
 2. **Config.** Canlı mid profil: `configs/config.phase2_1k.yaml`. Varyant için config'in bir kopyası veya `grid`
    spec'i kullanılır; canlı config dosyası değiştirilmez.
 3. **Maliyet bloğu.** Config'te `backtest:` bloğu olmalı (`commission_pct`, `funding_pct_per_8h`; isteğe bağlı
@@ -28,26 +30,36 @@
 
 ## 2. Sabit pencere ucu
 
-CLI'da pencere-sonu argümanı **yok**: pencere `[şimdi − period-days, şimdi]` olarak duvar saatinden hesaplanır
-(`backtest/cli.py:34-35`). Cache periyot sonundan 2×TF'den fazla gerideyse `STALE CACHE` uyarısı basılır ama koşu
-durmaz (`backtest/cli.py:45-61`). `--end` eklenene kadar (GATED Ö4) kural:
+Her koşu komutu `--end` (UTC; saat dilimsiz değer UTC sayılır, ör. `2026-11-20` veya `2026-11-20T00:00`) alır;
+pencere `[end − period-days, end]`'dir (`backtest/cli.py: _end_ms`, `_window`). Yalnız `end`'e kadar **kapanmış**
+barlar yüklenir, yani cache sonradan tazelense de aynı `--end` aynı veriyi verir. `--end` verilmezse uç duvar
+saatidir (eski davranış); kapı koşusunda `--end` **zorunlu kabul edilir** ve bütün kollar aynı `--end` ile koşulur.
+Cache `--end`'e kadar uzanmıyorsa `STALE CACHE` uyarısı basılır (koşu durmaz); bu durumda gerçek uç
+`result.json` → `provenance.data.<sembol>.<tf>.max_ts`'dir ve rapor bunu yazar.
 
-- Bir karşılaştırmanın **bütün kolları aynı gün, aynı cache ile** koşulur; arada prefetch yapılmaz.
-- Rapor; koşu tarihini (UTC), her sembol/TF için cache `max_ts`'ini ve `provenance.json` `git_sha`'sını yazar.
-- `STALE CACHE` uyarısı görüldüyse gerçek pencere sonu `max_ts`'dir; rapor bunu belirtir.
-- Farklı günlerde koşulmuş iki sonuç doğrudan karşılaştırılmaz.
+`result.json` deterministik bir `provenance` bloğu taşır (`backtest/reproducibility.py: run_manifest`; bt-07,
+audit 2026-12-05 M11): `window` (start/end/period_days), `config` (yol + sha256), `data` (sembol/TF başına motora
+verilen çerçevenin ilk/son barı, satır sayısı, sha256), `costs` (komisyon, funding, slipaj), `git` (kodun
+repo'sunun sha/dirty'si; cwd değil) ve CLI `args`. Aynı kod + config + cache içeriği + `--end` → bayt-bayt aynı
+`result.json` (işlem `id`'si sıralı `bt-00001…`, `opened_at`/`closed_at` sim zamanı). Duvar saati / host / pip
+kaydı `provenance.json`'da kalır. Kanıt: `tests/backtest/test_reproducibility.py`.
+
+Simülasyon saati (bt-07 / L5): `run_cycle`'a `now` olarak karar barının **kapanışı** verilir (canlı, mum kapandıktan
+~2 sn sonra koşar); `run_cycle` içinde açılan pozisyonun `sim_opened_at`'i de bu kapanıştır. Backtest rejim
+modelini repo'daki `state/regime_model_weights.json`'a yazmaz ve ondan okumaz; koşunun geçici state dizinini
+kullanır (bt-07 / L4).
 
 ## 3. Koşu
 
 ```bash
 # Sembol başına ayrı koşu (önerilen kapı koşusu); her biri ayrı süreç
-python -m backtest.cli single --symbol BTC/USDT --period-days 180 \
+python -m backtest.cli single --symbol BTC/USDT --period-days 180 --end <YYYY-MM-DD> \
   --config configs/config.phase2_1k.yaml --balance <bakiye>
 # Portföy etkileşimi (exposure tavanı, eşzamanlı pozisyon) gerekiyorsa
-python -m backtest.cli portfolio --symbols BTC/USDT,ETH/USDT,… --period-days 180 \
+python -m backtest.cli portfolio --symbols BTC/USDT,ETH/USDT,… --period-days 180 --end <YYYY-MM-DD> \
   --config configs/config.phase2_1k.yaml --balance <bakiye>
 # Parametre taraması (seri; varsayılan --workers 1)
-python -m backtest.cli grid --grid <grid.yaml> --symbols BTC/USDT,… --period-days 180
+python -m backtest.cli grid --grid <grid.yaml> --symbols BTC/USDT,… --period-days 180 --end <YYYY-MM-DD>
 ```
 
 - **Sembol başına ayrı koşu:** `single` her sembol için ayrı bir süreçte (ayrı terminal / arka plan işi) başlatılır.
@@ -104,7 +116,8 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer).
 ## 5. Rapor (zorunlu satırlar)
 
 ```text
-Pencere: <başlangıç> → <bitiş> (UTC; koşu tarihi <gün>; cache max_ts <…>)   git SHA: <provenance.git_sha>
+Pencere: <provenance.window.start> → <provenance.window.end> (--end; UTC)   git SHA: <provenance.git.sha> (dirty: false)
+Config sha256: <provenance.config.sha256>   Veri: <provenance.data sembol/TF max_ts + sha256>
 Config: <yol> (+ varyant farkı)   Bakiye: <--balance>   Semboller: <liste>
 Maliyet: komisyon %<commission_pct>/bacak, funding %<funding_pct_per_8h>/8h damga başına, slipaj giriş/SL/TP
          %<result.json slippage> (backtest: bloğu; SL/TP varsayım); limit giriş varsayımı: <yok | yalnız giriş bacağı maker>
