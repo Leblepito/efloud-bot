@@ -85,7 +85,11 @@ def test_absent_slippage_keys_keep_defaults():
 # ------------------------------------------------------- scripted-run harness
 
 class _OpenAt(SafeOrchestrator):
-    """run_cycle replaced by one scripted LONG open at ``OPEN_TS`` (decision bar)."""
+    """run_cycle replaced by one scripted LONG open when ``now == OPEN_TS``.
+
+    bt-07 / L5: ``now`` is the decision bar's CLOSE, i.e. the fill time, so
+    ``OPEN_TS`` is the trade's ``sim_opened_at`` (decision bar = OPEN_TS - 15m).
+    """
     OPEN_TS: pd.Timestamp = T0
     SPEC: dict = {}
 
@@ -113,9 +117,10 @@ def _scripted_run(monkeypatch, *, open_ts, max_hold_h, cfg=None, df=None,
 def test_slippage_keys_reach_fills(monkeypatch):
     cfg = _cfg()
     cfg["backtest"].update({"entry_slip_pct": 0.02, "sl_slip_pct": 0.3})
-    r = _scripted_run(monkeypatch, cfg=cfg, open_ts="2026-01-03 06:45", max_hold_h=2)
+    r = _scripted_run(monkeypatch, cfg=cfg, open_ts="2026-01-03 07:00", max_hold_h=2)
     custom = bt_slippage.slippage_from_config(cfg)
     t = r["trades"][0]
+    assert t["sim_opened_at"] == "2026-01-03 07:00:00"
     assert t["entry"] == pytest.approx(adverse_fill(100.0, "LONG", "entry", custom))
     # max-hold close is a market exit on the SL leg
     assert t["exit"] == pytest.approx(adverse_fill(100.0, "LONG", "SL", custom))
@@ -148,17 +153,20 @@ def test_funding_notional_uses_remaining_size_after_partials():
 
 def test_two_hour_trade_crossing_0800_pays_funding(monkeypatch):
     # decision bar 06:45 -> fill at its close 07:00; max-hold 2 h closes at 09:00
-    r = _scripted_run(monkeypatch, open_ts="2026-01-03 06:45", max_hold_h=2)
+    r = _scripted_run(monkeypatch, open_ts="2026-01-03 07:00", max_hold_h=2)
     t = r["trades"][0]
+    assert (t["sim_opened_at"], t["sim_closed_at"]) == ("2026-01-03 07:00:00", "2026-01-03 09:00:00")
     assert t["exit_reason"] == "MANUAL"
     assert t["funding"] == pytest.approx(0.0001 * t["entry"] * 1.0, abs=1e-6)
     assert r["total_funding"] == pytest.approx(t["funding"], abs=1e-4)  # rounded to 4 dp
 
 
 def test_trade_between_stamps_pays_no_funding(monkeypatch):
-    # fill 00:15, max-hold 7.5 h closes at 07:45: no 00/08/16 stamp in between
-    r = _scripted_run(monkeypatch, open_ts="2026-01-04 00:00", max_hold_h=7.5)
-    assert r["trades"][0]["exit_reason"] == "MANUAL"
+    # decision bar 00:00 -> fill 00:15, max-hold 7.5 h closes at 07:45: no 00/08/16 stamp in between
+    r = _scripted_run(monkeypatch, open_ts="2026-01-04 00:15", max_hold_h=7.5)
+    t = r["trades"][0]
+    assert (t["sim_opened_at"], t["sim_closed_at"]) == ("2026-01-04 00:15:00", "2026-01-04 07:45:00")
+    assert t["exit_reason"] == "MANUAL"
     assert r["total_funding"] == 0.0
 
 
@@ -168,9 +176,10 @@ def test_funding_after_tp1_partial_is_on_remaining_notional(monkeypatch):
     # TP1 fills in the 07:30 bar (before 08:00); price then holds above break-even
     df.iloc[k, :4] = [100.5, 101.5, 100.5, 100.8]
     df.iloc[k + 1:, :4] = 100.8
-    r = _scripted_run(monkeypatch, df=df, open_ts="2026-01-03 06:45", max_hold_h=2,
+    r = _scripted_run(monkeypatch, df=df, open_ts="2026-01-03 07:00", max_hold_h=2,
                       tp1=101.0, tp2=300.0)
     t = r["trades"][0]
+    assert t["sim_opened_at"] == "2026-01-03 07:00:00"
     assert t["funding"] == pytest.approx(0.0001 * t["entry"] * 0.5, abs=1e-6)
 
 
