@@ -143,8 +143,9 @@ python scripts/edge_gate.py --spec <spec.yaml> --candidate <aday result.json …
   --baseline <baz result.json …> --json <verdict.json>
 ```
 
-Çıkış kodu 0 GO, 1 NO-GO, 3 girdi hatası (brüt koşu, farklı komisyon oranları, `provenance.window` yok, R'si
-tanımsız işlem, spec eksik). Sabit seçimler (ADR metnindeki boşluklar; `scripts/edge_gate.py` docstring):
+Çıkış kodu 0 GO, 1 NO-GO, 3 girdi hatası (brüt koşu, funding'siz koşu, dosyalar arasında farklı komisyon / funding /
+slippage, bir kolda aynı sembol birden fazla dosyada (çift sayım), `provenance.window` yok, R'si ya da
+`sim_opened_at`'i tanımsız işlem, spec eksik; tz'li `oos_start` UTC'ye çevrilir). Sabit seçimler (ADR metnindeki boşluklar; `scripts/edge_gate.py` docstring):
 bütün sonuç dosyalarının işlemleri **havuzlanır** (R bakiyeden bağımsız); PF ve sembol pozitifliği **R** cinsinden
 (sembol: pencere R toplamı > 0); IS/OOS **giriş zamanıyla** spec'teki `oos_start` tarihinde; "bazdan iyi" =
 havuzlanmış OOS ortalama NET R kesin büyük ve iki kol aynı pencerede; n ≥ 100 iki kolda da. ADR eşikleri değişmedi.

@@ -40,7 +40,9 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
    all result files pooled; IS/OOS split by **entry time** at a cut **date** registered in a spec before the runs;
    OOS PF in R on pooled OOS; a symbol is positive when its window sum of R > 0; "better than baseline" = pooled
    OOS mean NET R strictly higher, both arms on the identical window; n ≥ 100 per arm (both arms); gross runs and
-   zero-risk trades are input errors. ADR thresholds (180 d, 10 symbols, n ≥ 100, PF ≥ 1.30, ≥ 60 %) unchanged.
+   zero-risk trades are input errors, and so are runs without funding,
+   results with different commission / funding / slippage, a symbol in two files of one arm (double count) and
+   trades without an entry time. ADR thresholds (180 d, 10 symbols, n ≥ 100, PF ≥ 1.30, ≥ 60 %) unchanged.
 2. **Statistical safeguard — operator chooses one:**
    - **Option A — n ≥ 300 pooled OOS trades.** Per-variant false GO 5 % at zero edge, but it does not control
      the k-variant family: 22 / 40 / 64 % at k = 5 / 10 / 20. Simple, but weak once more than one variant is tried.

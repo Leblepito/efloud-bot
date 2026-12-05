@@ -314,3 +314,111 @@ def test_windows_must_match_between_arms():
     assert all(r["criteria"]["same_window"]["passed"] is False
                for r in out["by_commission"])
     assert out["verdict"] == "NO-GO"
+
+
+# ------------------------------------- review: cost comparability + double count
+
+SPEC = {"family": "F", "oos_start": CUT, "variants_tried": 1}
+
+
+def _split_by_symbol(trades, **kw):
+    return [_result([t for t in trades if t["symbol"] == s], **kw) for s in SYMS]
+
+
+@pytest.mark.parametrize("funding", [0.0, None, "missing"])
+def test_run_without_funding_is_not_gate_evidence(funding):
+    """Probe: funding_pct_per_8h = 0.0 in the candidate returned GO."""
+    cand = _result(_edge_set())
+    if funding == "missing":
+        del cand["funding_pct_per_8h"]
+    else:
+        cand["funding_pct_per_8h"] = funding
+    with pytest.raises(GateError, match="funding"):
+        run_gate(SPEC, [cand], [_result(_baseline())])
+
+
+def test_funding_must_match_across_all_results():
+    base = _result(_baseline())
+    base["funding_pct_per_8h"] = 0.02
+    with pytest.raises(GateError, match="funding"):
+        run_gate(SPEC, [_result(_edge_set())], [base])
+
+
+def test_slippage_must_match_between_arms():
+    """Probe: a baseline run at another slippage than the candidate returned GO."""
+    base = _result(_baseline())
+    base["slippage"] = {"entry_slip_pct": 0.0}
+    with pytest.raises(GateError, match="slippage"):
+        run_gate(SPEC, [_result(_edge_set())], [base])
+
+
+def test_slippage_must_match_within_an_arm():
+    cand = _split_by_symbol(_edge_set())
+    cand[3]["slippage"] = {"entry_slip_pct": 0.05}
+    with pytest.raises(GateError, match="slippage"):
+        run_gate(SPEC, cand, [_result(_baseline())])
+
+
+def test_same_result_twice_in_an_arm_is_rejected():
+    """Probe: one 60-trade file passed twice as --candidate gave n_trades = 120,
+    passed n >= 100 and printed 'ADR as written: GO'."""
+    one = _result(_edge_set(n=60))
+    with pytest.raises(GateError, match="more than one result file"):
+        run_gate(SPEC, [one, one], [_result(_baseline())])
+
+
+def test_symbol_in_two_baseline_files_is_rejected():
+    base = _result(_baseline())
+    with pytest.raises(GateError, match="more than one result file"):
+        run_gate(SPEC, [_result(_edge_set())], [base, base])
+
+
+def test_same_symbol_in_both_arms_is_allowed():
+    out = run_gate(SPEC, _split_by_symbol(_edge_set()), [_result(_baseline())])
+    assert out["verdict"] == "GO"
+
+
+# ------------------------------------------- review: input errors exit 3, not 1
+
+def test_tz_aware_cut_is_naive_utc():
+    """Probe: oos_start '2026-05-01T00:00:00Z' raised TypeError (exit 1)."""
+    aware = run_gate({**SPEC, "oos_start": "2026-05-01T00:00:00Z"},
+                     [_result(_edge_set())], [_result(_baseline())])
+    naive = run_gate(SPEC, [_result(_edge_set())], [_result(_baseline())])
+    assert aware["oos_start"] == naive["oos_start"] == "2026-05-01 00:00:00"
+    assert aware["by_commission"][0]["info"] == naive["by_commission"][0]["info"]
+    shifted = run_gate({**SPEC, "oos_start": "2026-05-01T03:00:00+03:00"},
+                       [_result(_edge_set())], [_result(_baseline())])
+    assert shifted["oos_start"] == "2026-05-01 00:00:00"
+
+
+def test_cli_tz_aware_cut_does_not_exit_no_go(tmp_path):
+    spec = _write(tmp_path, "spec.json", {**SPEC, "oos_start": "2026-05-01T00:00:00Z"})
+    cand = [_write(tmp_path, f"c{i}.json", r)
+            for i, r in enumerate(_split_by_symbol(_edge_set()))]
+    base = _write(tmp_path, "b.json", _result(_baseline()))
+    assert main(["--spec", str(spec), "--baseline", str(base),
+                 "--candidate", *map(str, cand)]) == EXIT_GO
+
+
+@pytest.mark.parametrize("opened", [None, "missing"])
+def test_trade_without_entry_time_is_an_error(opened):
+    """Probe: a trade with no sim_opened_at counted in n_trades and the symbol
+    sums but in neither IS nor OOS (n = 300, n_is + n_oos = 299)."""
+    bad = _trade(SYMS[0], "2026-02-01", 1.0)
+    if opened == "missing":
+        del bad["sim_opened_at"]
+    else:
+        bad["sim_opened_at"] = opened
+    with pytest.raises(GateError, match="sim_opened_at"):
+        _eval(_edge_set() + [bad])
+
+
+def test_cli_missing_entry_time_exits_3(tmp_path):
+    spec = _write(tmp_path, "spec.json", SPEC)
+    trades = _edge_set()
+    trades[0] = dict(trades[0], sim_opened_at=None)
+    cand = _write(tmp_path, "c.json", _result(trades))
+    base = _write(tmp_path, "b.json", _result(_baseline()))
+    assert main(["--spec", str(spec), "--baseline", str(base),
+                 "--candidate", str(cand)]) == EXIT_ERROR

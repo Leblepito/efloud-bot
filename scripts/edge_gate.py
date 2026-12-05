@@ -25,6 +25,10 @@ only makes the gate stricter; ``verdict_adr_as_written`` shows the ADR-only resu
 Commission sensitivity: every result is re-costed at 0.05 and 0.07 %/leg (and
 its recorded rate); the verdict is GO only if it is GO at every rate.
 
+Input errors (exit 3, fail-closed): gross or funding-less runs; commission, funding
+or slippage differing between any two result files; a symbol in two result files
+of one arm (double count); a trade with no R or no entry time.
+
 Exit codes: 0 GO, 1 NO-GO, 3 usage / input error.
 
 Usage:
@@ -106,7 +110,10 @@ def _frame(trades: list[dict]) -> pd.DataFrame:
         r = net_r(t)
         if r is None:
             raise GateError(f"trade with zero initial risk, R undefined: {t.get('id', t)}")
-        rows.append((t["symbol"], t.get("direction"), pd.Timestamp(t["sim_opened_at"]),
+        opened = pd.Timestamp(t.get("sim_opened_at"))
+        if pd.isna(opened):   # would count in n but in neither IS nor OOS
+            raise GateError(f"trade without sim_opened_at, IS/OOS undefined: {t.get('id', t)}")
+        rows.append((t["symbol"], t.get("direction"), opened,
                      r, float(t.get("pnl", 0.0) or 0.0)))
     return pd.DataFrame(rows, columns=["symbol", "direction", "opened", "r", "pnl"])
 
@@ -177,12 +184,16 @@ def _validate_spec(spec: dict) -> dict:
         if spec.get(key) in (None, ""):
             raise GateError(f"spec needs '{key}' (pre-registered before the runs)")
     try:
-        pd.Timestamp(spec["oos_start"])
+        cut = pd.Timestamp(spec["oos_start"])
     except (ValueError, TypeError) as e:
         raise GateError(f"spec oos_start is not a date: {spec['oos_start']!r}") from e
+    if pd.isna(cut):
+        raise GateError(f"spec oos_start is not a date: {spec['oos_start']!r}")
+    if cut.tzinfo is not None:   # trade times are naive UTC (backtest.cli _end_ms)
+        cut = cut.tz_convert("UTC").tz_localize(None)
     if int(spec["variants_tried"]) < 1:
         raise GateError("spec variants_tried must be >= 1")
-    return spec
+    return {**spec, "oos_start": str(cut)}
 
 
 def load_spec(path) -> dict:
@@ -225,6 +236,38 @@ def recost(trades: list[dict], recorded_pct: float, pct: float) -> list[dict]:
             for t in trades]
 
 
+def _check_costs(results: list[dict]) -> float:
+    """Every result must be NET (commission and funding > 0) at the same cost
+    model; returns the recorded commission %/leg."""
+    rates = {float(r.get("commission_pct") or 0.0) for r in results}
+    if any(x <= 0 for x in rates):
+        raise GateError("gross run (commission_pct <= 0) is not gate evidence")
+    if len(rates) != 1:
+        raise GateError(f"results use different commission rates: {sorted(rates)}")
+    funding = [r.get("funding_pct_per_8h") for r in results]
+    if any(f is None or float(f) <= 0 for f in funding):
+        raise GateError("run without funding (funding_pct_per_8h missing or <= 0) "
+                        "is not gate evidence")
+    if len({float(f) for f in funding}) != 1:
+        raise GateError(f"results use different funding rates: {sorted(set(map(float, funding)))}")
+    slippage = {json.dumps(r.get("slippage"), sort_keys=True) for r in results}
+    if len(slippage) != 1:
+        raise GateError(f"results use different slippage: {sorted(slippage)}")
+    return rates.pop()
+
+
+def _check_no_double_count(arm: list[dict], name: str) -> None:
+    """Windows are identical, so a symbol in two files of one arm is the same
+    trades counted twice (e.g. one file passed twice)."""
+    seen: dict = {}
+    for i, res in enumerate(arm):
+        for sym in {t.get("symbol") for t in res.get("trades", [])}:
+            if sym in seen:
+                raise GateError(f"{name} arm: symbol {sym} has trades in more than one "
+                                f"result file (#{seen[sym]} and #{i})")
+            seen[sym] = i
+
+
 def run_gate(spec: dict, candidate: list[dict], baseline: list[dict], *,
              samples: int = BOOTSTRAP_SAMPLES, seed: int = BOOTSTRAP_SEED) -> dict:
     """Full gate over loaded result dicts; GO only if GO at every cost level."""
@@ -232,12 +275,9 @@ def run_gate(spec: dict, candidate: list[dict], baseline: list[dict], *,
     results = candidate + baseline
     if not candidate:
         raise GateError("no candidate result files")
-    rates = {float(r.get("commission_pct") or 0.0) for r in results}
-    if any(x <= 0 for x in rates):
-        raise GateError("gross run (commission_pct <= 0) is not gate evidence")
-    if len(rates) != 1:
-        raise GateError(f"results use different commission rates: {sorted(rates)}")
-    recorded = rates.pop()
+    recorded = _check_costs(results)
+    _check_no_double_count(candidate, "candidate")
+    _check_no_double_count(baseline, "baseline")
     windows = [_window(r) for r in results]
     cand_windows = windows[:len(candidate)]
     window_days = min((pd.Timestamp(e) - pd.Timestamp(s)).days for s, e in cand_windows)
@@ -313,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         spec = load_spec(args.spec)
         out = run_gate(spec, [_load_json(p) for p in args.candidate],
                        [_load_json(p) for p in args.baseline])
-    except (GateError, OSError, ValueError, KeyError) as e:
+    except (GateError, OSError, ValueError, KeyError, TypeError) as e:
         print(f"edge_gate: error: {e}", file=sys.stderr)
         return EXIT_ERROR
     print(format_report(out))
