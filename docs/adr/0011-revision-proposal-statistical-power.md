@@ -1,0 +1,76 @@
+# ADR-0011 revision (PROPOSAL): gate computed in code, statistical power safeguards
+
+**Date**: 2026-12-05
+**Status**: proposed — needs operator approval. Until approved, `docs/adr/0011-edge-go-criteria.md` (accepted)
+stays the gate text; this document does not change it.
+**Deciders**: operator (approval pending), claude-code (proposal; audit 2026-12-05 bt-08)
+
+> **Operatör notu (TR):** ADR-0011 kapısı artık elle değil `scripts/edge_gate.py` ile hesaplanıyor. Script ADR
+> metnindeki serbest seçimleri sabitler (PF R cinsinden, havuzlanmış OOS, giriş zamanına göre önceden kayıtlı kesim
+> tarihi, sembol pozitifliği R toplamıyla). Ayrıca iki güvence ekler: güne göre kümelenmiş bootstrap alt sınırı
+> (OOS ortalama NET R > 0, tek yönlü %5/k) ve denenen varyant sayısı k ile düzeltme. Bu güvenceler kapıyı yalnız
+> **sıkılaştırır**; script ADR'nin yazıldığı haliyle hükmü de ayrıca basar (`verdict_adr_as_written`). Onay
+> istenen: §Decision'daki seçenek A veya B ve açık sorular.
+
+## Context
+
+Audit 2026-12-05 (`collab/outputs/claude-code/2026-12-05-backtest-correctness-audit.md`, findings H3, H4, M10,
+M12, M13; raw evidence `reports/audit-2026-12-05/`):
+
+- **H3 (MS-03)** — no code computed the ADR-0011 offline gate. The text leaves choices open that flip the
+  verdict: on 3000 bootstrap datasets built from the saved trade timing, PF in $ instead of R flipped 251 verdicts,
+  IS fraction 0.70 instead of 2/3 flipped 183, symbol positivity in $ instead of R flipped 64. Pooled vs
+  per-symbol, which time splits (entry or close), and how single-symbol runs (each at full balance) are pooled
+  are unspecified.
+- **H4 (MS-04)** — observed NET R sd ≈ 1.40. SE of mean R: n=100 → 0.140, n=300 → 0.081. At zero edge the
+  full gate as written passes 9.5 % (N=100), 8.5 % (N=150), 5.0 % (N=300) of variants; after k = 5 / 10 / 20
+  variants on the same window the chance that at least one passes is 39 / 63 / 86 % (N=100) and 22 / 40 / 64 %
+  (N=300). Power for a true +0.1 R edge is ~22 % at any N (true PF < 1.30); +0.2 R: 43 % (N=100), 54 % (N=300).
+  Forward n ≥ 30 with NET > 0 passes ~50 % at zero edge.
+- **M10 (MS-05)** — variant count understated (FVG gate reported 2 while 22–35 decision rows ran on overlapping
+  history); no pre-registration artifact for the split.
+- **M12 (MS-11)** — `backtest/` did not compute R; historical R numbers came from other harnesses and cost lines.
+- **M13 (MS-09)** — trades on the same day are not independent (132/137 saved trades fall on days with > 1
+  trade); the window was 87 % LONG; per-symbol n = 7–19.
+
+## Decision (proposed)
+
+1. **The gate is `scripts/edge_gate.py`** (exit 0 GO / 1 NO-GO / 3 input error). Fixed choices:
+   R = NET pnl / (|entry − initial sl| × size) (`backtest.metrics.net_r`; `result.json` `mean_net_R`); trades of
+   all result files pooled; IS/OOS split by **entry time** at a cut **date** registered in a spec before the runs;
+   OOS PF in R on pooled OOS; a symbol is positive when its window sum of R > 0; "better than baseline" = pooled
+   OOS mean NET R strictly higher, both arms on the identical window; n ≥ 100 per arm (both arms); gross runs and
+   zero-risk trades are input errors. ADR thresholds (180 d, 10 symbols, n ≥ 100, PF ≥ 1.30, ≥ 60 %) unchanged.
+2. **Statistical safeguard — operator chooses one:**
+   - **Option A — n ≥ 300 pooled OOS trades.** Per-variant false GO 5 % at zero edge, but it does not control
+     the k-variant family: 22 / 40 / 64 % at k = 5 / 10 / 20. Simple, but weak once more than one variant is tried.
+   - **Option B (recommended; implemented) — day-clustered bootstrap lower bound of pooled OOS mean NET R > 0 at
+     one-sided level 0.05 / k** (Bonferroni over the k variants of the family). Days are resampled whole (entry
+     UTC day), so same-day trades count as one cluster (M13). In the test simulation (zero edge, N = 150,
+     10 symbols, k = 5, 300 families; `tests/backtest/test_edge_gate.py`) the family-wise false GO is 2–3 %
+     with the safeguard against ~25 % for the ADR text alone. Plan for n ≥ 300 pooled OOS when the expected edge
+     is +0.2 R; smaller samples will mostly fail the bound.
+3. **Variant ledger (M10).** Every variant evaluated on a window / cache snapshot gets one row in
+   `docs/research/variant_ledger.jsonl` before it runs. A family = one window + data snapshot. k = max(spec
+   `variants_tried`, distinct ledger variants of the family). The spec (family, `oos_start`, `registered_at`,
+   `variants_tried`, `ledger`) is committed before the runs; the report prints it next to the runs' git SHA.
+4. **Commission sensitivity.** Every result is re-costed at 0.05 and 0.07 %/leg (operator-stated rate 0.07) and at
+   its recorded rate; GO only if GO at every rate.
+
+## Open questions for the operator
+
+- **Direction / regime (M13):** the script reports LONG/SHORT n and mean NET R. Should GO also require a minimum
+  n in both directions (e.g. ≥ 30 each), or a window spanning more than one regime? Not enforced now.
+- **Forward step (ADR-0011 step 2):** n ≥ 30 with NET > 0 is a coin flip at zero edge. A forward test against the
+  offline lower bound (forward mean NET R ≥ 0 at the offline LB's level) is a follow-up; the forward shadow code
+  is untouched by this proposal.
+
+## Consequences
+
+- **Positive:** one reproducible verdict per result set; analyst choices cannot move it; the k-variant false GO is
+  bounded near 5 % instead of 40–60 %.
+- **Negative:** fewer variants pass. A real +0.1 R edge is not detectable on 180 days × 10 symbols at all
+  (already true under the ADR text: true PF < 1.30).
+- **Until approval:** the script's exit code uses the stricter verdict (fail-closed). A result that is GO under the
+  ADR text but fails the safeguard is reported as such and goes to the operator; nothing goes live on it
+  automatically (ADR-0003, ADR-0012).
