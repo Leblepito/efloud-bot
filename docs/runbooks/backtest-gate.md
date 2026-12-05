@@ -72,7 +72,14 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer).
   ayrıca raporlanır (kanıt: `tests/backtest/test_balance_ledger.py`).
 - **Tek çıkış otoritesi (audit 2026-12-05 M1/M3/L1):** fiyat çıkışlarını (SL/TP1/TP2) yalnız intrabar tarama
   (`backtest/intrabar.py:resolve_exits`) verir; TP1 ve TP2'yi aynı barda geçen bar ikisini de o barda doldurur
-  (SL de dokunduysa yalnız SL). `run_cycle` STEP 5 `on_tick` bar-kapanışı çıkışları ve WEAKNESS kısmileri backtest'te
+  (SL de dokunduysa yalnız SL). **Modelleme varsayımı (iyimser sapma):** canlıda reconcile her
+  `operation.check_interval_sec` = 30 sn'de koşar (`configs/config.phase2_1k.yaml:314`; `backend/bot_runner.py`
+  `_run_loop` → `OrderManager.reconcile` → `_move_sl_to_breakeven`, `exchange/__init__.py:1512`), yani break-even
+  stop TP1 barının İÇİNDE bekliyor olabilir. TP1'i dolduran, girişe geri dönüp sonra TP2'ye ulaşan bar canlıda
+  kalanı break-even'da kapatır; backtest TP2'yi doldurur. OHLC ikisinin sırasını veremez: orijinal stop'a
+  dokunmadan TP1+TP2'yi geçen barda TP2'nin break-even'a dönüşten ÖNCE dolduğu varsayılır; barın low'u (LONG) /
+  high'ı (SHORT) giriş seviyesine ulaştığında bu küçük bir iyimser sapmadır (kanıt:
+  `test_tp1_and_tp2_bar_dipping_to_entry_assumes_tp2_before_break_even`). `run_cycle` STEP 5 `on_tick` bar-kapanışı çıkışları ve WEAKNESS kısmileri backtest'te
   kapalıdır: canlıda bunların borsa emri yoktur, WEAKNESS cooldown'u duvar saatine bağlıydı (kanıt:
   `tests/backtest/test_exit_authority.py`).
 - **NET R / işlem:** `pnl / (|entry − sl| × size)`; `sl` ilk stop'tur (`backtest/metrics.py:13-40`).

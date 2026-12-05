@@ -122,13 +122,23 @@ def resolve_exit(pos, bar: Bar) -> Tuple[Optional[str], Optional[float]]:
 def resolve_exits(pos, bar: Bar) -> List[Tuple[str, float]]:
     """Every exchange fill for one bar, in fill order (bt-02, audit M1 / FE-3).
 
-    Live, TP1 and TP2 rest on the exchange at the same time and the stop moves
-    to break-even only when the bot's next reconcile sees the TP1 fill
-    (``exchange.OrderManager`` reconcile -> ``_move_sl_to_breakeven``). So on
-    the TP1 bar the remainder is guarded by the ORIGINAL stop and the resting
-    TP2 order. ``resolve_exit`` already checked that stop first (SL-first on an
-    ambiguous bar), so if TP1 filled and the same bar also reached TP2, TP2
-    fills too, gapped to the open like every other fill.
+    Live, TP1 and TP2 rest on the exchange at the same time. The stop moves to
+    break-even when the bot's reconcile sees the TP1 fill, and reconcile runs
+    every ``operation.check_interval_sec`` = 30 s
+    (``configs/config.phase2_1k.yaml:314``; ``backend/bot_runner.py`` ``_run_loop``
+    -> ``exchange.OrderManager.reconcile`` -> ``_move_sl_to_breakeven``,
+    ``exchange/__init__.py:1512``). So the break-even stop can already be
+    resting INSIDE the TP1 bar: a bar that fills TP1, retraces to entry and
+    only then reaches TP2 exits the remainder at break-even live.
+
+    MODELLING ASSUMPTION: on a bar that crosses TP1 and TP2 without touching
+    the ORIGINAL stop (``resolve_exit`` checks that stop first, SL-first on an
+    ambiguous bar), TP2 is assumed to fill before any retrace to break-even.
+    OHLC cannot order the two, so this is a small OPTIMISTIC bias when the
+    bar's low (LONG) / high (SHORT) is at or beyond entry. Denying TP2 whenever
+    the bar touches entry is not used: almost every TP1 bar opens near entry,
+    so it would undo the same-bar TP2 fill (audit M1) on nearly every bar.
+    TP2 is gapped to the open like every other fill.
     """
     level, price = resolve_exit(pos, bar)
     if level is None:

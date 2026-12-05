@@ -3,13 +3,20 @@ price-exit authority in the backtest.
 
 Live, price exits are exchange orders: SL, TP1 and TP2 rest on Binance as
 STOP_MARKET / TAKE_PROFIT_MARKET (exchange/__init__.py) and the stop moves to
-break-even only when the bot's next reconcile sees the TP1 fill. The backtest
-simulates those orders with `backtest.intrabar`. Before this PR two other exit
-paths also fired:
+break-even when the bot's reconcile sees the TP1 fill. Reconcile runs every
+operation.check_interval_sec = 30 s (configs/config.phase2_1k.yaml:314;
+backend/bot_runner.py _run_loop -> OrderManager.reconcile ->
+_move_sl_to_breakeven, exchange/__init__.py:1512), so the break-even stop can
+already rest inside the TP1 bar. The backtest simulates those orders with
+`backtest.intrabar`. Before this PR two other exit paths also fired:
 
 * M1 (FE-3): a bar that crossed TP1 *and* TP2 filled only TP1; TP2 waited for
   a later bar (sometimes lost to the break-even stop) although live has the
-  TP2 order resting in that bar.
+  TP2 order resting in that bar. Fix: both fill on that bar, under an explicit
+  MODELLING ASSUMPTION - TP2 fills before any retrace to break-even (OHLC
+  cannot order them; small optimistic bias when the bar's low/high is at or
+  beyond entry). Pinned by TestResolveExits::
+  test_tp1_and_tp2_bar_dipping_to_entry_assumes_tp2_before_break_even.
 * L1 (FE-2): `lifecycle.on_tick` (run_cycle STEP 5) closed the remainder at
   the unslipped bar CLOSE when the close was beyond TP2 / the stop.
 * M3 (LA-3, FE-6): `on_tick` WEAKNESS 25 % partials, which live never sends to
@@ -67,6 +74,15 @@ class TestResolveExits:
     def test_sl_first_when_the_stop_is_also_touched(self):
         # ambiguous bar: SL, TP1 and TP2 all inside the range -> SL wins, alone
         assert intrabar.resolve_exits(_pos(), Bar(100, 125, 89, 121)) == [("SL", 90.0)]
+
+    def test_tp1_and_tp2_bar_dipping_to_entry_assumes_tp2_before_break_even(self):
+        # MODELLING ASSUMPTION (optimistic bias, see resolve_exits docstring):
+        # live reconcile runs every 30 s (configs/config.phase2_1k.yaml:314), so
+        # the break-even stop can already rest inside this bar. OHLC cannot tell
+        # whether price reached TP2 before or after retracing to entry; the
+        # backtest assumes TP2 first. low (100) <= entry (100) but > SL (90).
+        pos = _pos(sl=90.0, tp1=110.0, tp2=120.0)
+        assert intrabar.resolve_exits(pos, Bar(100, 125, 100, 118)) == [("TP1", 110.0), ("TP2", 120.0)]
 
     def test_tp1_only_when_tp2_not_reached(self):
         assert intrabar.resolve_exits(_pos(), Bar(100, 111, 95, 108)) == [("TP1", 110.0)]
