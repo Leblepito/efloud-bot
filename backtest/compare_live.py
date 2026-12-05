@@ -2,7 +2,8 @@
 
 Two-layer reconciliation:
     A) Trade matching: pair live trades to backtest trades by (symbol, direction, time)
-    B) PnL drift: compute drift_pct per matched pair, aggregate
+    B) PnL drift: compute drift_pct per matched pair on ONE basis (net vs net or
+       gross vs gross, labelled per pair; bt-09 / audit M9), aggregate
 
 Real execution requires:
     - DATABASE_URL env var (Supabase pooler URL)
@@ -55,6 +56,26 @@ def _get_pnl(trade: dict, *, is_live: bool) -> Optional[float]:
     return None
 
 
+_BASES = ("net", "gross")
+# engine/journal + exchange close: "exchange" = Binance realizedPnl + commission
+# + funding (NET); "estimated" = local price-diff estimate (GROSS).
+_SOURCE_BASIS = {"exchange": "net", "estimated": "gross"}
+
+
+def _live_basis(trade: dict, default: str) -> str:
+    """bt-09 / M9: the basis of a live row's pnl (its pnl_source, else declared)."""
+    return _SOURCE_BASIS.get(trade.get("pnl_source"), default)
+
+
+def _bt_pnl_on(trade: dict, basis: str) -> Optional[float]:
+    """Backtest pnl on ``basis``: ``pnl`` is NET of the commission and funding
+    run_backtest netted into it; GROSS adds them back."""
+    pnl = _get_pnl(trade, is_live=False)
+    if pnl is None or basis == "net":
+        return pnl
+    return pnl + float(trade.get("commission", 0.0) or 0.0) + float(trade.get("funding", 0.0) or 0.0)
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -63,6 +84,7 @@ def reconcile(
     live_trades: list[dict],
     backtest_trades: list[dict],
     *,
+    live_pnl_basis: str,
     match_window_hours: float = 2.0,
     drift_threshold_pct: float = 5.0,
 ) -> dict[str, Any]:
@@ -73,9 +95,15 @@ def reconcile(
         backtest_trades: list of dicts from run_backtest's result["trades"]
         match_window_hours: max time gap between matched trades (default 2h)
         drift_threshold_pct: if mean drift exceeds this, emit calibration recommendation
+        live_pnl_basis: "net" or "gross" — what a live row's pnl is when the row
+            has no ``pnl_source`` (bt-09 / audit M9: required, no silent default).
+            Each pair is compared on its live row's basis; the backtest pnl is
+            put on the same basis.
 
     Returns: reconciliation dict (see module docstring).
     """
+    if live_pnl_basis not in _BASES:
+        raise ValueError(f"live_pnl_basis must be one of {_BASES}, got {live_pnl_basis!r}")
     window = timedelta(hours=match_window_hours)
 
     # Sort live trades by opened_at (greedy from earliest)
@@ -126,10 +154,12 @@ def reconcile(
     # Layer B: PnL drift
     per_trade_drift: list[dict] = []
     drift_values: list[float] = []
+    basis_counts: dict[str, int] = {}
 
     for live, bt in matched_pairs:
+        basis = _live_basis(live, live_pnl_basis)
         live_pnl = _get_pnl(live, is_live=True)
-        bt_pnl = _get_pnl(bt, is_live=False)
+        bt_pnl = _bt_pnl_on(bt, basis)
 
         if live_pnl is None or bt_pnl is None:
             continue
@@ -140,8 +170,10 @@ def reconcile(
         drift_pct = (live_pnl - bt_pnl) / abs(bt_pnl) * 100
         drift_usdt = live_pnl - bt_pnl
         drift_values.append(drift_pct)
+        basis_counts[basis] = basis_counts.get(basis, 0) + 1
         per_trade_drift.append({
             "symbol": live["symbol"],
+            "basis": basis,
             "live_pnl": live_pnl,
             "backtest_pnl": bt_pnl,
             "drift_pct": drift_pct,
@@ -182,6 +214,7 @@ def reconcile(
         "drift_pct_median": drift_pct_median,
         "drift_pct_max": drift_pct_max,
         "per_trade_drift": per_trade_drift,
+        "pnl_basis": basis_counts,
         "calibration_recommendation": calibration_recommendation,
     }
 

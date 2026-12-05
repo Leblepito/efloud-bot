@@ -218,7 +218,7 @@ def test_reconcile_matches_backtest_trades_on_simulated_time():
     bt = [{"symbol": "BTC/USDT", "direction": "LONG", "pnl": 4.0,
            "opened_at": "2026-11-07T12:00:00",            # wall clock of the backtest run
            "sim_opened_at": "2026-10-01T10:15:00+00:00"}]  # bar time
-    out = reconcile(live, bt)
+    out = reconcile(live, bt, live_pnl_basis="net")
     assert out["matched_pairs"] == 1 and out["unmatched_live"] == []
 
 
