@@ -206,7 +206,10 @@ CFG = {"timeframes": {"profile": "custom", "entry": "15m", "mtf": "1h", "htf": "
                   "luxalgo": {"enabled": True, "pullback_timeout_bars": 12,
                               "tp_wick_buffer_r": 0.15, "swing_length": 10, "internal_length": 3}},
        "safety": {"min_sl_atr": 0.1, "max_sl_atr": 5.0},
-       "risk": {"min_rr": 0.8, "sl_atr_buffer": 0.5}}
+       "risk": {"min_rr": 0.8, "sl_atr_buffer": 0.5},
+       # bt-09: the canonical cost model (fail-closed without this block)
+       "backtest": {"commission_pct": 0.07, "funding_pct_per_8h": 0.01, "entry_slip_pct": 0.02,
+                    "sl_slip_pct": 0.10, "exit_slip_pct": 0.05}}
 
 
 def test_missing_mtf_history_raises_named_error():
@@ -362,3 +365,45 @@ def test_merge_cli_exits_nonzero_with_message(tmp_path, capsys):
     paths = _write(tmp_path, _rep("A"), _rep("A"))
     rc = rp.main(["merge", "--inputs", *map(str, paths), "--out", str(tmp_path / "o")])
     assert rc != 0 and "A" in capsys.readouterr().err
+
+
+# ---- bt-09 (audit 2026-12-05 M6 / C12): canonical cost model ------------------
+
+def _legs(t):
+    """Exit legs of an FVG shadow trade by exit reason (book: TP1 50 % -> stop to BE)."""
+    ts = pd.Timestamp(t["exit_ts"], unit="ms")
+    return {"SL": [(t["sl"], 1.0, "SL", ts)],
+            "TP1": [(t["tp1"], 1.0, "TP", ts)],
+            "BE": [(t["tp1"], 0.5, "TP", ts), (None, 0.5, "BE", ts)],
+            "TP2": [(t["tp1"], 0.5, "TP", ts), (t["tp2"], 0.5, "TP", ts)]}[t["reason"]]
+
+
+def test_replay_nets_every_trade_with_the_canonical_cost_model():
+    """The FVG shadow book logs NET with its own model (limit entry unslipped,
+    floor funding periods, commission on entry notional x 2); the offline gate
+    re-nets each trade with backtest.costs so it is comparable with the backtest
+    and the forward resolver. The book's own figure stays as shadow_net_r."""
+    from backtest.costs import cost_model_from_config, trade_net_r, CostModel
+    from backtest.slippage import SlippageConfig
+    ent, mtf = _walk_frames()
+    s, e = _window(ent)
+    res = rp.replay_symbol("BTC/USDT", ent, mtf, CFG, s, e)
+    assert res.trades
+    cost = cost_model_from_config(CFG)
+    zero = CostModel(0.0, 0.0, SlippageConfig(0.0, 0.0, 0.0))
+    for t in res.trades:
+        opened = pd.Timestamp(t["fill_ts"], unit="ms")
+        want = trade_net_r(t["direction"], t["entry"], t["sl"], _legs(t), opened, cost)
+        gross = trade_net_r(t["direction"], t["entry"], t["sl"], _legs(t), opened, zero)
+        assert t["net_r"] == pytest.approx(want)
+        assert t["cost_r"] == pytest.approx(gross - want)
+        assert t["gross_r"] == pytest.approx(gross, abs=0.005)   # the log rounds to 2 dp
+        assert "shadow_net_r" in t and "shadow_cost_r" in t
+
+
+def test_replay_without_cost_block_fails_closed():
+    ent, mtf = _walk_frames()
+    s, e = _window(ent)
+    cfg = {k: v for k, v in CFG.items() if k != "backtest"}
+    with pytest.raises(ValueError):
+        rp.replay_symbol("BTC/USDT", ent, mtf, cfg, s, e)
