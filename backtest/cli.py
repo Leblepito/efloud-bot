@@ -47,6 +47,36 @@ def _check_history_depth(symbol, tf, df, start_ms, history_bars):
         )
 
 
+def _require_live_v2_path(cfg: dict, symbols) -> None:
+    """bt-10 / L12 (audit 2026-12-05 F8): refuse a v2 config that live would
+    run as v1.
+
+    Live executes v2 (and mutes v1) for a symbol only when it is listed
+    explicitly in ``engine.smc_v2_symbols`` AND ``engine.smc_v2_shadow`` is
+    ``false`` (safe_orchestrator ``_v2_entry_active`` / ``_place_v2_entry_order``;
+    a missing shadow key defaults to shadow, ``'*'`` never executes). Otherwise
+    the backtest silently tested v1 market entries. ``smc_version: v1`` is a
+    deliberate choice and is not checked. Read-only: the engine is unchanged.
+    """
+    engine_cfg = cfg.get("engine") or {}
+    if engine_cfg.get("smc_version", "v1") != "v2":
+        return
+    if engine_cfg.get("smc_v2_shadow") is not False:
+        raise SystemExit(
+            "engine.smc_version is v2 but engine.smc_v2_shadow is "
+            f"{engine_cfg.get('smc_v2_shadow', '<missing>')!r}, not false: v2 would only log "
+            "to the shadow file and the backtest would test v1 entries (audit L12).")
+    whitelist = engine_cfg.get("smc_v2_symbols")
+    if not isinstance(whitelist, list):
+        raise SystemExit(f"engine.smc_v2_symbols must be a list, got {whitelist!r} (audit L12).")
+    outside = [s for s in symbols if s not in whitelist]
+    if outside:
+        raise SystemExit(
+            f"{', '.join(outside)} not in engine.smc_v2_symbols: live runs v1 entries for "
+            "them, so this backtest would not test v2 (audit L12). Add them to the whitelist "
+            "or drop them from the run.")
+
+
 def _end_ms(end: str | None) -> int:
     """bt-07 / M11: ``--end`` (UTC; naive = UTC) as epoch ms; None = the wall clock."""
     if end is None:
@@ -151,6 +181,7 @@ def _balance(args, cfg: dict) -> float:
 def cmd_single(args):
     with open(args.config, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
+    _require_live_v2_path(cfg, [args.symbol])
     resolve_timeframes(cfg)
     tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
     window = _live_window(cfg)
@@ -187,6 +218,7 @@ def cmd_portfolio(args):
     resolve_timeframes(cfg)
     tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
+    _require_live_v2_path(cfg, symbols)
     window = _live_window(cfg)
     start_ms, end_ms = _window(args)
     data = _load_data_for_period(symbols, tfs, args.period_days, history_bars=window,
@@ -280,6 +312,8 @@ def cmd_grid(args):
     overrides = grid_spec["overrides"]  # dict[dotted_key, list]
 
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
+    for cfg in expand_grid(base_cfg, overrides):  # bt-10 / L12: every config, before any work
+        _require_live_v2_path(cfg, symbols)
     start_ms, end_ms = _window(args)  # bt-07: every grid config shares one fixed window end
     grid_run_id = uuid.uuid4().hex[:8]
     out_dir = Path(
