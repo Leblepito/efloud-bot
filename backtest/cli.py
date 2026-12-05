@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
 import logging
 import time
@@ -249,6 +251,27 @@ def _grid_run_one(cfg_with_meta: dict) -> dict:
     return result
 
 
+def _write_grid_manifest(out_dir, args, base_path, base_cfg, symbols, start_ms, end_ms):
+    """bt-07 / M11: one deterministic ``manifest.json`` per grid run.
+
+    Data is loaded as the workers load it for the BASE config's timeframes and
+    live window (a grid that overrides ``timeframes.*`` is not covered). Costs
+    are left out: they can vary per config and every result row carries its
+    own ``commission_pct`` / ``slippage`` / ``funding_pct_per_8h``.
+    """
+    cfg = copy.deepcopy(base_cfg)  # resolve_timeframes mutates; expand_grid needs the raw base
+    resolve_timeframes(cfg)
+    tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
+    data = _load_data_for_period(symbols, tfs, args.period_days, verify_sha=False,
+                                 history_bars=_live_window(cfg), end_ms=end_ms)
+    manifest = run_manifest(args=args, config_path=base_path, data=data,
+                            start_ms=start_ms, end_ms=end_ms, result={})
+    del manifest["costs"]
+    manifest["grid"] = {"path": str(args.grid),
+                        "sha256": hashlib.sha256(Path(args.grid).read_bytes()).hexdigest()}
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+
+
 def cmd_grid(args):
     with open(args.grid, encoding="utf-8") as f:
         grid_spec = yaml.safe_load(f)
@@ -257,13 +280,14 @@ def cmd_grid(args):
     overrides = grid_spec["overrides"]  # dict[dotted_key, list]
 
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
-    _, end_ms = _window(args)  # bt-07: every grid config shares one fixed window end
+    start_ms, end_ms = _window(args)  # bt-07: every grid config shares one fixed window end
     grid_run_id = uuid.uuid4().hex[:8]
     out_dir = Path(
         f"reports/backtests/grid_{time.strftime('%Y-%m-%d')}_{grid_run_id}"
     )
     # Refuse dirty git tree for grid runs (spec ss6.8)
     capture_provenance(out_dir, allow_dirty=False)
+    _write_grid_manifest(out_dir, args, grid_spec["base"], base_cfg, symbols, start_ms, end_ms)
 
     runner = GridRunner(out_dir)
     cfgs = [
@@ -319,7 +343,7 @@ def cmd_compare(args):
     tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
     window = _live_window(cfg)
-    _, end_ms = _window(args)
+    start_ms, end_ms = _window(args)
     data = _load_data_for_period(symbols, tfs, args.period_days, history_bars=window,
                                  end_ms=end_ms)
 
@@ -335,6 +359,9 @@ def cmd_compare(args):
         warmup_bars=window, smc_window_bars=window,
         hypothesis=args.hypothesis, doctrine_tags=doctrine_tags
     )
+    # bt-07 / M11: both legs share config costs, so v1's resolved costs stand for the run.
+    report["provenance"] = run_manifest(args=args, config_path=args.config, data=data,
+                                        start_ms=start_ms, end_ms=end_ms, result=report["v1"])
     (out_dir / "comparison.json").write_text(json.dumps(report, indent=2, default=str))
     print(f"OK Compare backtest: {out_dir}")
     if args.hypothesis:

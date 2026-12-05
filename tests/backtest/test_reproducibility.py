@@ -217,3 +217,57 @@ def test_btc_backtest_does_not_write_the_repo_regime_weights(sentinel_weights):
                  config=_cfg(), initial_balance=2000.0, warmup_bars=250, smc_window_bars=250,
                  smc_version="v1")
     assert sentinel_weights.read_bytes() == b'{"sentinel": "bt-07"}'
+
+
+# ------------------------------------------------- M11 grid / compare manifest
+
+def _grid_run(tmp_path, monkeypatch) -> dict:
+    """cmd_grid over a 2-config grid; returns the run's manifest.json."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(bt_engine, "SafeOrchestrator", _OneTrade)
+    grid = tmp_path / "grid.yaml"
+    grid.write_text(yaml.safe_dump({"base": "configs/config.phase2_1k.yaml",
+                                    "overrides": {"backtest.commission_pct": [0.07, 0.05]}}),
+                    encoding="utf-8")
+    root = tmp_path / "reports" / "backtests"
+    before = set(root.glob("grid_*")) if root.exists() else set()
+    bt_cli.cmd_grid(bt_cli.build_parser().parse_args(
+        ["grid", "--grid", "grid.yaml", "--symbols", SYM, "--period-days", "2", "--end", END]))
+    (out,) = set(root.glob("grid_*")) - before
+    return json.loads((out / "manifest.json").read_text())
+
+
+def test_grid_writes_a_deterministic_manifest(tmp_path, monkeypatch):
+    _write_cache(tmp_path)
+    cfg_path = _write_cfg(tmp_path)
+    m1 = _grid_run(tmp_path, monkeypatch)
+    _write_cache(tmp_path, extra_days=5)  # cache refreshed past END in between
+    m2 = _grid_run(tmp_path, monkeypatch)
+    assert m1 == m2
+    import hashlib
+    assert m1["window"] == {"start": str(END_TS - pd.Timedelta(days=2)), "end": str(END_TS),
+                            "period_days": 2}
+    assert m1["config"]["sha256"] == hashlib.sha256(cfg_path.read_bytes()).hexdigest()
+    assert m1["grid"]["sha256"] == hashlib.sha256((tmp_path / "grid.yaml").read_bytes()).hexdigest()
+    assert pd.Timestamp(m1["data"][SYM]["15m"]["max_ts"]) + pd.Timedelta(minutes=15) == END_TS
+    assert set(m1["git"]) == {"sha", "dirty"} and m1["args"]["end"] == END
+    assert "costs" not in m1  # costs vary per grid config; each result row carries its own
+
+
+def test_compare_report_carries_provenance(tmp_path, monkeypatch):
+    _write_cache(tmp_path)
+    cfg_path = _write_cfg(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(bt_engine, "SafeOrchestrator", _OneTrade)
+    bt_cli.cmd_compare(bt_cli.build_parser().parse_args(
+        ["compare", "--symbols", SYM, "--period-days", "2",
+         "--config", "configs/config.phase2_1k.yaml", "--end", END]))
+    (out,) = (tmp_path / "reports" / "backtests").glob("*compare*")
+    report = json.loads((out / "comparison.json").read_text())
+    prov = report["provenance"]
+    import hashlib
+    assert prov["window"]["end"] == str(END_TS)
+    assert prov["config"]["sha256"] == hashlib.sha256(cfg_path.read_bytes()).hexdigest()
+    assert pd.Timestamp(prov["data"][SYM]["15m"]["max_ts"]) + pd.Timedelta(minutes=15) == END_TS
+    assert prov["costs"]["commission_pct"] == report["v1"]["commission_pct"]
+    assert prov["args"]["end"] == END

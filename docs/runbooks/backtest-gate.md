@@ -42,7 +42,10 @@ audit 2026-12-05 M11): `window` (start/end/period_days), `config` (yol + sha256)
 verilen çerçevenin ilk/son barı, satır sayısı, sha256), `costs` (komisyon, funding, slipaj), `git` (kodun
 repo'sunun sha/dirty'si; cwd değil) ve CLI `args`. Aynı kod + config + cache içeriği + `--end` → bayt-bayt aynı
 `result.json` (işlem `id`'si sıralı `bt-00001…`, `opened_at`/`closed_at` sim zamanı). Duvar saati / host / pip
-kaydı `provenance.json`'da kalır. Kanıt: `tests/backtest/test_reproducibility.py`.
+kaydı `provenance.json`'da kalır. `grid` aynı bloğu koşu başına bir `manifest.json`'a yazar (config = `base`,
+veri = base config'in TF'leri; `grid` dosyasının sha256'sı ek `grid` alanında; `costs` yok — config başına
+değişebilir, her sonuç satırı kendi `commission_pct` / `slippage`'ını taşır). `compare` bloğu
+`comparison.json`'da `provenance` olarak taşır. Kanıt: `tests/backtest/test_reproducibility.py`.
 
 Simülasyon saati (bt-07 / L5): `run_cycle`'a `now` olarak karar barının **kapanışı** verilir (canlı, mum kapandıktan
 ~2 sn sonra koşar); `run_cycle` içinde açılan pozisyonun `sim_opened_at`'i de bu kapanıştır. Backtest rejim
@@ -67,15 +70,17 @@ python -m backtest.cli grid --grid <grid.yaml> --symbols BTC/USDT,… --period-d
   varsayılan bu yüzden seri (`backtest/cli.py:304-305`) — `--workers N` Windows'ta açılmaz.
 - **Laptop uyku modu:** Windows Modern Standby uzun arka plan işlerini dondurur. Uzun koşu öncesi, operatör onayıyla
   `powercfg /change standby-timeout-ac 0` + kapak açık; koşu bitince eski değere dönülür.
-- **`--balance`:** varsayılan 2000 (`backtest/cli.py:289`). Exposure tavanı bakiyeyle ölçeklenir
-  (`engine/safety/position_guard.py:271-282`); canlı tavanı yansıtmak için `safety.starting_balance`
-  (`configs/config.phase2_1k.yaml:375`) veya o günkü bakiye verilir ve raporda yazılır.
+- **`--balance`:** varsayılan config `safety.starting_balance` (`backtest/cli.py:136-148`,
+  `configs/config.phase2_1k.yaml:378`; bt-06). Exposure tavanı bakiyeyle ölçeklenir
+  (`engine/safety/position_guard.py:271-282`); başka bir bakiye (ör. o günkü) verilirse raporda yazılır.
 - **`compare` alt komutu** v1 ↔ v2 karşılaştırmasıdır, kendi kapı seti var (`backtest/comparison.py:26-32`); ADR-0011
   kapısı için kullanılmaz.
 - **Çıkış kodu:** döngülerin > %1'i hata verdiyse koşu `exit 3` ile düşer (`backtest/cli.py:69-78`); sonuç geçersizdir.
 
-Çıktı: `reports/backtests/<tarih>_<sembol>_<N>d_<id>/result.json` + `provenance.json` (`reports/` gitignore'da;
-rapor özeti PR'a `collab/outputs/<model>/` altında girer).
+Çıktı: `reports/backtests/<tarih>_<sembol>_<N>d_<id>/result.json` + `provenance.json`; `grid`:
+`reports/backtests/grid_<tarih>_<id>/manifest.json` + `ranking.json` + `configs/` (`reports/` gitignore'da;
+rapor özeti PR'a `collab/outputs/<model>/` altında girer). Grid raporunda §5'teki `provenance.*` alanları
+`manifest.json`'dan okunur.
 
 ## 4. Metrikler
 
