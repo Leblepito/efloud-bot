@@ -133,6 +133,21 @@ def apply_funding_costs(
     return out, balance - total, total
 
 
+def net_r(t: dict) -> float | None:
+    """bt-08 / M12 (audit MS-11): NET R of one trade record.
+
+    ``pnl / (|entry - sl| * size)``: ``pnl`` is net of every cost applied to the
+    record, ``entry`` the filled (slipped) average entry, ``sl`` the initial stop
+    (``serialize_trade``). ``None`` when the initial risk is zero (R undefined).
+    """
+    entry = float(t.get("entry", 0.0) or 0.0)
+    sl = float(t.get("sl", 0.0) or 0.0)
+    risk = abs(entry - sl) * abs(float(t.get("size", 0.0) or 0.0))
+    if risk <= 0:
+        return None
+    return float(t.get("pnl", 0.0) or 0.0) / risk
+
+
 def aggregate_metrics(
     trades: list[dict],
     initial_balance: float,
@@ -143,7 +158,7 @@ def aggregate_metrics(
 
     Returns a dict with keys:
         total_trades, wins, losses, win_rate, profit_factor,
-        total_return_pct, realized_giveback_pct, sharpe_like
+        total_return_pct, realized_giveback_pct, sharpe_like, mean_net_R
     """
     wins = [t for t in trades if t["pnl"] > 0]
     losses = [t for t in trades if t["pnl"] < 0]
@@ -152,6 +167,7 @@ def aggregate_metrics(
     pf = sum_wins / sum_losses if sum_losses > 0 else (_PROFIT_FACTOR_INFINITY_PROXY if sum_wins > 0 else 0.0)
 
     pnl_pcts = [t["pnl"] / initial_balance * 100 for t in trades]
+    rs = [r for r in (net_r(t) for t in trades) if r is not None]
     sharpe = (
         float(np.mean(pnl_pcts)) / float(np.std(pnl_pcts))
         if len(pnl_pcts) > 2 and np.std(pnl_pcts) > 0
@@ -175,6 +191,8 @@ def aggregate_metrics(
             else 0.0
         ),
         "sharpe_like": round(sharpe, 2),
+        # bt-08 / M12: mean NET R over trades with a defined risk (None if none).
+        "mean_net_R": round(float(np.mean(rs)), 4) if rs else None,
     }
 
 
