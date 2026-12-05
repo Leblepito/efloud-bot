@@ -85,7 +85,9 @@ def _data_dict(df):
 # ─────────────────────────── BT-4: entry slippage ───────────────────────────
 
 def test_entry_fill_gets_adverse_slippage(monkeypatch, base_config):
-    """LONG entry 100.0 → kayıtlı entry 100 * (1 + 0.05/100) = 100.05."""
+    """LONG entry 100.0 → kayıtlı entry 100 * (1 + entry_slip_pct/100).
+
+    bt-06: oran config backtest: bloğundan okunur (phase2_1k: 0.02 → 100.02)."""
     df = _flat_df(lows={380: 88.0})  # SL 90 → bar 380'de fill
     idx = df.index
 
@@ -99,7 +101,8 @@ def test_entry_fill_gets_adverse_slippage(monkeypatch, base_config):
     assert len(res["trades"]) == 1
     t = res["trades"][0]
     assert t["exit_reason"] == "SL"
-    assert t["entry"] == pytest.approx(100.05)
+    slip = 1 + base_config["backtest"]["entry_slip_pct"] / 100
+    assert t["entry"] == pytest.approx(100.0 * slip)
 
 
 def test_pyramid_tranche_each_slipped_exactly_once(monkeypatch, base_config):
@@ -125,7 +128,8 @@ def test_pyramid_tranche_each_slipped_exactly_once(monkeypatch, base_config):
     res = _run(monkeypatch, base_config, _data_dict(df),
                [(idx[210], _open), (idx[230], _add)])
     assert len(res["trades"]) == 1
-    assert res["trades"][0]["entry"] == pytest.approx(1.0005 * (100.0 + 306.0) / 4)
+    slip = 1 + base_config["backtest"]["entry_slip_pct"] / 100  # bt-06: config (was 1.0005)
+    assert res["trades"][0]["entry"] == pytest.approx(slip * (100.0 + 306.0) / 4)
 
 
 # ──────────────── BT-9 + BT-12: step>1 fill taraması + sim_close_ts ────────────────

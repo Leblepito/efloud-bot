@@ -5,7 +5,7 @@ import copy
 import logging
 import tempfile
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -14,9 +14,10 @@ import pandas as pd
 from backtest.intrabar import resolve_exits, Bar
 from backtest.memo import memoized_analysis
 from backtest.metrics import (
-    aggregate_metrics, apply_commission_costs, apply_funding_costs, serialize_trade,
+    aggregate_metrics, apply_commission_costs, apply_funding_costs, funding_notional,
+    serialize_trade,
 )
-from backtest.slippage import adverse_fill, SlippageConfig
+from backtest.slippage import adverse_fill, slippage_from_config
 from data.timeframes import tf_to_minutes
 from engine import SafeOrchestrator
 from engine.notifications import NullNotificationManager
@@ -91,6 +92,35 @@ def stamp_sim_times(trade_dicts: list[dict], sim_open_ts: dict, sim_close_ts: di
         sc = sim_close_ts.get(t["id"])
         t["sim_opened_at"] = str(so) if so is not None else None
         t["sim_closed_at"] = str(sc) if sc is not None else None
+
+
+def _resolve_cost_rates(config: dict, commission_pct: float | None,
+                        funding_pct_per_8h: float | None) -> tuple[float, float]:
+    """bt-06 / M5 (audit 2026-12-05 C5): cost rates, fail-closed.
+
+    Each rate comes from the explicit argument, else the config ``backtest:``
+    block. A config without the block (or without either key) used to fall back
+    to 0.0 and silently run GROSS; it now raises. A deliberate gross run passes
+    ``commission_pct=0.0, funding_pct_per_8h=0.0`` explicitly.
+    """
+    bt = config.get("backtest")
+    bt = bt if isinstance(bt, dict) else {}
+    rates = []
+    for key, explicit in (("commission_pct", commission_pct),
+                          ("funding_pct_per_8h", funding_pct_per_8h)):
+        if explicit is None and bt.get(key) is None:
+            raise ValueError(
+                f"backtest cost rate missing: config has no backtest.{key} and none was "
+                f"passed. Add a backtest: block (commission_pct, funding_pct_per_8h) or "
+                f"pass {key}= explicitly; a missing block no longer runs gross.")
+        rates.append(float(explicit if explicit is not None else bt[key]))
+    return rates[0], rates[1]
+
+
+def _stamp_new_exits(pos, ts, sim_exit_ts: dict) -> None:
+    """bt-06 / L3: give each exit of ``pos`` not yet stamped the sim time ``ts``."""
+    stamped = sim_exit_ts.setdefault(pos.id, [])
+    stamped.extend([ts] * (len(pos.exits) - len(stamped)))
 
 
 def _no_bar_close_exits(price_map, intent_checker=None) -> None:
@@ -237,6 +267,7 @@ def run_backtest(
     # Live trade logic by default: the engine version comes from the config
     # (spec 2026-11-07); an explicit argument still overrides.
     smc_version = smc_version or config.get("engine", {}).get("smc_version", "v1")
+    cp, fp = _resolve_cost_rates(config, commission_pct, funding_pct_per_8h)
     config = _offline_run_config(config)
     # Process symbols in alphabetical order for deterministic results
     symbols = sorted(symbols)
@@ -278,7 +309,7 @@ def run_backtest(
         peak_balance = balance
         skipped_cycles = 0  # cycles where run_cycle raised — see "skipped_cycles" in return dict
         cycles = 0  # run_cycle calls attempted (denominator for the CLI skipped-ratio gate)
-        slippage_cfg = SlippageConfig()
+        slippage_cfg = slippage_from_config(config)  # bt-06 / H5: backtest: block
         # BT-4 (2026-07-11 review): entry fill'lerine slippage. run_cycle icinde
         # lifecycle'a eklenen her YENI Entry tranche'i (ilk giris + piramit) tam
         # 1 kez adverse yonde slip edilir. SL/TP seviyeleri sinyalin planladigi
@@ -289,6 +320,9 @@ def run_backtest(
         # S2b: sim-time open/close per position id → funding holding duration.
         sim_open_ts: dict = {}
         sim_close_ts: dict = {}
+        # bt-06 / L3: sim time of every exit (pos.id -> [ts per pos.exits]) so
+        # funding is charged on the notional still open at each funding stamp.
+        sim_exit_ts: dict = {}
         # BT-16 (2026-07-25): canli safe_orchestrator her cycle'da
         # pos_guard.check_holding_time() calistirip safety.max_holding_hours'i
         # asan pozisyonu market'ten zorla kapatiyor (_force_close_max_hold,
@@ -373,6 +407,8 @@ def run_backtest(
                     balance += orch.lifecycle.total_realized_pnl - realized_before
                     peak_balance = max(peak_balance, balance)
                 current_prices[symbol] = float(e_slice["close"].iloc[-1])
+            for pos in orch.lifecycle.positions:  # bt-06: run_cycle exits, at decision time
+                _stamp_new_exits(pos, current_ts + _entry_delta, sim_exit_ts)
 
             # BT-4: bu cycle'da eklenen yeni entry tranche'larini slip et.
             for pos in orch.lifecycle.positions:
@@ -466,6 +502,7 @@ def run_backtest(
                         # (safe_orchestrator.py:959) — birebir ayni tutuluyor ki
                         # backtest trade'leri canli ledger'la karsilastirilabilsin.
                         orch.lifecycle.close_position(pos, slipped_mh, "MANUAL")
+                        _stamp_new_exits(pos, bar_ts + _entry_delta, sim_exit_ts)  # at bar close
                         balance += (pos.realized_pnl - pnl_before_mh)
                         peak_balance = max(peak_balance, balance)
                         sim_close_ts[pos.id] = bar_ts
@@ -483,6 +520,7 @@ def run_backtest(
                             orch.lifecycle.close_position(pos, slipped, level)
                         balance += (pos.realized_pnl - pnl_before)
                         peak_balance = max(peak_balance, balance)
+                    _stamp_new_exits(pos, bar_ts, sim_exit_ts)  # intrabar, inside bar_ts
                     # BT-12: sim_close_ts fill BARININ timestamp'i olmali — onceden
                     # karar bari i'nin damgasi vuruluyordu (holding suresi step
                     # kadar kisaliyor, funding hesabi carpitiliyordu).
@@ -524,6 +562,7 @@ def run_backtest(
                 float(symbol_df["close"].iloc[last]), pos.direction, "SL", slippage_cfg)
             pnl_before_eod = pos.realized_pnl
             orch.lifecycle.close_position(pos, eod_fill, "END_OF_DATA")
+            _stamp_new_exits(pos, symbol_df.index[last] + _entry_delta, sim_exit_ts)
             balance += pos.realized_pnl - pnl_before_eod
             peak_balance = max(peak_balance, balance)
             sim_close_ts[pos.id] = symbol_df.index[last]
@@ -536,35 +575,26 @@ def run_backtest(
         # Surface sim-time entry/exit (opened_at is wall-clock, see stamp_sim_times).
         # Before commission/funding so their dict(t) copies carry the new keys.
         stamp_sim_times(trade_dicts, sim_open_ts, sim_close_ts)
-        # S2: net out round-trip taker commission. Resolution order: explicit
-        # param → config["backtest"]["commission_pct"] → 0.0 (off, backward-compat
-        # — existing tests/baselines unchanged unless commission is enabled).
-        # Set backtest.commission_pct: 0.04 (Binance USD-M taker) for realistic
-        # net returns / profit factor (e.g. the S1 conf-50-vs-80 net-PF check).
-        cp = (
-            commission_pct if commission_pct is not None
-            else float(config.get("backtest", {}).get("commission_pct", 0.0))
-        )
+        # S2: net out round-trip taker commission (rate cp, resolved fail-closed
+        # at the top by _resolve_cost_rates).
         trade_dicts, balance, total_commission = apply_commission_costs(trade_dicts, balance, cp)
-        # S2b: apply funding from sim-time holding duration (after commission, on
-        # the already-netted balance/trades). Rate resolution: param →
-        # config["backtest"]["funding_pct_per_8h"] → 0.0 (off, backward-compat).
+        # S2b: apply funding (after commission, on the already-netted
+        # balance/trades). bt-06 / L3: per real 00/08/16 UTC stamp the position
+        # was open across, on the notional still open at that stamp. The fill
+        # happens at the decision-bar close (sim_open_ts + one entry bar).
         # Funding is an average symmetric drag (see apply_funding_costs); a
         # per-symbol funding-rate series is a further follow-up (S2c).
-        holding_hours: dict = {}
-        notional_by_id: dict = {}
+        funding_notional_by_id: dict = {}
         for p in closed_positions:
-            o, c = sim_open_ts.get(p.id), sim_close_ts.get(p.id)
-            holding_hours[p.id] = (
-                (c - o).total_seconds() / 3600.0 if (o is not None and c is not None) else 0.0
-            )
-            notional_by_id[p.id] = float(p.avg_entry_price) * float(p.total_size_entered)
-        fp = (
-            funding_pct_per_8h if funding_pct_per_8h is not None
-            else float(config.get("backtest", {}).get("funding_pct_per_8h", 0.0))
-        )
+            o, exit_ts = sim_open_ts.get(p.id), sim_exit_ts.get(p.id, [])
+            if o is None or not exit_ts:
+                continue
+            funding_notional_by_id[p.id] = funding_notional(
+                o + _entry_delta, max(exit_ts), float(p.avg_entry_price),
+                float(p.total_size_entered),
+                [(ts, float(x.size or 0.0)) for ts, x in zip(exit_ts, p.exits)])
         trade_dicts, balance, total_funding = apply_funding_costs(
-            trade_dicts, balance, fp, holding_hours, notional_by_id
+            trade_dicts, balance, fp, funding_notional_by_id
         )
         agg = aggregate_metrics(trade_dicts, initial_balance, peak_balance, balance)
 
@@ -580,6 +610,7 @@ def run_backtest(
             "max_drawdown_pct": round(max_drawdown_pct, 2),
             "smc_version": smc_version,
             "commission_pct": cp,
+            "slippage": asdict(slippage_cfg),
             "total_commission": round(total_commission, 4),
             "funding_pct_per_8h": fp,
             "total_funding": round(total_funding, 4),

@@ -10,6 +10,21 @@ class SlippageConfig:
     exit_slip_pct: float = 0.05   # 5 bp adverse on TP fills
 
 
+def slippage_from_config(config: dict) -> SlippageConfig:
+    """bt-06 / H5: per-leg slippage from the config ``backtest:`` block.
+
+    Keys ``entry_slip_pct`` / ``sl_slip_pct`` / ``exit_slip_pct`` (TP leg), in
+    percent; an absent key keeps the ``SlippageConfig`` default.
+    """
+    bt = config.get("backtest") or {}
+    d = SlippageConfig()
+    return SlippageConfig(
+        entry_slip_pct=float(bt.get("entry_slip_pct", d.entry_slip_pct)),
+        sl_slip_pct=float(bt.get("sl_slip_pct", d.sl_slip_pct)),
+        exit_slip_pct=float(bt.get("exit_slip_pct", d.exit_slip_pct)),
+    )
+
+
 def adverse_fill(price: float, direction: str, leg: str, cfg: SlippageConfig) -> float:
     """Apply per-leg slippage in trader-adverse direction.
 

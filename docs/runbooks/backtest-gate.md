@@ -12,10 +12,14 @@
    kirli ağaçtan çıkan sonuç kapı kanıtı sayılmaz.
 2. **Config.** Canlı mid profil: `configs/config.phase2_1k.yaml`. Varyant için config'in bir kopyası veya `grid`
    spec'i kullanılır; canlı config dosyası değiştirilmez.
-3. **Maliyet bloğu.** Config'te `backtest:` bloğu olmalı (`configs/config.phase2_1k.yaml:480-482`; long `:258-260`,
-   scalp `:263-265` dosyalarında da var). **Blok yoksa komisyon ve funding 0.0'a düşer ve koşu BRÜT olur**
-   (`backtest/engine.py:418-445`); yalnız slipaj düşülür (`backtest/engine.py:204`, `backtest/slippage.py:6-10`).
-   `configs/config.testnet.yaml` ve `configs/config.aggressive_v1.yaml` bu bloğu içermez → kapı için kullanılmaz.
+3. **Maliyet bloğu.** Config'te `backtest:` bloğu olmalı (`commission_pct`, `funding_pct_per_8h`; isteğe bağlı
+   `entry_slip_pct` / `sl_slip_pct` / `exit_slip_pct`). bt-06'dan beri **blok (ya da iki oranın biri) yoksa
+   `run_backtest` hata verir** (`backtest/engine.py: _resolve_cost_rates`), brüt koşmaz; bilinçli brüt koşu
+   yalnız `commission_pct=0.0, funding_pct_per_8h=0.0` açıkça verilerek yapılır. Slipaj bloktan okunur
+   (`backtest/slippage.py: slippage_from_config`; olmayan anahtar `SlippageConfig` varsayılanı). Kalibrasyon:
+   `docs/research/2026-12-05-live-fill-calibration.md`. `configs/config.testnet.yaml` ve
+   `configs/config.aggressive_v1.yaml` bu bloğu içermez → backtest'te hata verir, kapı için kullanılmaz.
+   Bakiye: `--balance` verilmezse config'in `safety.starting_balance` değeri (canlı hesap büyüklüğü) kullanılır.
 4. **Veri.** `python -m scripts.prefetch_data --config <config> --symbols <S1,S2,…> --days <N>`
    (`scripts/prefetch_data.py:43-65`). CLI her TF için periyot başlangıcından önce `timeframes.kline_limit` bar geçmişi
    yükler (`backtest/cli.py:22-30`, `:81-83`; mid'de `configs/config.phase2_1k.yaml:252`); bu geçmiş cache'te yoksa
@@ -102,8 +106,8 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer).
 ```text
 Pencere: <başlangıç> → <bitiş> (UTC; koşu tarihi <gün>; cache max_ts <…>)   git SHA: <provenance.git_sha>
 Config: <yol> (+ varyant farkı)   Bakiye: <--balance>   Semboller: <liste>
-Maliyet: komisyon %<commission_pct>/bacak, funding %<funding_pct_per_8h>/8h, slipaj giriş 5 bp / SL 10 bp / TP 5 bp
-         (backtest/slippage.py:8-10); limit giriş varsayımı: <yok | yalnız giriş bacağı maker>
+Maliyet: komisyon %<commission_pct>/bacak, funding %<funding_pct_per_8h>/8h damga başına, slipaj giriş/SL/TP
+         %<result.json slippage> (backtest: bloğu; SL/TP varsayım); limit giriş varsayımı: <yok | yalnız giriş bacağı maker>
 Kollar: baz <n, NET ort R, PF> · aday <n, NET ort R, PF>   IS/OOS bölme: <kural>
 Denenen varyant sayısı (bu pencerede): <k>
 ADR-0011: n≥100 [ ] · IS NET>0 [ ] · OOS NET>0 [ ] · OOS PF≥1.30 [ ] · sembol ≥%60 + [ ] · bazdan iyi [ ]

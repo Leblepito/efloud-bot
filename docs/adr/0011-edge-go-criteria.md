@@ -79,3 +79,12 @@ A setup or edge change may place live orders only after it passes, in order:
   the forward step must also pass.
 - The shadow cost model (`engine/smc_v2/fvg_entry.py:25-27`) differs from the canonical one. Mitigation: forward
   NET R is recomputed with the canonical model before it is compared (GATED item Ö5).
+
+## Proposed amendment (2026-12-05, bt-06 — pending operator sign-off)
+
+The canonical cost moves fully into the config `backtest:` block: `commission_pct` 0.07 per leg (operator-stated
+rate; observed taker 0.05 %), `funding_pct_per_8h` 0.01 charged per real 00/08/16 UTC stamp on the notional still
+open, and per-leg slippage `entry_slip_pct` 0.02 (calibrated, ≈ p75 of measured live entry slippage) /
+`sl_slip_pct` 0.10 / `exit_slip_pct` 0.05 (assumptions; not measurable from the export). `backtest/slippage.py`
+keeps only the defaults. A run without the block fails instead of running gross. Basis:
+`docs/research/2026-12-05-live-fill-calibration.md`.

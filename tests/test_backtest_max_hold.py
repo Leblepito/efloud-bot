@@ -19,7 +19,7 @@ import pandas as pd
 import pytest
 
 from backtest.engine import run_backtest
-from backtest.metrics import apply_commission_costs, apply_funding_costs
+from backtest.metrics import apply_commission_costs, apply_funding_costs, funding_notional
 
 SYMBOL = "BTC/USDT"
 
@@ -68,6 +68,8 @@ def _cfg(**over):
         # entry path stays live; the flat price series is what keeps trade
         # count at 0, not a config switch.
         "operation": {"dry_run": True, "watch_only": False, "log_level": "WARNING"},
+        # bt-06 / M5: run_backtest fails closed without the cost block.
+        "backtest": {"commission_pct": 0.07, "funding_pct_per_8h": 0.01},
     }
     for k, v in over.items():
         cfg.setdefault(k, {})
@@ -132,14 +134,19 @@ def test_zero_commission_is_passthrough():
     assert total == 0.0 and bal == 1000.0 and trades is orig
 
 
-@pytest.mark.parametrize("hours,periods", [(0.5, 0), (4.0, 0), (7.9, 0),
-                                           (8.0, 1), (17.0, 2)])
-def test_funding_counts_completed_8h_periods(hours, periods):
-    """floor(hours/8). 4h max_hold ile funding YAPISAL OLARAK 0 —
-    2026-07-25 kosusundaki total_funding=0.0 bug degil, bu kuralin sonucu."""
-    _, _, total = apply_funding_costs(
-        [_trade()], 1000.0, 0.01, {"t1": hours}, {"t1": 250.0})
-    assert math.isclose(total, 0.0001 * 250.0 * periods, rel_tol=1e-9)
+@pytest.mark.parametrize("open_,close,stamps", [
+    ("07:30", "08:00", 1),   # 0.5 h across 08:00 (floor(hours/8) said 0)
+    ("00:30", "04:30", 0), ("00:05", "07:59", 0),
+    ("08:00", "16:00", 1), ("07:00", "23:59", 2),
+])
+def test_funding_counts_real_00_08_16_stamps(open_, close, stamps):
+    """bt-06 / L3: funding per 00/08/16 UTC stamp in (open, close], not
+    floor(hours/8). A 4 h max_hold trade pays when it spans a stamp."""
+    day = "2026-01-01 "
+    n = funding_notional(pd.Timestamp(day + open_), pd.Timestamp(day + close),
+                         125.0, 2.0, [])
+    _, _, total = apply_funding_costs([_trade()], 1000.0, 0.01, {"t1": n})
+    assert math.isclose(total, 0.0001 * 250.0 * stamps, rel_tol=1e-9)
 
 
 # ------------------------------------------------- BT-17 intrabar tie-break

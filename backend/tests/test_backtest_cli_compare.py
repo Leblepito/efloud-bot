@@ -15,7 +15,7 @@ def test_compare_subcommand_registered():
     assert args.cmd == "compare"
     assert args.symbols == "ETH/USDT,BTC/USDT"
     assert args.period_days == 7
-    assert args.balance == 2000.0  # default
+    assert args.balance is None  # bt-06 / M8: default = config safety.starting_balance
 
 
 def test_existing_subcommands_preserved():
