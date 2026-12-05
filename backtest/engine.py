@@ -251,9 +251,14 @@ def run_backtest(
         )
         max_hold_exits = 0
 
-        # Use the first symbol's entry-TF index as the master clock
+        # bt-03 / H2 (audit 2026-12-05 LA-1, F6): the master clock is the
+        # union of every symbol's entry-TF timestamps (was: the first symbol's
+        # index, so its gaps cost every other symbol those cycles). Each symbol
+        # is then sliced BY TIMESTAMP and sits out a cycle it has no bar for.
         entry_tf_name = config["timeframes"]["entry"]
         primary_idx = data[symbols[0]][entry_tf_name].index
+        for other in symbols[1:]:
+            primary_idx = primary_idx.union(data[other][entry_tf_name].index)
         n_bars = len(primary_idx)
         if n_bars < warmup_bars + 50:
             raise ValueError(f"Not enough bars: {n_bars} < {warmup_bars + 50}")
@@ -273,11 +278,14 @@ def run_backtest(
                 sim_now = sim_now.replace(tzinfo=None)
             for symbol in symbols:
                 tfs = data[symbol]
-                # Slicing semantics:
-                #   - entry TF: iloc[:i+1] inclusive of bar i (current bar's close is observed at current_ts).
-                #   - HTF/MTF/daily: loc[:current_ts] returns bars where index <= current_ts; non-aligned
-                #     boundaries are handled correctly (a 15min ts on a 4h index returns the latest <= ts).
-                e_slice = tfs[entry_tf_name].iloc[: i + 1]
+                # Slicing semantics (all by timestamp):
+                #   - entry TF: loc[:current_ts], inclusive of the bar opened at current_ts (its close
+                #     is observed at decision_ts). bt-03 / H2: was iloc[:i+1] on the master clock, so a
+                #     later-listed or gappy symbol got bars from the future (repro: 25 h ahead).
+                #   - HTF/MTF/daily: bars CLOSED by decision_ts (_closed_higher_tf_bars).
+                e_slice = tfs[entry_tf_name].loc[:current_ts]
+                if len(e_slice) == 0 or e_slice.index[-1] != current_ts:
+                    continue  # no bar for this symbol at this timestamp
                 decision_ts = current_ts + _entry_delta
                 h_slice = _closed_higher_tf_bars(
                     tfs[config["timeframes"]["htf"]], _htf_minutes, decision_ts)
@@ -334,13 +342,12 @@ def run_backtest(
                 sym_data = data.get(pos.symbol)
                 if sym_data is None:
                     continue
-                # Symbols can have mismatched bar counts (later listing date or
-                # missing bars), so this symbol's frame may be shorter than the
-                # master loop index i. Guard before .iloc to avoid IndexError.
+                # bt-03 / H2: this symbol's bar AT current_ts (symbols can list
+                # later or miss bars, so position i is not the same moment).
                 symbol_df = sym_data[entry_tf_name]
-                if i >= len(symbol_df):
+                if current_ts not in symbol_df.index:
                     continue
-                bar_data = symbol_df.iloc[i]
+                bar_data = symbol_df.loc[current_ts]
                 pos.update_excursion(
                     float(bar_data["high"]),
                     float(bar_data["low"]),
@@ -352,17 +359,19 @@ def run_backtest(
             # Simdi atlanan barlar dahil taranir (step=1'de davranis birebir ayni:
             # yalniz i+1). Engine-wiring testleri: backend/tests/test_backtest_hygiene_batch1.py
             for j in range(i + 1, min(i + step_every_n_bars, n_bars - 1) + 1):
+                bar_ts = primary_idx[j]
                 for pos in list(orch.lifecycle.positions):
                     if not pos.is_open:
                         continue
                     sym_data = data.get(pos.symbol)
                     if sym_data is None:
                         continue
-                    # Same mismatched-bar-count guard as above for the lookahead.
+                    # bt-03 / H2: the symbol's bar at clock timestamp j, if any
+                    # (the clock is the union, so every bar is scanned once).
                     symbol_df = sym_data[entry_tf_name]
-                    if j >= len(symbol_df):
+                    if bar_ts not in symbol_df.index:
                         continue
-                    next_bar_data = symbol_df.iloc[j]
+                    next_bar_data = symbol_df.loc[bar_ts]
                     bar = Bar(
                         open=float(next_bar_data["open"]),
                         high=float(next_bar_data["high"]),
@@ -392,7 +401,7 @@ def run_backtest(
                             # Bu cycle'da acildi; sim_open_ts damgasi cycle
                             # sonunda vuruluyor (asagidaki stamp blogu).
                             opened_ts = current_ts
-                        age_h = (symbol_df.index[j] - opened_ts).total_seconds() / 3600.0
+                        age_h = (bar_ts - opened_ts).total_seconds() / 3600.0
                         if age_h < mh:
                             continue
                         # Market close: SL bacagiyla ayni taker slippage'i
@@ -406,7 +415,7 @@ def run_backtest(
                         orch.lifecycle.close_position(pos, slipped_mh, "MANUAL")
                         balance += (pos.realized_pnl - pnl_before_mh)
                         peak_balance = max(peak_balance, balance)
-                        sim_close_ts[pos.id] = symbol_df.index[j]
+                        sim_close_ts[pos.id] = bar_ts
                         max_hold_exits += 1
                         continue
                     for level, raw_price in fills:
@@ -425,7 +434,7 @@ def run_backtest(
                     # karar bari i'nin damgasi vuruluyordu (holding suresi step
                     # kadar kisaliyor, funding hesabi carpitiliyordu).
                     if not pos.is_open:
-                        sim_close_ts[pos.id] = symbol_df.index[j]
+                        sim_close_ts[pos.id] = bar_ts
 
             # MTM uses bar-i's close (current cycle); balance was just updated by bar-(i+1) slipped fills.
             # Intentional 1-bar lag — MTM equity drifts forward on the next iteration.
@@ -455,8 +464,9 @@ def run_backtest(
         for pos in orch.lifecycle.positions:
             if not pos.is_open:
                 continue
-            symbol_df = data[pos.symbol][entry_tf_name]
-            last = min(n_bars, len(symbol_df)) - 1
+            # bt-03 / H2: the symbol's own last bar up to the clock's end.
+            symbol_df = data[pos.symbol][entry_tf_name].loc[:primary_idx[-1]]
+            last = len(symbol_df) - 1
             eod_fill = adverse_fill(
                 float(symbol_df["close"].iloc[last]), pos.direction, "SL", slippage_cfg)
             pnl_before_eod = pos.realized_pnl

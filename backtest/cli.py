@@ -11,13 +11,38 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from backtest.engine import run_backtest
+from backtest.engine import _LIVE_DAILY_BARS, run_backtest
 from backtest.grid import GridRunner, expand_grid, config_hash
 from backtest.reproducibility import capture_provenance
 from data.cache import OHLCVCache
 from data.timeframes import resolve_timeframes, tf_to_minutes
 
 log = logging.getLogger("efloud.backtest.cli")
+
+
+def _check_history_depth(symbol, tf, df, start_ms, history_bars):
+    """bt-03 / L9 (audit 2026-12-05 LA-9): fail when the cache does not reach
+    ``history_bars`` bars of ``tf`` before the period start.
+
+    Live feeds every TF ``kline_limit`` bars (1d: ``_LIVE_DAILY_BARS``); a
+    shallower cache silently gave a weaker HTF bias than live. Depth is judged
+    by the first cached timestamp, so gaps inside the cache do not trip it
+    (gap detection is a separate concern, audit L8).
+    """
+    need = min(history_bars, _LIVE_DAILY_BARS) if tf == "1d" else history_bars
+    if need <= 0:
+        return
+    tf_ms = tf_to_minutes(tf) * 60_000
+    required_ms = start_ms - need * tf_ms
+    # The first bar of a full window opens before required_ms + one bar.
+    if len(df) == 0 or df.index[0] >= pd.Timestamp(required_ms + tf_ms, unit="ms"):
+        first = df.index[0] if len(df) else None
+        raise ValueError(
+            f"Shallow cache: {symbol} {tf} starts at {first}, but the period needs {need} bars "
+            f"of history before it (from {pd.Timestamp(required_ms, unit='ms')}). Delete that "
+            f"cache entry and re-run `python -m scripts.prefetch_data` with a larger --days "
+            f"(see docs/runbooks/backtest-gate.md)."
+        )
 
 
 def _load_data_for_period(symbols, timeframes, period_days, cache_dir="cache/ohlcv", verify_sha=True,
@@ -62,6 +87,7 @@ def _load_data_for_period(symbols, timeframes, period_days, cache_dir="cache/ohl
                     )
             # Slice to period (+ the live kline window of this TF before it)
             cutoff = pd.Timestamp(start_ms - history_bars * tf_to_minutes(tf) * 60_000, unit="ms")
+            _check_history_depth(s, tf, df, start_ms, history_bars)
             data[s][tf] = df[df.index >= cutoff]
     return data
 
