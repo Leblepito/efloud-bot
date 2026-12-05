@@ -115,6 +115,52 @@ def _no_bar_close_exits(price_map, intent_checker=None) -> None:
     return None
 
 
+def _fill_v2_entries_at_decision_close(orch, max_entry_drift_pct: float) -> list[str]:
+    """Open v2 paper entries the way live opens them; returns the reject log.
+
+    bt-05 / M2 (audit 2026-12-05 LA-2, FE-4, F3): live sends a MARKET order
+    right after the decision bar closes (OrderManager.open_position) and first
+    rejects it with ``OrderManager._entry_drift_rejection`` (drift past
+    ``safety.max_entry_drift_pct`` from the signal entry, or price already past
+    TP1). The paper branch of ``_place_v2_entry_order`` opened at the signal
+    entry, which with ``confirm_last_bar_only: false`` can be the close of an
+    engulfing bar many bars old. Here, for the duration of each
+    ``_place_v2_entry_order`` call only, the backtest's own lifecycle opens at
+    ``current_price`` (the decision-bar close, the market-fill proxy) after the
+    same live reject rule. SL/TP/size stay computed from the signal entry, as
+    in live; entry slippage is applied later by the run loop (BT-4). The engine
+    files are unchanged.
+    """
+    from exchange import OrderManager  # lazy: the ccxt import is only paid on v2 runs
+
+    rejects: list[str] = []
+    place = orch._place_v2_entry_order
+    lifecycle = orch.lifecycle
+
+    def place_at_market(cand, current_price, entry_price, df_entry=None):
+        signal_open = lifecycle.open_position
+
+        def open_at_market(symbol, direction, entry_price, size, sl, tp1, tp2, *args, **kwargs):
+            reason = OrderManager._entry_drift_rejection(
+                direction, current_price, entry_price, tp1, max_entry_drift_pct)
+            if reason:
+                log.info("[%s] backtest entry rejected (live drift guard): %s", symbol, reason)
+                rejects.append(reason)
+                return None
+            return signal_open(symbol, direction, current_price, size, sl, tp1, tp2,
+                               *args, **kwargs)
+
+        lifecycle.open_position = open_at_market
+        try:
+            return place(cand, current_price=current_price, entry_price=entry_price,
+                         df_entry=df_entry)
+        finally:
+            lifecycle.open_position = signal_open
+
+    orch._place_v2_entry_order = place_at_market
+    return rejects
+
+
 _DEFAULT_SMC_WINDOW = 500
 
 
@@ -219,6 +265,13 @@ def run_backtest(
         )
         # bt-02: price exits come only from the intrabar resolver below.
         orch.lifecycle.on_tick = _no_bar_close_exits
+        # bt-05 / M2: v2 entries fill at the decision-bar close behind the live
+        # drift / past-TP1 reject; the guard limit is the key the live
+        # OrderManager reads (backend/bot_runner.py, default 0 = off).
+        entry_drift_rejects: list[str] = []
+        if smc_version == "v2":
+            entry_drift_rejects = _fill_v2_entries_at_decision_close(
+                orch, float(config.get("safety", {}).get("max_entry_drift_pct", 0.0) or 0.0))
         # Item 12: identical HTF/daily frames are analyzed once (exact-match memo).
         stack.enter_context(memoized_analysis(orch))
         balance = float(initial_balance)
@@ -533,6 +586,7 @@ def run_backtest(
             "max_holding_hours": mh,
             "max_hold_exits": max_hold_exits,
             "end_of_data_exits": end_of_data_exits,
+            "entry_drift_rejects": len(entry_drift_rejects),
             **agg,
         }
 

@@ -87,6 +87,12 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer).
   eksik bar) o cycle'ı atlar; çıkış taraması, max-hold ve funding süresi zaman damgasıyla hesaplanır. Cache periyot
   başlangıcından önce `kline_limit` bar (1d: 100) tutmuyorsa CLI `Shallow cache` hatasıyla durur; sembol/TF
   silinip `--days` büyütülerek yeniden prefetch edilir (kanıt: `tests/backtest/test_portfolio_alignment.py`).
+- **v2 giriş dolumu (audit 2026-12-05 M2):** v2 girişi karar barının kapanışından dolar (canlı market emrinin
+  vekili; ardından giriş slippage'ı), sinyal girişinden değil (`confirm_last_bar_only: false` iken bu birkaç bar
+  eski bir engulfing kapanışı olabilir). SL/TP/boyut canlıdaki gibi sinyal girişinden hesaplanır. Canlı
+  `OrderManager` kuralı aynen uygulanır: kapanış sinyal girişinden `safety.max_entry_drift_pct`'ten fazla saptıysa
+  ya da TP1'i geçtiyse giriş reddedilir; sayı sonuçta `entry_drift_rejects`. Onay mantığı değişmedi; v1 yolu
+  değişmedi (kanıt: `tests/backtest/test_entry_fill.py`).
 - **NET R / işlem:** `pnl / (|entry − sl| × size)`; `sl` ilk stop'tur (`backtest/metrics.py:13-40`).
 - **IS / OOS:** CLI bölmez. Bölme noktası (ör. kapanış zamanına göre ilk 2/3 IS, son 1/3 OOS) sonuçlara bakmadan
   önce rapora yazılır.
