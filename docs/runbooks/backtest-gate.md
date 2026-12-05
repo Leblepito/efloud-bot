@@ -70,6 +70,11 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer).
   içindeki çıkışlar da bakiyeye yazılır. Veri sonunda açık kalan pozisyon son kapanıştan SL-bacağı slipajıyla
   `exit_reason: END_OF_DATA` olarak kapatılır; sayısı `end_of_data_exits`. Organik çıkışları ölçerken bu trade'ler
   ayrıca raporlanır (kanıt: `tests/backtest/test_balance_ledger.py`).
+- **Tek çıkış otoritesi (audit 2026-12-05 M1/M3/L1):** fiyat çıkışlarını (SL/TP1/TP2) yalnız intrabar tarama
+  (`backtest/intrabar.py:resolve_exits`) verir; TP1 ve TP2'yi aynı barda geçen bar ikisini de o barda doldurur
+  (SL de dokunduysa yalnız SL). `run_cycle` STEP 5 `on_tick` bar-kapanışı çıkışları ve WEAKNESS kısmileri backtest'te
+  kapalıdır: canlıda bunların borsa emri yoktur, WEAKNESS cooldown'u duvar saatine bağlıydı (kanıt:
+  `tests/backtest/test_exit_authority.py`).
 - **NET R / işlem:** `pnl / (|entry − sl| × size)`; `sl` ilk stop'tur (`backtest/metrics.py:13-40`).
 - **IS / OOS:** CLI bölmez. Bölme noktası (ör. kapanış zamanına göre ilk 2/3 IS, son 1/3 OOS) sonuçlara bakmadan
   önce rapora yazılır.

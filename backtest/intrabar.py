@@ -5,7 +5,7 @@ Spec: docs/superpowers/specs/2026-05-04-backtest-design.md §6.3
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 
 @dataclass
@@ -104,7 +104,8 @@ def resolve_exit(pos, bar: Bar) -> Tuple[Optional[str], Optional[float]]:
     and moves the stop to break-even; TP2 closes the rest. ``pos`` exposes
     ``.direction .sl .tp1 .tp2 .tp1_hit``. Order inside one bar: SL first, then
     TP1; TP2 is only considered once TP1 was hit on an earlier bar. Fills gap to
-    the open.
+    the open. The backtest engine calls ``resolve_exits``, which adds the
+    same-bar TP2 fill on the TP1 bar.
     """
     long = pos.direction == "LONG"
     if (bar.low <= pos.sl) if long else (bar.high >= pos.sl):
@@ -116,3 +117,25 @@ def resolve_exit(pos, bar: Bar) -> Tuple[Optional[str], Optional[float]]:
     if pos.tp2 is not None and ((bar.high >= pos.tp2) if long else (bar.low <= pos.tp2)):
         return "TP2", (max(bar.open, pos.tp2) if long else min(bar.open, pos.tp2))
     return None, None
+
+
+def resolve_exits(pos, bar: Bar) -> List[Tuple[str, float]]:
+    """Every exchange fill for one bar, in fill order (bt-02, audit M1 / FE-3).
+
+    Live, TP1 and TP2 rest on the exchange at the same time and the stop moves
+    to break-even only when the bot's next reconcile sees the TP1 fill
+    (``exchange.OrderManager`` reconcile -> ``_move_sl_to_breakeven``). So on
+    the TP1 bar the remainder is guarded by the ORIGINAL stop and the resting
+    TP2 order. ``resolve_exit`` already checked that stop first (SL-first on an
+    ambiguous bar), so if TP1 filled and the same bar also reached TP2, TP2
+    fills too, gapped to the open like every other fill.
+    """
+    level, price = resolve_exit(pos, bar)
+    if level is None:
+        return []
+    fills = [(level, price)]
+    if level == "TP1" and pos.tp2 is not None:
+        long = pos.direction == "LONG"
+        if (bar.high >= pos.tp2) if long else (bar.low <= pos.tp2):
+            fills.append(("TP2", max(bar.open, pos.tp2) if long else min(bar.open, pos.tp2)))
+    return fills
