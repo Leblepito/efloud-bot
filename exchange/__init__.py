@@ -8,6 +8,7 @@ import time as _time
 import pandas as pd
 import logging
 from pathlib import Path
+from urllib.parse import urlparse
 from typing import Optional, Dict, List
 from dataclasses import dataclass, field, asdict
 
@@ -86,10 +87,29 @@ class BinanceClient:
                 "subType": "linear",
                 "warnWithoutSymbol": False,
             }
-        if testnet:
+        demo_futures = testnet and market_type == "futures"
+        if testnet and not demo_futures:
             opts["sandbox"] = True
 
         self.exchange = ccxt.binance(opts)
+        if demo_futures:
+            # Binance USD-M testnet = Demo Trading (demo-fapi.binance.com). ccxt's
+            # sandbox still targets testnet.binancefuture.com, which rejects
+            # private requests as deprecated. Fail closed: a testnet client must
+            # never reach a non-demo (mainnet) host.
+            self.exchange.enable_demo_trading(True)
+            bad = sorted(
+                h or "?" for h in (
+                    urlparse(u).hostname
+                    for u in self.exchange.urls["api"].values()
+                    if isinstance(u, str)
+                )
+                if not (h and h.startswith("demo-") and h.endswith(".binance.com"))
+            )
+            if bad:
+                raise RuntimeError(
+                    f"testnet client would reach non-demo host(s): {', '.join(bad)}"
+                )
         # Suppress CCXT's "warning" about fetching open orders without a symbol
         # (we intentionally fetch all open orders for reconcile; CCXT raises this
         # as an exception which would otherwise break the reconcile loop).
