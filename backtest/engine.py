@@ -296,6 +296,14 @@ def run_backtest(
         )
         # bt-02: price exits come only from the intrabar resolver below.
         orch.lifecycle.on_tick = _no_bar_close_exits
+        # bt-07 / L4 (audit 2026-12-05 LA-4, F10): the regime auto-trainer
+        # (run_cycle -> check_and_train_regime_model, BTC/ETH) wrote the repo's
+        # state/regime_model_weights.json (RegimeDetector fixes that absolute
+        # path). Point this run's detector at its temp state_dir and reload, so
+        # a backtest neither writes the repo file nor depends on whatever a
+        # previous run left in it. Training itself still runs, as in live.
+        orch.regime.weights_path = Path(state_dir) / "regime_model_weights.json"
+        orch.regime._load_ml_model()
         # bt-05 / M2: v2 entries fill at the decision-bar close behind the live
         # drift / past-TP1 reject; the guard limit is the key the live
         # OrderManager reads (backend/bot_runner.py, default 0 = off).
@@ -357,10 +365,15 @@ def run_backtest(
 
         for i in range(warmup_bars, n_bars, step_every_n_bars):
             current_ts = primary_idx[i]
+            # bt-07 / L5 (audit 2026-12-05 LA-5, C13): the decision is made at the
+            # entry bar's CLOSE (live calls run_cycle ~2 s after the candle closes,
+            # now=None = wall clock); it was this bar's OPEN, 15 min early for the
+            # breaker's day boundary and record_trade.
+            decision_ts = current_ts + _entry_delta
             # Convert pandas Timestamp → naive datetime for breaker (pure Python).
             # tz-aware → naive UTC; tz-naive → as-is. Breaker semantics are tz-agnostic
             # (uses datetime.utcnow elsewhere) so we strip tz for consistency.
-            sim_now = current_ts.to_pydatetime()
+            sim_now = decision_ts.to_pydatetime()
             if sim_now.tzinfo is not None:
                 sim_now = sim_now.replace(tzinfo=None)
             for symbol in symbols:
@@ -373,7 +386,6 @@ def run_backtest(
                 e_slice = tfs[entry_tf_name].loc[:current_ts]
                 if len(e_slice) == 0 or e_slice.index[-1] != current_ts:
                     continue  # no bar for this symbol at this timestamp
-                decision_ts = current_ts + _entry_delta
                 h_slice = _closed_higher_tf_bars(
                     tfs[config["timeframes"]["htf"]], _htf_minutes, decision_ts)
                 m_slice = _closed_higher_tf_bars(
@@ -408,7 +420,7 @@ def run_backtest(
                     peak_balance = max(peak_balance, balance)
                 current_prices[symbol] = float(e_slice["close"].iloc[-1])
             for pos in orch.lifecycle.positions:  # bt-06: run_cycle exits, at decision time
-                _stamp_new_exits(pos, current_ts + _entry_delta, sim_exit_ts)
+                _stamp_new_exits(pos, decision_ts, sim_exit_ts)
 
             # BT-4: bu cycle'da eklenen yeni entry tranche'larini slip et.
             for pos in orch.lifecycle.positions:
@@ -489,8 +501,9 @@ def run_backtest(
                         if opened_ts is None:
                             # Bu cycle'da acildi; sim_open_ts damgasi cycle
                             # sonunda vuruluyor (asagidaki stamp blogu).
-                            opened_ts = current_ts
-                        age_h = (bar_ts - opened_ts).total_seconds() / 3600.0
+                            opened_ts = decision_ts
+                        # bt-07: open = decision close, check = this bar's close.
+                        age_h = (bar_ts + _entry_delta - opened_ts).total_seconds() / 3600.0
                         if age_h < mh:
                             continue
                         # Market close: SL bacagiyla ayni taker slippage'i
@@ -505,7 +518,7 @@ def run_backtest(
                         _stamp_new_exits(pos, bar_ts + _entry_delta, sim_exit_ts)  # at bar close
                         balance += (pos.realized_pnl - pnl_before_mh)
                         peak_balance = max(peak_balance, balance)
-                        sim_close_ts[pos.id] = bar_ts
+                        sim_close_ts[pos.id] = bar_ts + _entry_delta  # bt-07 / C13
                         max_hold_exits += 1
                         continue
                     for level, raw_price in fills:
@@ -538,11 +551,13 @@ def run_backtest(
             # position is no longer open) so funding can use real holding hours.
             # BT-12: intrabar fill'ler yukarida fill bariyla damgalandi; buradaki
             # close damgasi yalniz run_cycle icinde kapanan pozisyonlari yakalar.
+            # bt-07 / L5, C13: a position opened (or closed) inside run_cycle
+            # fills at the decision-bar close (was stamped at its open).
             for pos in orch.lifecycle.positions:
                 if pos.id not in sim_open_ts:
-                    sim_open_ts[pos.id] = current_ts
+                    sim_open_ts[pos.id] = decision_ts
                 if not pos.is_open and pos.id not in sim_close_ts:
-                    sim_close_ts[pos.id] = current_ts
+                    sim_close_ts[pos.id] = decision_ts
 
         # bt-01 / L2 (audit 2026-12-05 FE-7, C10): a position still open when
         # the data ends was dropped from the trade list while its TP1 partial
@@ -565,7 +580,7 @@ def run_backtest(
             _stamp_new_exits(pos, symbol_df.index[last] + _entry_delta, sim_exit_ts)
             balance += pos.realized_pnl - pnl_before_eod
             peak_balance = max(peak_balance, balance)
-            sim_close_ts[pos.id] = symbol_df.index[last]
+            sim_close_ts[pos.id] = symbol_df.index[last] + _entry_delta  # bt-07 / C13
             end_of_data_exits += 1
 
         if skipped_cycles > 0:
@@ -581,7 +596,7 @@ def run_backtest(
         # S2b: apply funding (after commission, on the already-netted
         # balance/trades). bt-06 / L3: per real 00/08/16 UTC stamp the position
         # was open across, on the notional still open at that stamp. The fill
-        # happens at the decision-bar close (sim_open_ts + one entry bar).
+        # happens at the decision-bar close (sim_open_ts, bt-07 / L5).
         # Funding is an average symmetric drag (see apply_funding_costs); a
         # per-symbol funding-rate series is a further follow-up (S2c).
         funding_notional_by_id: dict = {}
@@ -590,12 +605,18 @@ def run_backtest(
             if o is None or not exit_ts:
                 continue
             funding_notional_by_id[p.id] = funding_notional(
-                o + _entry_delta, max(exit_ts), float(p.avg_entry_price),
+                o, max(exit_ts), float(p.avg_entry_price),
                 float(p.total_size_entered),
                 [(ts, float(x.size or 0.0)) for ts, x in zip(exit_ts, p.exits)])
         trade_dicts, balance, total_funding = apply_funding_costs(
             trade_dicts, balance, fp, funding_notional_by_id
         )
+        # bt-07 / M11 (audit 2026-12-05 MS-06): the lifecycle stamps a uuid id and
+        # wall-clock opened_at/closed_at, so no two runs gave the same result.
+        # The backtest record uses a sequential id and the sim times instead.
+        trade_dicts = [{**t, "id": f"bt-{k:05d}", "opened_at": t["sim_opened_at"],
+                        "closed_at": t["sim_closed_at"]}
+                       for k, t in enumerate(trade_dicts, 1)]
         agg = aggregate_metrics(trade_dicts, initial_balance, peak_balance, balance)
 
         return {

@@ -66,7 +66,10 @@ def cfg():
 
 
 class _Recorder(SafeOrchestrator):
-    """Stub run_cycle: records the frames it is given; opens one scripted trade."""
+    """Stub run_cycle: records the frames it is given; opens one scripted trade.
+
+    ``OPEN`` is keyed on (symbol, now); since bt-07 / L5 ``now`` is the decision
+    bar's CLOSE = the fill time = the trade's ``sim_opened_at``."""
     REC: list = []
     OPEN: dict = {}
 
@@ -102,26 +105,30 @@ def _misaligned():
 
 
 def test_every_symbol_sees_the_entry_bar_of_the_cycle_timestamp(monkeypatch, cfg):
-    """H2 repro: entry_offset_h == 0 on every cycle, for every symbol."""
+    """H2 repro: every symbol's last entry bar is the cycle's decision bar.
+
+    bt-07 / L5: ``now`` is that bar's CLOSE (live calls run_cycle just after the
+    candle closes), so now == e_last + one entry bar on every cycle."""
     data, clock = _misaligned()
     _, rec = _run(monkeypatch, cfg, data)
-    offset_h = (rec["e_last"] - rec["now"]).dt.total_seconds() / 3600
-    assert (offset_h == 0).all(), rec[offset_h != 0].groupby("symbol").size().to_dict()
+    bar = pd.Timedelta(minutes=15)
+    aligned = rec["now"] == rec["e_last"] + bar
+    assert aligned.all(), rec[~aligned].groupby("symbol").size().to_dict()
     counts = rec.groupby("symbol").size().to_dict()
     # a symbol with no bar at the cycle timestamp sits that cycle out
     assert counts == {"AAA/USDT": ENTRY - WARM,
                       "BBB/USDT": ENTRY - LATE,
                       "CCC/USDT": ENTRY - WARM - (GAP.stop - GAP.start)}
-    assert rec[rec.symbol == "BBB/USDT"]["now"].min() == clock[LATE]
+    assert rec[rec.symbol == "BBB/USDT"]["e_last"].min() == clock[LATE]
 
 
 def test_late_listed_trade_holding_time_is_its_own_bars(monkeypatch, cfg):
     """H2 repro: a BBB trade held one bar is 0.25 h long (was 25.25 h of funding)."""
     data, clock = _misaligned()
-    t_open = clock[200]
+    t_open = clock[200]  # fill time: decision bar clock[199] closes here (bt-07 / L5)
     bbb = data["BBB/USDT"]["15m"].copy()
     bbb.loc[t_open + pd.Timedelta(minutes=15), ["open", "high", "low", "close"]] = \
-        [100.0, 101.5, 99.9, 100.2]  # crosses TP1 = 101 on the next bar only
+        [100.0, 101.5, 99.9, 100.2]  # only clock[201] crosses TP1 = 101 (stamped at bar open)
     data["BBB/USDT"]["15m"] = bbb
     res, _ = _run(monkeypatch, cfg, data,
                   {("BBB/USDT", t_open): {"sl": 95.0, "tp1": 101.0}})

@@ -42,7 +42,7 @@ Market data fetch/cache + timeframe profiles
 Paths: `data/`
 Downstream consumers: backend-api, backtest, orchestrator, routines, scripts-misc, smc-v2, social-pipeline
 Regression acceptance command: `python scripts/regression_ledger.py run data`
-Mapped tests: 11
+Mapped tests: 12
 
 <details><summary>test files</summary>
 
@@ -56,6 +56,7 @@ Mapped tests: 11
 - `tests/backtest/test_exit_authority.py`
 - `tests/backtest/test_live_parity.py`
 - `tests/backtest/test_portfolio_alignment.py`
+- `tests/backtest/test_reproducibility.py`
 - `tests/test_social_from_telegram.py`
 
 </details>
@@ -381,7 +382,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 100
+Mapped tests: 101
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -449,6 +450,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/backtest/test_exit_authority.py`
 - `tests/backtest/test_live_parity.py`
 - `tests/backtest/test_portfolio_alignment.py`
+- `tests/backtest/test_reproducibility.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_async_agent_review.py`
 - `tests/engine/test_fvg_shadow_hook.py`
@@ -723,7 +725,7 @@ NET-cost backtest harness (drives the live SafeOrchestrator)
 Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run backtest`
-Mapped tests: 22
+Mapped tests: 23
 Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 
 <details><summary>test files</summary>
@@ -747,6 +749,7 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 - `tests/backtest/test_live_parity.py`
 - `tests/backtest/test_memo.py`
 - `tests/backtest/test_portfolio_alignment.py`
+- `tests/backtest/test_reproducibility.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_fvg_entry.py`
 - `tests/test_backtest_max_hold.py`
@@ -899,7 +902,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 55
+Mapped tests: 56
 
 <details><summary>test files</summary>
 
@@ -937,6 +940,7 @@ Mapped tests: 55
 - `tests/backtest/test_live_parity.py`
 - `tests/backtest/test_memo.py`
 - `tests/backtest/test_portfolio_alignment.py`
+- `tests/backtest/test_reproducibility.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/ci/test_workflow_hardening.py`
 - `tests/config/test_agent_team_observation.py`
@@ -1004,11 +1008,12 @@ Mapped tests: 2
 Paths: `collab/`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run collab`
-Mapped tests: 5
+Mapped tests: 6
 
 <details><summary>test files</summary>
 
 - `backend/tests/test_data_manifest.py`
+- `tests/backtest/test_reproducibility.py`
 - `tests/ci/test_tests_registry.py`
 - `tests/collab/test_collab_layout.py`
 - `tests/collab/test_skills_incubator.py`

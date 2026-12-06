@@ -126,7 +126,8 @@ def test_open_position_at_end_of_data_closes_as_end_of_data(run):
     t = r["trades"][0]
     assert t["exit_reason"] == "END_OF_DATA"
     assert t["exit"] == pytest.approx(adverse_fill(last, "LONG", "SL", SlippageConfig()))
-    assert t["sim_closed_at"] == str(_frame({}).index[-1])
+    # bt-07 / C13: stamped at the last bar's CLOSE (was its open)
+    assert t["sim_closed_at"] == str(_frame({}).index[-1] + pd.Timedelta(minutes=15))
     assert r["end_of_data_exits"] == 1
     assert abs(_gap(r)) < 1e-6, _gap(r)
 

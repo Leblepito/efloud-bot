@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
 import logging
 import time
@@ -13,7 +15,7 @@ import yaml
 
 from backtest.engine import _LIVE_DAILY_BARS, run_backtest
 from backtest.grid import GridRunner, expand_grid, config_hash
-from backtest.reproducibility import capture_provenance
+from backtest.reproducibility import capture_provenance, run_manifest
 from data.cache import OHLCVCache
 from data.timeframes import resolve_timeframes, tf_to_minutes
 
@@ -45,8 +47,27 @@ def _check_history_depth(symbol, tf, df, start_ms, history_bars):
         )
 
 
+def _end_ms(end: str | None) -> int:
+    """bt-07 / M11: ``--end`` (UTC; naive = UTC) as epoch ms; None = the wall clock."""
+    if end is None:
+        return int(time.time() * 1000)
+    try:
+        ts = pd.Timestamp(end)
+    except (ValueError, TypeError) as e:
+        raise SystemExit(f"--end: not a date/time: {end!r} (e.g. 2026-11-20 or 2026-11-20T00:00)") from e
+    if ts.tzinfo is not None:
+        ts = ts.tz_convert("UTC").tz_localize(None)
+    return int(ts.value // 1_000_000)
+
+
+def _window(args) -> tuple[int, int]:
+    """(start_ms, end_ms) of the run: ``[end - period_days, end]``."""
+    end_ms = _end_ms(getattr(args, "end", None))
+    return end_ms - args.period_days * 86400 * 1000, end_ms
+
+
 def _load_data_for_period(symbols, timeframes, period_days, cache_dir="cache/ohlcv", verify_sha=True,
-                          history_bars=0):
+                          history_bars=0, end_ms=None):
     """Load OHLCV data from cache for a period.
 
     verify_sha=True (default) -> sha256 check on every read (~50-200ms/file).
@@ -54,9 +75,11 @@ def _load_data_for_period(symbols, timeframes, period_days, cache_dir="cache/ohl
     history_bars -> extra bars of EACH timeframe before the period start. Live
     fetches `timeframes.kline_limit` (500) bars per TF; without the same history
     the 12h LuxAlgo swing trend never forms and v2 opens nothing (2026-11-07).
+    end_ms -> window end (bt-07 / M11; None = wall clock). Only bars CLOSED by
+    it are kept, so a cache refreshed later cannot move a fixed-``--end`` run.
     """
     cache = OHLCVCache(cache_dir, verify_sha=verify_sha)
-    end_ms = int(time.time() * 1000)
+    end_ms = int(time.time() * 1000) if end_ms is None else int(end_ms)
     start_ms = end_ms - period_days * 86400 * 1000
     data = {}
     for s in symbols:
@@ -88,7 +111,8 @@ def _load_data_for_period(symbols, timeframes, period_days, cache_dir="cache/ohl
             # Slice to period (+ the live kline window of this TF before it)
             cutoff = pd.Timestamp(start_ms - history_bars * tf_to_minutes(tf) * 60_000, unit="ms")
             _check_history_depth(s, tf, df, start_ms, history_bars)
-            data[s][tf] = df[df.index >= cutoff]
+            closed_by_end = df.index + pd.Timedelta(minutes=tf_to_minutes(tf)) <= pd.Timestamp(end_ms, unit="ms")
+            data[s][tf] = df[(df.index >= cutoff) & closed_by_end]
     return data
 
 
@@ -130,7 +154,9 @@ def cmd_single(args):
     resolve_timeframes(cfg)
     tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
     window = _live_window(cfg)
-    data = _load_data_for_period([args.symbol], tfs, args.period_days, history_bars=window)
+    start_ms, end_ms = _window(args)
+    data = _load_data_for_period([args.symbol], tfs, args.period_days, history_bars=window,
+                                 end_ms=end_ms)
 
     run_id = uuid.uuid4().hex[:8]
     out_dir = Path(
@@ -143,6 +169,8 @@ def cmd_single(args):
         symbols=[args.symbol], data=data, config=cfg, initial_balance=_balance(args, cfg),
         warmup_bars=window, smc_window_bars=window,
     )
+    result["provenance"] = run_manifest(args=args, config_path=args.config, data=data,
+                                        start_ms=start_ms, end_ms=end_ms, result=result)
     (out_dir / "result.json").write_text(json.dumps(result, indent=2, default=str))
     print(f"OK Single backtest complete: {out_dir}")
     print(
@@ -160,7 +188,9 @@ def cmd_portfolio(args):
     tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
     window = _live_window(cfg)
-    data = _load_data_for_period(symbols, tfs, args.period_days, history_bars=window)
+    start_ms, end_ms = _window(args)
+    data = _load_data_for_period(symbols, tfs, args.period_days, history_bars=window,
+                                 end_ms=end_ms)
 
     run_id = uuid.uuid4().hex[:8]
     out_dir = Path(
@@ -173,6 +203,8 @@ def cmd_portfolio(args):
         symbols=symbols, data=data, config=cfg, initial_balance=_balance(args, cfg),
         warmup_bars=window, smc_window_bars=window,
     )
+    result["provenance"] = run_manifest(args=args, config_path=args.config, data=data,
+                                        start_ms=start_ms, end_ms=end_ms, result=result)
     (out_dir / "result.json").write_text(json.dumps(result, indent=2, default=str))
     print(f"OK Portfolio backtest: {out_dir}")
     print(
@@ -204,7 +236,8 @@ def _grid_run_one(cfg_with_meta: dict) -> dict:
     resolve_timeframes(cfg)
     tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
     window = _live_window(cfg)
-    data = _load_data_for_period(symbols, tfs, period_days, verify_sha=False, history_bars=window)
+    data = _load_data_for_period(symbols, tfs, period_days, verify_sha=False, history_bars=window,
+                                 end_ms=cfg_with_meta.get("end_ms"))
     result = run_backtest(symbols=symbols, data=data, config=cfg, initial_balance=balance,
                           warmup_bars=window, smc_window_bars=window)
     result["config_hash"] = config_hash(cfg)
@@ -218,6 +251,27 @@ def _grid_run_one(cfg_with_meta: dict) -> dict:
     return result
 
 
+def _write_grid_manifest(out_dir, args, base_path, base_cfg, symbols, start_ms, end_ms):
+    """bt-07 / M11: one deterministic ``manifest.json`` per grid run.
+
+    Data is loaded as the workers load it for the BASE config's timeframes and
+    live window (a grid that overrides ``timeframes.*`` is not covered). Costs
+    are left out: they can vary per config and every result row carries its
+    own ``commission_pct`` / ``slippage`` / ``funding_pct_per_8h``.
+    """
+    cfg = copy.deepcopy(base_cfg)  # resolve_timeframes mutates; expand_grid needs the raw base
+    resolve_timeframes(cfg)
+    tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
+    data = _load_data_for_period(symbols, tfs, args.period_days, verify_sha=False,
+                                 history_bars=_live_window(cfg), end_ms=end_ms)
+    manifest = run_manifest(args=args, config_path=base_path, data=data,
+                            start_ms=start_ms, end_ms=end_ms, result={})
+    del manifest["costs"]
+    manifest["grid"] = {"path": str(args.grid),
+                        "sha256": hashlib.sha256(Path(args.grid).read_bytes()).hexdigest()}
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+
+
 def cmd_grid(args):
     with open(args.grid, encoding="utf-8") as f:
         grid_spec = yaml.safe_load(f)
@@ -226,12 +280,14 @@ def cmd_grid(args):
     overrides = grid_spec["overrides"]  # dict[dotted_key, list]
 
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
+    start_ms, end_ms = _window(args)  # bt-07: every grid config shares one fixed window end
     grid_run_id = uuid.uuid4().hex[:8]
     out_dir = Path(
         f"reports/backtests/grid_{time.strftime('%Y-%m-%d')}_{grid_run_id}"
     )
     # Refuse dirty git tree for grid runs (spec ss6.8)
     capture_provenance(out_dir, allow_dirty=False)
+    _write_grid_manifest(out_dir, args, grid_spec["base"], base_cfg, symbols, start_ms, end_ms)
 
     runner = GridRunner(out_dir)
     cfgs = [
@@ -239,6 +295,7 @@ def cmd_grid(args):
             "config": cfg,
             "symbols": symbols,
             "period_days": args.period_days,
+            "end_ms": end_ms,
             "balance": _balance(args, base_cfg),
             "grid_keys": list(overrides.keys()),
         }
@@ -286,7 +343,9 @@ def cmd_compare(args):
     tfs = [cfg["timeframes"]["htf"], cfg["timeframes"]["mtf"], cfg["timeframes"]["entry"], "1d"]
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]
     window = _live_window(cfg)
-    data = _load_data_for_period(symbols, tfs, args.period_days, history_bars=window)
+    start_ms, end_ms = _window(args)
+    data = _load_data_for_period(symbols, tfs, args.period_days, history_bars=window,
+                                 end_ms=end_ms)
 
     run_id = uuid.uuid4().hex[:8]
     out_dir = Path(
@@ -300,6 +359,9 @@ def cmd_compare(args):
         warmup_bars=window, smc_window_bars=window,
         hypothesis=args.hypothesis, doctrine_tags=doctrine_tags
     )
+    # bt-07 / M11: both legs share config costs, so v1's resolved costs stand for the run.
+    report["provenance"] = run_manifest(args=args, config_path=args.config, data=data,
+                                        start_ms=start_ms, end_ms=end_ms, result=report["v1"])
     (out_dir / "comparison.json").write_text(json.dumps(report, indent=2, default=str))
     print(f"OK Compare backtest: {out_dir}")
     if args.hypothesis:
@@ -319,6 +381,8 @@ def cmd_compare(args):
 
 
 _BALANCE_HELP = "starting balance (default: config safety.starting_balance)"
+_END_HELP = ("window end, UTC (e.g. 2026-11-20 or 2026-11-20T00:00); default: now. "
+             "Fix it for any run that must be re-run or compared (bt-07)")
 
 
 def build_parser():
@@ -331,6 +395,7 @@ def build_parser():
     s.add_argument("--period-days", type=int, default=365)
     s.add_argument("--config", default="configs/config.phase2_1k.yaml")
     s.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
+    s.add_argument("--end", default=None, help=_END_HELP)
     s.set_defaults(func=cmd_single)
 
     p_port = sub.add_parser("portfolio")
@@ -338,6 +403,7 @@ def build_parser():
     p_port.add_argument("--period-days", type=int, default=365)
     p_port.add_argument("--config", default="configs/config.phase2_1k.yaml")
     p_port.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
+    p_port.add_argument("--end", default=None, help=_END_HELP)
     p_port.set_defaults(func=cmd_portfolio)
 
     p_grid = sub.add_parser("grid")
@@ -345,6 +411,7 @@ def build_parser():
     p_grid.add_argument("--symbols", required=True)
     p_grid.add_argument("--period-days", type=int, default=365)
     p_grid.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
+    p_grid.add_argument("--end", default=None, help=_END_HELP)
     # Serial by default: ProcessPoolExecutor hangs on Windows/py3.14 (opt in with --workers N).
     p_grid.add_argument("--workers", type=int, default=1)
     p_grid.set_defaults(func=cmd_grid)
@@ -354,6 +421,7 @@ def build_parser():
     p_cmp.add_argument("--period-days", type=int, default=30)
     p_cmp.add_argument("--config", default="configs/config.phase2_1k.yaml")
     p_cmp.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
+    p_cmp.add_argument("--end", default=None, help=_END_HELP)
     p_cmp.add_argument("--hypothesis", help="Link backtest to a social research hypothesis ID")
     p_cmp.set_defaults(func=cmd_compare)
 
