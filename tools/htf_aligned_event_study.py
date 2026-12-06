@@ -80,7 +80,12 @@ check_holdout = es.check_holdout
 
 def trigger_events(breaks, first_t: int, variant: str) -> Tuple[List[es.Event], dict]:
     """The variant's trigger breaks with an OB (closed-tool selection and dedupe)."""
-    events, c = es.choch_events(breaks, first_t, VARIANT_KINDS[variant])
+    return kind_events(breaks, first_t, VARIANT_KINDS[variant])
+
+
+def kind_events(breaks, first_t: int, kinds: Tuple[str, ...]) -> Tuple[List[es.Event], dict]:
+    """Breaks of ``kinds`` with an OB (closed-tool selection and dedupe) + funnel counts."""
+    events, c = es.choch_events(breaks, first_t, kinds)
     counts = {"breaks": c["choch"], "no_ob": c["no_ob"], "duplicate": c["duplicate"],
               "events": c["events"], "by_kind": dict(sorted(Counter(e.kind for e in events)
                                                             .items()))}
@@ -108,11 +113,12 @@ def event_row(ev: es.Event, variant: str, ctx: es.Ctx) -> dict:
             **{k: row[k] for k in ("entry", "sl", "tp", "tp2", "target_r")}}
 
 
-def variant_controls(rows: Sequence[dict], b: es.Bars,
-                     models: dict) -> Tuple[Dict[str, list], Dict[str, int]]:
+def variant_controls(rows: Sequence[dict], b: es.Bars, models: dict,
+                     variants: Sequence[str] = VARIANTS) -> Tuple[Dict[str, list],
+                                                                  Dict[str, int]]:
     """§3: each variant's control arm from its OWN fills (672 1h bars before the fill)."""
-    ctrl: Dict[str, list] = {v: [] for v in VARIANTS}
-    skipped = {v: 0 for v in VARIANTS}
+    ctrl: Dict[str, list] = {v: [] for v in variants}
+    skipped = {v: 0 for v in variants}
     for r in rows:
         if r["status"] != "filled":
             continue

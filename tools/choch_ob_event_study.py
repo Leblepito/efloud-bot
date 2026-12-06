@@ -519,7 +519,8 @@ def _mean(rows: Sequence[dict], key: str) -> Optional[float]:
     return float(np.mean([r[key] for r in rows])) if rows else None
 
 
-def summarize(rows: Sequence[dict], k: int = VARIANTS_K) -> dict:
+def summarize(rows: Sequence[dict], k: int = VARIANTS_K, maker: bool = True) -> dict:
+    """``maker=False`` omits the maker-sensitivity line (rows then need no ``maker_r``)."""
     res = resolved(rows)
     if not res:
         return {"n": 0}
@@ -528,7 +529,7 @@ def summarize(rows: Sequence[dict], k: int = VARIANTS_K) -> dict:
     return {"n": len(res), "win_rate": float(np.mean(g > 0)),
             "mean_gross_r": float(g.mean()), "median_gross_r": float(np.median(g)),
             "mean_net_r": _mean(res, "net_r"), "mean_net05_r": _mean(res, "net05_r"),
-            "mean_maker_net_r": _mean(res, "maker_r"),
+            **({"mean_maker_net_r": _mean(res, "maker_r")} if maker else {}),
             "pf_gross": float(gain / loss) if loss > 0 else (999.0 if gain > 0 else 0.0),
             "per_symbol_gross_mean": per_symbol_mean(res), "bootstrap_lb_gross": gross_lb(res, k),
             "mfe_r": _q([r["mfe_r"] for r in res]), "mae_r": _q([r["mae_r"] for r in res])}
@@ -633,13 +634,16 @@ def _f(x, fmt="+.3f") -> str:
 
 
 def _md_metrics(m: dict) -> List[str]:
+    """The maker NET R column is shown only when ``summarize`` produced it."""
     if not m.get("n"):
         return ["- no resolved trades"]
-    return ["| n | win | mean gross R | median gross R | NET R 0.07 | NET R 0.05 | maker NET R "
-            "| PF gross | boot LB |", "|---|---|---|---|---|---|---|---|---|",
+    mk = "mean_maker_net_r" in m
+    return ["| n | win | mean gross R | median gross R | NET R 0.07 | NET R 0.05 | " +
+            ("maker NET R | " if mk else "") + "PF gross | boot LB |",
+            "|---" * (9 if mk else 8) + "|",
             f"| {m['n']} | {m['win_rate']:.0%} | {_f(m['mean_gross_r'])} | "
-            f"{_f(m['median_gross_r'])} | {_f(m['mean_net_r'])} | {_f(m['mean_net05_r'])} | "
-            f"{_f(m['mean_maker_net_r'])} | {m['pf_gross']:.2f} | "
+            f"{_f(m['median_gross_r'])} | {_f(m['mean_net_r'])} | {_f(m['mean_net05_r'])} | " +
+            (f"{_f(m['mean_maker_net_r'])} | " if mk else "") + f"{m['pf_gross']:.2f} | "
             f"{_f(m['bootstrap_lb_gross'])} |", "",
             f"- MFE R {m['mfe_r']}", f"- MAE R {m['mae_r']}",
             "- per-symbol gross mean: " + ", ".join(
