@@ -74,18 +74,49 @@ def apply_commission_costs(
     return out, balance - total, total
 
 
+_FUNDING_INTERVAL = pd.Timedelta(hours=8)
+
+
+def funding_stamps(open_ts, close_ts) -> list:
+    """bt-06 / L3: Binance USD-M funding stamps (00/08/16 UTC) in ``(open_ts, close_ts]``.
+
+    A fill at a stamp's own instant happens after it (orders fill seconds past
+    the boundary), so an entry AT a stamp does not pay it and an exit at or
+    after a stamp does. Timestamps are naive UTC (or tz-aware UTC).
+    """
+    if open_ts is None or close_ts is None or close_ts <= open_ts:
+        return []
+    first = pd.Timestamp(open_ts).floor("8h") + _FUNDING_INTERVAL
+    return list(pd.date_range(first, close_ts, freq="8h"))
+
+
+def funding_notional(open_ts, close_ts, price: float, size: float, exits) -> float:
+    """Sum over the stamps in ``(open_ts, close_ts]`` of the notional open at each.
+
+    ``exits`` is ``[(sim_ts, size), ...]``; an exit at ``sim_ts`` still held its
+    size at every stamp ``<= sim_ts``. ``price`` is the cost basis per unit.
+    """
+    total = 0.0
+    for s in funding_stamps(open_ts, close_ts):
+        closed = sum(sz for ts, sz in exits if ts < s)
+        total += price * max(size - closed, 0.0)
+    return total
+
+
 def apply_funding_costs(
     trades: list[dict], balance: float, funding_pct_per_8h: float,
-    holding_hours: dict, notional_by_id: dict,
+    funding_notional_by_id: dict,
 ) -> tuple[list[dict], float, float]:
     """S2b: subtract an average funding drag per trade from pnl + balance.
 
-    cost = rate% × notional × completed-8h-periods, where periods = floor(hours/8)
-    and hours comes from the engine's sim-time open/close tracking. Modelled as a
-    SYMMETRIC MAGNITUDE (always a cost) — a constant rate cannot represent real
-    funding sign flips (long pays / short receives, and the rate itself flips).
-    A per-symbol funding-rate series is a further follow-up (S2c). Default rate 0
-    → no change. Returns ``(net_trades, net_balance, total_funding)``.
+    cost = rate% × Σ(notional open at each 00/08/16 UTC funding stamp crossed),
+    the sum coming from :func:`funding_notional` on the engine's sim-time
+    tracking (bt-06 / L3: was ``floor(hours/8)`` periods on the full entry
+    notional). Modelled as a SYMMETRIC MAGNITUDE (always a cost) — a constant
+    rate cannot represent real funding sign flips (long pays / short receives,
+    and the rate itself flips). A per-symbol funding-rate series is a further
+    follow-up (S2c). Default rate 0 → no change. Returns
+    ``(net_trades, net_balance, total_funding)``.
     """
     if funding_pct_per_8h <= 0:
         return trades, balance, 0.0
@@ -93,11 +124,7 @@ def apply_funding_costs(
     total = 0.0
     out: list[dict] = []
     for t in trades:
-        tid = t.get("id")
-        hours = float(holding_hours.get(tid, 0.0) or 0.0)
-        periods = int(hours // 8)
-        notional = float(notional_by_id.get(tid, 0.0) or 0.0)
-        funding = rate * notional * periods
+        funding = rate * float(funding_notional_by_id.get(t.get("id"), 0.0) or 0.0)
         total += funding
         nt = dict(t)
         nt["pnl"] = float(t.get("pnl", 0.0) or 0.0) - funding

@@ -158,7 +158,7 @@ class TestLiveConfigAndOffline:
         assert llm.make_llm_client is original  # restored after the run
 
     def test_live_config_backtest_block_makes_runs_net(self, live_cfg):
-        assert live_cfg["backtest"]["commission_pct"] == 0.04
+        assert live_cfg["backtest"]["commission_pct"] == 0.07  # bt-06: operator-stated rate
         assert live_cfg["backtest"]["funding_pct_per_8h"] == 0.01
 
 

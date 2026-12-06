@@ -109,6 +109,21 @@ def _live_window(cfg: dict) -> int:
     return int(cfg.get("timeframes", {}).get("kline_limit", 500))
 
 
+def _balance(args, cfg: dict) -> float:
+    """bt-06 / M8: ``--balance`` or, by default, the config's live account size.
+
+    The guards (5 % risk cap, exposure cap, breaker) scale with the balance, so
+    a default of 2000 let entries through that the ~$400 live account rejects.
+    """
+    if args.balance is not None:
+        return float(args.balance)
+    try:
+        return float(cfg["safety"]["starting_balance"])
+    except (KeyError, TypeError) as e:
+        raise SystemExit("--balance not given and the config has no "
+                         "safety.starting_balance") from e
+
+
 def cmd_single(args):
     with open(args.config, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -125,7 +140,7 @@ def cmd_single(args):
     capture_provenance(out_dir)
 
     result = run_backtest(
-        symbols=[args.symbol], data=data, config=cfg, initial_balance=args.balance,
+        symbols=[args.symbol], data=data, config=cfg, initial_balance=_balance(args, cfg),
         warmup_bars=window, smc_window_bars=window,
     )
     (out_dir / "result.json").write_text(json.dumps(result, indent=2, default=str))
@@ -155,7 +170,7 @@ def cmd_portfolio(args):
     capture_provenance(out_dir)
 
     result = run_backtest(
-        symbols=symbols, data=data, config=cfg, initial_balance=args.balance,
+        symbols=symbols, data=data, config=cfg, initial_balance=_balance(args, cfg),
         warmup_bars=window, smc_window_bars=window,
     )
     (out_dir / "result.json").write_text(json.dumps(result, indent=2, default=str))
@@ -224,7 +239,7 @@ def cmd_grid(args):
             "config": cfg,
             "symbols": symbols,
             "period_days": args.period_days,
-            "balance": args.balance,
+            "balance": _balance(args, base_cfg),
             "grid_keys": list(overrides.keys()),
         }
         for cfg in expand_grid(base_cfg, overrides)
@@ -281,7 +296,7 @@ def cmd_compare(args):
     capture_provenance(out_dir)
 
     report = run_v1_v2_comparison(
-        symbols=symbols, data=data, config=cfg, initial_balance=args.balance,
+        symbols=symbols, data=data, config=cfg, initial_balance=_balance(args, cfg),
         warmup_bars=window, smc_window_bars=window,
         hypothesis=args.hypothesis, doctrine_tags=doctrine_tags
     )
@@ -303,6 +318,9 @@ def cmd_compare(args):
         )
 
 
+_BALANCE_HELP = "starting balance (default: config safety.starting_balance)"
+
+
 def build_parser():
     """Build the argparse parser. Extracted from main() so tests can introspect."""
     p = argparse.ArgumentParser(prog="backtest")
@@ -312,21 +330,21 @@ def build_parser():
     s.add_argument("--symbol", required=True)
     s.add_argument("--period-days", type=int, default=365)
     s.add_argument("--config", default="configs/config.phase2_1k.yaml")
-    s.add_argument("--balance", type=float, default=2000.0)
+    s.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
     s.set_defaults(func=cmd_single)
 
     p_port = sub.add_parser("portfolio")
     p_port.add_argument("--symbols", required=True, help="comma-separated, e.g. BTC/USDT,ETH/USDT")
     p_port.add_argument("--period-days", type=int, default=365)
     p_port.add_argument("--config", default="configs/config.phase2_1k.yaml")
-    p_port.add_argument("--balance", type=float, default=2000.0)
+    p_port.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
     p_port.set_defaults(func=cmd_portfolio)
 
     p_grid = sub.add_parser("grid")
     p_grid.add_argument("--grid", required=True, help="path to grid YAML spec")
     p_grid.add_argument("--symbols", required=True)
     p_grid.add_argument("--period-days", type=int, default=365)
-    p_grid.add_argument("--balance", type=float, default=2000.0)
+    p_grid.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
     # Serial by default: ProcessPoolExecutor hangs on Windows/py3.14 (opt in with --workers N).
     p_grid.add_argument("--workers", type=int, default=1)
     p_grid.set_defaults(func=cmd_grid)
@@ -335,7 +353,7 @@ def build_parser():
     p_cmp.add_argument("--symbols", required=True, help="comma-separated, e.g. BTC/USDT,ETH/USDT")
     p_cmp.add_argument("--period-days", type=int, default=30)
     p_cmp.add_argument("--config", default="configs/config.phase2_1k.yaml")
-    p_cmp.add_argument("--balance", type=float, default=2000.0)
+    p_cmp.add_argument("--balance", type=float, default=None, help=_BALANCE_HELP)
     p_cmp.add_argument("--hypothesis", help="Link backtest to a social research hypothesis ID")
     p_cmp.set_defaults(func=cmd_compare)
 

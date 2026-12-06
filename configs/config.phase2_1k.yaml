@@ -480,6 +480,11 @@ signal_ledger:
 # default 0.0'a duser ve TUM backtestler BRUT kosar -> gate'in "NET" kismi hic
 # calismaz. W2 A/B kosusu tam bu yuzden gecersizdi: brutte +0.045R, nette
 # -0.015R (komisyon+funding avantajin tamamini yiyor).
+# bt-06 (2026-12-05): blok artik ZORUNLU (yoksa run_backtest hata verir, brut
+# kosmaz). Oranlar: docs/research/2026-12-05-live-fill-calibration.md
 backtest:
-  commission_pct: 0.04        # Binance USD-M taker, TEK bacak (round-trip 0.08%)
-  funding_pct_per_8h: 0.01    # ortalama simetrik drag (metrics.apply_funding_costs)
+  commission_pct: 0.07        # TEK bacak; operatorun kanonik orani (gozlenen taker 0.05%, BNB indirimi haric) -> muhafazakar
+  funding_pct_per_8h: 0.01    # ortalama simetrik drag; 00/08/16 UTC damgasi basina, kalan notional uzerinden
+  entry_slip_pct: 0.02        # kalibre: olculen giris slipaji ~p75 (n=155 market giris, karar bari kapanisina gore)
+  sl_slip_pct: 0.10           # VARSAYIM: export'ta tetik fiyati yok, olculemedi
+  exit_slip_pct: 0.05         # TP bacagi; VARSAYIM (olculemedi)
