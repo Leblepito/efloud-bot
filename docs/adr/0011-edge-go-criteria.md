@@ -22,6 +22,11 @@ measured negative: −0.30 R/trade, PF 0.65, n=217 over 60 days
 (−0.91 %, n=137) over 41 days (`collab/outputs/claude-code/2026-11-07-backtest-live-parity.md:21-24`). With a negative baseline, "better than
 live" is a weak test, and 30 forward trades are too noisy to judge PF.
 
+> **Erratum (2026-12-06, audit 2026-12-05 L11 / MS-02):** the 41-day figures above are mislabelled in the source
+> report. "gross PF 0.69" is the **NET** PF; the gross PF is **0.81**. "NET −$181.9" is the balance delta; the
+> NET trade sum is **−$134.4** (gross −$76.0, mean NET R −0.35). The Context conclusion is unchanged: NET and
+> gross PF are both below 1. The corrected table is in the report's Erratum section.
+
 ## Decision
 
 A setup or edge change may place live orders only after it passes, in order:

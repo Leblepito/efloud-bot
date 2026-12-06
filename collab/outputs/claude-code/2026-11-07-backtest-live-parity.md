@@ -7,6 +7,21 @@ live data: read-only copy of the prod trade journal (105 rows, entries 2026-09-2
 **Informational, not a gate.** It answers one question: does the restored backtest trade the way
 the live bot trades today?
 
+## Erratum (2026-12-06, audit 2026-12-05 L11: MS-02, C7)
+
+The text below is kept as published; corrections are marked *[erratum]* inline. Recomputed from the
+137 saved trades (`result.json`, `pnl + commission + funding` = gross):
+
+| Published | Correct |
+|---|---|
+| "gross PF 0.69" | **NET** PF 0.69; gross PF **0.81** |
+| "NET −$181.9" | −$181.9 is the balance delta; the balance missed exits made inside `run_cycle` (audit H1, fixed in bt-01), so it disagrees with the trades. The NET trade sum is **−$134.4**; gross −$76.0. Mean NET R −0.35. |
+| "PnL is gross on both sides" | Live is gross; the backtest `pnl` column (the comparable-window table) is **NET** of commission and funding, about $0.40 per trade. The "7 % to 130 % larger losers" therefore include that fee, not only fills. |
+| "0.04 % commission" | The run used 0.04 %; the operator-stated real taker rate is 0.07 % (config `backtest:` block since bt-06), so a re-run is more negative. |
+
+The conclusion stands: NET PF 0.69 and gross PF 0.81 are both below 1. `docs/adr/0011-edge-go-criteria.md`
+quotes the same figures and carries the same erratum.
+
 ## Short answer
 
 - **Since LuxAlgo went live (2026-11-02 →), the backtest reproduces 8 of the 10 live entries.**
@@ -19,8 +34,9 @@ the live bot trades today?
   changed about 18 times in the window, and before 2026-11-01 live ran different code
   (pre-LuxAlgo).
 - **Today's logic is not profitable on this window.** 10 symbols × 41 days gives 137 trades,
-  33.6 % wins, gross PF 0.69, and **NET −$181.9** on 10 × $2000 (−0.91 %), of which $58.4 is
-  commission and funding. 8 of 10 symbols have PF < 1. This matches the earlier NET-cost
+  33.6 % wins, gross PF 0.69 *[erratum: NET PF; gross PF 0.81]*, and **NET −$181.9**
+  *[erratum: balance delta; the NET trade sum is −$134.4]* on 10 × $2000 (−0.91 %), of which
+  $58.4 is commission and funding. 8 of 10 symbols have PF < 1. This matches the earlier NET-cost
   finding (T-20261104-09: about −0.30 R per trade).
 
 ## How it was run
@@ -44,7 +60,7 @@ the live bot trades today?
   - The early journal wrote one row per TP leg. Rows for the same symbol and direction within
     60 s are merged, so 105 rows become 88 entries.
 - **PnL is gross on both sides.** Binance realized PnL excludes fees, and so does the backtest
-  per-trade `pnl`.
+  per-trade `pnl`. *[erratum: the backtest `pnl` is NET of commission and funding; see Erratum.]*
 
 ## Bug found and fixed on the way: the backtest breaker ran on the wall clock
 

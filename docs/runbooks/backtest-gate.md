@@ -13,7 +13,11 @@
    sayılmaz. CLI'da ayrı bir "kapı modu" bayrağı yoktur; bu kural rapor kontrolüyle uygulanır (`git.dirty: false`
    olmayan `result.json` kapıya girmez).
 2. **Config.** Canlı mid profil: `configs/config.phase2_1k.yaml`. Varyant için config'in bir kopyası veya `grid`
-   spec'i kullanılır; canlı config dosyası değiştirilmez.
+   spec'i kullanılır; canlı config dosyası değiştirilmez. **v2 tuzağı (bt-10, audit 2026-12-05 L12):**
+   `engine.smc_version: v2` iken `engine.smc_v2_shadow` açıkça `false` değilse ya da koşulan bir sembol
+   `engine.smc_v2_symbols` listesinde açıkça yoksa (`'*'` sayılmaz) canlı o sembolde v1 girişi açar; CLI
+   (`single` / `portfolio` / her `grid` config'i) bu durumda veri yüklemeden önce hata verir
+   (`backtest/cli.py: _require_live_v2_path`). `smc_version: v1` bilinçli seçimdir, denetlenmez.
 3. **Maliyet bloğu.** Config'te `backtest:` bloğu olmalı (`commission_pct`, `funding_pct_per_8h`; isteğe bağlı
    `entry_slip_pct` / `sl_slip_pct` / `exit_slip_pct`). bt-06'dan beri **blok (ya da iki oranın biri) yoksa
    `run_backtest` hata verir** (`backtest/engine.py: _resolve_cost_rates`), brüt koşmaz; bilinçli brüt koşu
@@ -55,19 +59,28 @@ kullanır (bt-07 / L4).
 ## 3. Koşu
 
 ```bash
-# Sembol başına ayrı koşu (önerilen kapı koşusu); her biri ayrı süreç
+# Sembol başına ayrı koşu (hızlı; semboller arası guard'ları modellemez); her biri ayrı süreç
 python -m backtest.cli single --symbol BTC/USDT --period-days 180 --end <YYYY-MM-DD> \
   --config configs/config.phase2_1k.yaml --balance <bakiye>
-# Portföy etkileşimi (exposure tavanı, eşzamanlı pozisyon) gerekiyorsa
+# Portföy koşusu (bt-03'ten beri kapıda geçerli; canlının semboller arası guard'larını modeller)
 python -m backtest.cli portfolio --symbols BTC/USDT,ETH/USDT,… --period-days 180 --end <YYYY-MM-DD> \
   --config configs/config.phase2_1k.yaml --balance <bakiye>
 # Parametre taraması (seri; varsayılan --workers 1)
 python -m backtest.cli grid --grid <grid.yaml> --symbols BTC/USDT,… --period-days 180 --end <YYYY-MM-DD>
 ```
 
-- **Sembol başına ayrı koşu:** `single` her sembol için ayrı bir süreçte (ayrı terminal / arka plan işi) başlatılır.
-  `portfolio` seri koşar ve uzun pencerede çok yavaştır. `grid` çok-süreçli yolu Windows/py3.14'te askıda kalır;
-  varsayılan bu yüzden seri (`backtest/cli.py:304-305`) — `--workers N` Windows'ta açılmaz.
+- **`single` mı `portfolio` mu:** bt-03'ten (audit 2026-12-05 H2) beri `portfolio` her sembolü zaman damgasıyla
+  dilimler, yani kapı koşusu olarak geçerlidir ve canlıya en yakın koldur: `max_open_positions`, exposure tavanı ve
+  breaker bütün sembollerin pozisyonlarını birlikte görür. `single` bunları sembol başına ayrı görür (hızlıdır ama
+  semboller arası reddi modellemez; raporda bu yazılır). `portfolio` seri koşar ve uzun pencerede yavaştır;
+  `single` her sembol için ayrı bir süreçte (ayrı terminal / arka plan işi) başlatılır. Kapı scripti bir kolda aynı
+  sembolü iki dosyada reddeder (§6), yani bir kol ya tek `portfolio` dosyası ya da sembol başına `single`
+  dosyalarıdır. `grid` çok-süreçli yolu Windows/py3.14'te askıda kalır; varsayılan bu yüzden seri — `--workers N`
+  Windows'ta açılmaz.
+- **`grid` keşiftir, kapı değildir (audit 2026-12-05 L13):** `ranking.json` en az n ve OOS olmadan `sharpe_like`
+  ile sıralar (az işlemli şansı öne çıkarır); devam (resume) yolu CLI'dan ulaşılamaz ve hata sonuçlarını tamamlanmış
+  sayar (`backtest/grid.py` işaretli). Seçilen varyant §6 kapısından ayrıca geçer ve defterde sayılır.
+  `backtest/montecarlo.py` kullanılmıyor, testsiz (işaretli); kapıda yeri yok.
 - **Laptop uyku modu:** Windows Modern Standby uzun arka plan işlerini dondurur. Uzun koşu öncesi, operatör onayıyla
   `powercfg /change standby-timeout-ac 0` + kapak açık; koşu bitince eski değere dönülür.
 - **`--balance`:** varsayılan config `safety.starting_balance` (`backtest/cli.py:136-148`,
@@ -175,3 +188,34 @@ snapshot'ında denenen **her** varyant koşudan önce bir satır alır (geçmeye
 
 k = max(spec `variants_tried`, defterde aynı `family`'nin farklı `variant` sayısı). Kanıt:
 `tests/backtest/test_edge_gate.py`.
+
+## 7. Golden replay (canlı ↔ backtest karar paritesi; bt-10, audit 2026-12-05 M9)
+
+Kapı değil, parite sağlamasıdır: gerçek `run_cycle` kayıtlı bir pencerede canlının aldığı girişleri aynı
+(sembol, yön, karar barı) üzerinde ve SL/TP1/TP2'yi bir tick içinde veriyor mu? Harness:
+`backtest/golden_replay.py`; test: `tests/backtest/test_golden_replay.py`. **Ham veri repo'ya girmez**: fixture
+dizini repo dışında tutulur ve `EFLOUD_GOLDEN_REPLAY_DIR` ile gösterilir; değişken yoksa test bu gerekçeyle
+atlanır (skip).
+
+```text
+<fixture>/fixture.yaml           config: <dizine göre yol; o günkü canlı config'in kopyası>
+                                 replay_start: 2026-11-20T00:00   replay_end: 2026-11-22T00:00   (UTC)
+                                 tick_size: {BTC/USDT: 0.1, …}    (pencerede koşulan her sembol)
+                                 balance: <replay_start'taki USDT; yoksa safety.starting_balance>
+<fixture>/klines/BTC_USDT_15m.csv   timestamp (açılış, epoch ms UTC), open, high, low, close, volume
+                                 config'in her TF'i + 1d; replay_start'tan önce kline_limit bar (1d: 100)
+<fixture>/trade_journal.jsonl    canlı journal satırları (engine/journal.py TradeSnapshot) — o pencere
+```
+
+```bash
+EFLOUD_GOLDEN_REPLAY_DIR=<fixture> python -m pytest tests/backtest/test_golden_replay.py   --import-mode=importlib -q -k operator
+```
+
+- 1-2 günlük, **flat başlayan** (açık pozisyon / breaker duraklaması / cooldown yok) bir pencere seçin; canlı
+  state'i replay'e taşınmaz. Pencerede canlının işlem yaptığı **her** sembol koşulur, yoksa semboller arası guard'lar
+  farklı görür ve o sembolün girişleri `missing_in_backtest` olur.
+- Eşleşme: canlı dolum zamanı entry TF'ine yuvarlanınca backtest `sim_opened_at`'e (karar barının kapanışı) eşit
+  olmalı. Rapor: `matched`, `missing_in_backtest`, `extra_in_backtest`, `level_mismatches` (tick cinsinden fark),
+  `skipped_cycles` (> 0 ise başarısız).
+- Fark çıkarsa nedeni (config farkı, canlı downtime, borsa reddi, gerçek parite hatası) raporda yazılır; harness
+  canlı motoru değiştirmez.
