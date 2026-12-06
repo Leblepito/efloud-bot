@@ -120,6 +120,7 @@ class Event:
     ob_top: float
     ob_bot: float
     internal: bool
+    kind: str = "CHoCH"   # LuxBreak.kind (CHoCH | BOS)
 
 
 @dataclass(frozen=True)
@@ -145,13 +146,15 @@ class Ctx:
 
 # ---- detection (§1.1, §1.2, §1.5) ---------------------------------------------
 
-def choch_events(breaks: Sequence[lx.LuxBreak], first_t: int = 0) -> Tuple[List[Event], dict]:
-    """CHoCH breaks with an OB, deduped on (direction, ob.idx, ob.top, ob.bot) over ALL
-    breaks (first kept); only breaks at bar >= first_t are counted and returned."""
+def choch_events(breaks: Sequence[lx.LuxBreak], first_t: int = 0,
+                 kinds: Tuple[str, ...] = ("CHoCH",)) -> Tuple[List[Event], dict]:
+    """CHoCH breaks (or any ``kinds``) with an OB, deduped on (direction, ob.idx, ob.top,
+    ob.bot) over ALL such breaks (first kept); only breaks at bar >= first_t are counted
+    and returned."""
     counts = {"choch": 0, "no_ob": 0, "duplicate": 0, "events": 0}
     seen, events = set(), []
     for br in breaks:
-        if br.kind != "CHoCH":
+        if br.kind not in kinds:
             continue
         inside = br.idx >= first_t
         counts["choch"] += inside
@@ -166,7 +169,7 @@ def choch_events(breaks: Sequence[lx.LuxBreak], first_t: int = 0) -> Tuple[List[
             continue
         seen.add(key)
         if inside:
-            events.append(Event(d, br.idx, ob.idx, ob.top, ob.bot, br.internal))
+            events.append(Event(d, br.idx, ob.idx, ob.top, ob.bot, br.internal, br.kind))
     counts["events"] = len(events)
     return events, counts
 
@@ -392,15 +395,20 @@ def variant_row(ev: Event, v: str, base: dict, ctx: Ctx) -> dict:
     return finish_trade(row, ex, j, ctx.bars, ctx.models)
 
 
-def event_rows(ev: Event, ctx: Ctx) -> List[dict]:
-    """One outcome row per variant for one CHoCH event."""
+def event_base(ev: Event, ctx: Ctx) -> dict:
+    """Variant-independent fields + tags of one event; 4h bias at the break bar's close."""
     b = ctx.bars
     bias = htf_bias(ctx.htf_close_ms, ctx.htf_dirs, int(b.open_ms[ev.t]) + b.tf_ms)
-    base = {"symbol": ctx.symbol, "direction": ev.direction, "break_ms": int(b.open_ms[ev.t]),
+    return {"symbol": ctx.symbol, "direction": ev.direction, "break_ms": int(b.open_ms[ev.t]),
             "break_ts": _iso(b.open_ms[ev.t]), "ob_idx": ev.ob_idx, "ob_top": ev.ob_top,
             "ob_bot": ev.ob_bot,
             "tags": {"internal": ev.internal, "htf": htf_tag(ev.direction, bias),
                      "sweep": sweep_tag(ev, ctx.low_pivots, ctx.high_pivots, ctx.swing_length)}}
+
+
+def event_rows(ev: Event, ctx: Ctx) -> List[dict]:
+    """One outcome row per variant for one CHoCH event."""
+    b, base = ctx.bars, event_base(ev, ctx)
     if not has_displacement(ev, b, ctx.atr, ctx.fvgs):
         return [{**base, "variant": v, "status": "invalid_ob"} for v in VARIANTS]
     return [variant_row(ev, v, base, ctx) for v in VARIANTS]
@@ -455,16 +463,24 @@ def bars_from_df(df: pd.DataFrame, tf_ms: int) -> Bars:
                 open_ms=_index_ms(df), tf_ms=tf_ms)
 
 
-def study_symbol(symbol: str, df15: pd.DataFrame, df4: pd.DataFrame, config: dict,
-                 start_ms: int, end_ms: int) -> dict:
-    d15, d4 = truncate(df15, end_ms, M15_MS), truncate(df4, end_ms, H4_MS)
+def build_ctx(symbol: str, df_entry: pd.DataFrame, df4: pd.DataFrame, config: dict,
+              end_ms: int, entry_tf_ms: int = M15_MS) -> Tuple[Ctx, "lx.LuxResult"]:
+    """Truncate at --end, one causal ``analyze`` pass per timeframe, per-symbol context."""
+    de, d4 = truncate(df_entry, end_ms, entry_tf_ms), truncate(df4, end_ms, H4_MS)
     conf = lx.LuxConfig.from_dict((config.get("smc_v2", {}) or {}).get("luxalgo", {}))
-    lux, lux4 = lx.analyze(d15, conf), lx.analyze(d4, conf)
-    b, b4 = bars_from_df(d15, M15_MS), bars_from_df(d4, H4_MS)
+    lux, lux4 = lx.analyze(de, conf), lx.analyze(d4, conf)
+    b, b4 = bars_from_df(de, entry_tf_ms), bars_from_df(d4, H4_MS)
     close4, dirs4 = htf_swing_breaks(lux4, b4)
     ctx = Ctx(symbol, b, wilder_atr(b), Fvgs.from_lux(lux.fvgs), close4, dirs4,
               lux.swing_low_pivots, lux.swing_high_pivots, conf.swing_length,
               cost_models(config))
+    return ctx, lux
+
+
+def study_symbol(symbol: str, df15: pd.DataFrame, df4: pd.DataFrame, config: dict,
+                 start_ms: int, end_ms: int) -> dict:
+    ctx, lux = build_ctx(symbol, df15, df4, config, end_ms)
+    b = ctx.bars
     first_t = int(np.searchsorted(b.open_ms, start_ms, side="left"))
     events, counts = choch_events(lux.breaks, first_t)
     rows = [r for e in events for r in event_rows(e, ctx)]
@@ -480,12 +496,12 @@ def resolved(rows: Sequence[dict]) -> List[dict]:
     return [r for r in rows if r.get("gross_r") is not None]
 
 
-def gross_lb(rows: Sequence[dict]) -> Optional[float]:
+def gross_lb(rows: Sequence[dict], k: int = VARIANTS_K) -> Optional[float]:
     """§5.5 one-sided alpha/k day-clustered bootstrap lower bound of mean gross R."""
     res = resolved(rows)
     opened = pd.DatetimeIndex(pd.to_datetime([r["fill_ms"] for r in res], unit="ms"))
     return day_bootstrap_lb(opened, np.array([r["gross_r"] for r in res], dtype=float),
-                            FAMILY_ALPHA / VARIANTS_K, BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED)
+                            FAMILY_ALPHA / k, BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED)
 
 
 def per_symbol_mean(rows: Sequence[dict], key: str = "gross_r") -> Dict[str, float]:
@@ -503,7 +519,7 @@ def _mean(rows: Sequence[dict], key: str) -> Optional[float]:
     return float(np.mean([r[key] for r in rows])) if rows else None
 
 
-def summarize(rows: Sequence[dict]) -> dict:
+def summarize(rows: Sequence[dict], k: int = VARIANTS_K) -> dict:
     res = resolved(rows)
     if not res:
         return {"n": 0}
@@ -514,13 +530,13 @@ def summarize(rows: Sequence[dict]) -> dict:
             "mean_net_r": _mean(res, "net_r"), "mean_net05_r": _mean(res, "net05_r"),
             "mean_maker_net_r": _mean(res, "maker_r"),
             "pf_gross": float(gain / loss) if loss > 0 else (999.0 if gain > 0 else 0.0),
-            "per_symbol_gross_mean": per_symbol_mean(res), "bootstrap_lb_gross": gross_lb(res),
+            "per_symbol_gross_mean": per_symbol_mean(res), "bootstrap_lb_gross": gross_lb(res, k),
             "mfe_r": _q([r["mfe_r"] for r in res]), "mae_r": _q([r["mae_r"] for r in res])}
 
 
-def tag_breakdown(rows: Sequence[dict]) -> dict:
+def tag_breakdown(rows: Sequence[dict], keys: Sequence[str] = TAG_KEYS) -> dict:
     out = {}
-    for key in TAG_KEYS:
+    for key in keys:
         groups: Dict[str, list] = defaultdict(list)
         for r in resolved(rows):
             groups[str(r["tags"][key])].append(r)
@@ -545,24 +561,25 @@ def _crit(value, rule: str, passed: bool) -> dict:
     return {"value": value, "rule": rule, "passed": bool(passed)}
 
 
-def pregate(rows: Sequence[dict], control_rows: Sequence[dict], symbols: Sequence[str]) -> dict:
+def pregate(rows: Sequence[dict], control_rows: Sequence[dict], symbols: Sequence[str],
+            min_trades: int = MIN_TRADES, k: int = VARIANTS_K) -> dict:
     """§5: all five criteria on GROSS R of resolved fills (IS window)."""
     res = resolved(rows)
     n, mean = len(res), _mean(res, "gross_r")
     ctrl = _mean(resolved(control_rows), "gross_r")
     per = per_symbol_mean(res)
     pos = sum(1 for s in symbols if per.get(s, 0.0) > 0)
-    lb = gross_lb(res)
+    lb = gross_lb(res, k)
     crit = {
         "mean_gross_r": _crit(mean, f">= {MIN_GROSS_MEAN_R}",
                               mean is not None and mean >= MIN_GROSS_MEAN_R),
-        "n": _crit(n, f">= {MIN_TRADES} (UNRESOLVED excluded)", n >= MIN_TRADES),
+        "n": _crit(n, f">= {min_trades} (UNRESOLVED excluded)", n >= min_trades),
         "positive_symbols": _crit(pos, f">= {MIN_POSITIVE_SYMBOLS} of {len(symbols)} symbols "
                                        f"with gross mean R > 0", pos >= MIN_POSITIVE_SYMBOLS),
         "beats_control": _crit({"variant": mean, "control": ctrl}, "variant gross mean > "
                                "control gross mean",
                                mean is not None and ctrl is not None and mean > ctrl),
-        "bootstrap_lb": _crit(lb, f"> 0 (one-sided {FAMILY_ALPHA}/{VARIANTS_K}, entry-day "
+        "bootstrap_lb": _crit(lb, f"> 0 (one-sided {FAMILY_ALPHA}/{k}, entry-day "
                                   f"clusters, seed {BOOTSTRAP_SEED})", lb is not None and lb > 0),
     }
     return {"criteria": crit, "verdict": "PASS" if all(c["passed"] for c in crit.values())
