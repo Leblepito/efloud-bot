@@ -232,10 +232,10 @@ Mapped tests: 4
 
 SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 
-Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`
+Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`
 Downstream consumers: backtest, orchestrator, pine
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 49
+Mapped tests: 50
 
 <details><summary>test files</summary>
 
@@ -287,6 +287,7 @@ Mapped tests: 49
 - `tests/test_setup_state_pullback.py`
 - `tests/test_tp_ordering_regression.py`
 - `tests/test_tp_reachability.py`
+- `tests/test_trend_breakout_event_study.py`
 - `tests/tools/test_fvg_offline_replay.py`
 
 </details>
