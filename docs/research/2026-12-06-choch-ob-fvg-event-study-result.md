@@ -45,3 +45,8 @@ Yeni bir deneme **yeni family + yeni ön kayıt** ister ve bu IS penceresi artı
 Bulgular bir sonraki hipotezi yalnızca yönlendirir: (a) daha yüksek giriş zaman dilimi (stop/maliyet
 oranını düşürmek için), (b) 4h yön hizasını zorunlu çekirdek olarak almak. Holdout (son 180 gün) hâlâ
 dokunulmamış tek temiz test penceresidir.
+
+## Ham çıktı
+
+`docs/research/outputs/2026-12-06-choch-ob-fvg-is/is.json` (meta + varyant metrikleri + her işlem satırı) ve
+`is.md`. Yalnız yerel önbellek yolu `cache/ohlcv` olarak genelleştirildi; başka değişiklik yok.

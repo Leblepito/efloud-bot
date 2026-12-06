@@ -1,0 +1,296 @@
+{
+  "verdict": "NO-GO",
+  "verdict_adr_as_written": "NO-GO",
+  "family": "smc-v2-lux_10sym_180d_end-2026-12-05",
+  "oos_start": "2026-09-06 00:00:00",
+  "registered_at": "2026-12-06",
+  "k": 1,
+  "windows": [
+    [
+      "2026-06-08 00:00:00",
+      "2026-12-05 00:00:00"
+    ]
+  ],
+  "git_sha": [
+    "e710f3385f20856da930a8765cd7f051f0ba55bd"
+  ],
+  "cost": {
+    "recorded_commission_pct": 0.07,
+    "funding_pct_per_8h": [
+      0.01
+    ],
+    "slippage": {
+      "entry_slip_pct": 0.02,
+      "sl_slip_pct": 0.1,
+      "exit_slip_pct": 0.05
+    }
+  },
+  "by_commission": [
+    {
+      "commission_pct": 0.05,
+      "criteria": {
+        "window_days": {
+          "value": 180,
+          "rule": ">= 180",
+          "passed": true
+        },
+        "symbols": {
+          "value": 10,
+          "rule": ">= 10",
+          "passed": true
+        },
+        "n_trades": {
+          "value": 541,
+          "rule": ">= 100",
+          "passed": true
+        },
+        "baseline_n_trades": {
+          "value": 0,
+          "rule": ">= 100",
+          "passed": false
+        },
+        "is_mean_net_r": {
+          "value": -0.35122039315316433,
+          "rule": "> 0",
+          "passed": false
+        },
+        "oos_mean_net_r": {
+          "value": -0.504328271534489,
+          "rule": "> 0",
+          "passed": false
+        },
+        "oos_pf_r": {
+          "value": 0.49247827914794556,
+          "rule": ">= 1.3",
+          "passed": false
+        },
+        "symbols_positive_share": {
+          "value": 0.2,
+          "rule": ">= 0.6",
+          "passed": false
+        },
+        "same_window": {
+          "value": true,
+          "rule": "identical window in both arms",
+          "passed": true
+        },
+        "beats_baseline_oos_mean_net_r": {
+          "value": null,
+          "rule": "candidate OOS mean NET R > baseline",
+          "passed": false
+        }
+      },
+      "safeguards": {
+        "oos_day_bootstrap_lb": {
+          "value": -0.6896499093470817,
+          "rule": "> 0 (one-sided 0.05 = 0.05/k, k=1, day clusters)",
+          "passed": false
+        }
+      },
+      "info": {
+        "n_is": 266,
+        "n_oos": 275,
+        "oos_days": 78,
+        "mean_net_r": -0.42904787292185986,
+        "oos_pf_usd": 0.53371665710536,
+        "by_direction": {
+          "LONG": {
+            "n": 288,
+            "mean_net_r": -0.5342862751760672
+          },
+          "SHORT": {
+            "n": 253,
+            "mean_net_r": -0.30925079841904674
+          }
+        },
+        "per_symbol": {
+          "ADA/USDT": {
+            "n": 48,
+            "sum_r": -14.672596702889926,
+            "mean_r": -0.3056790979768735
+          },
+          "BCH/USDT": {
+            "n": 50,
+            "sum_r": 2.5624148211236744,
+            "mean_r": 0.051248296422473485
+          },
+          "BNB/USDT": {
+            "n": 68,
+            "sum_r": -40.65619804894054,
+            "mean_r": -0.5978852654255962
+          },
+          "BTC/USDT": {
+            "n": 61,
+            "sum_r": -34.80758384679547,
+            "mean_r": -0.5706161286359912
+          },
+          "DOGE/USDT": {
+            "n": 50,
+            "sum_r": -12.588002798697334,
+            "mean_r": -0.2517600559739467
+          },
+          "ETH/USDT": {
+            "n": 61,
+            "sum_r": -34.0761466955172,
+            "mean_r": -0.5586253556642164
+          },
+          "LINK/USDT": {
+            "n": 52,
+            "sum_r": -28.662874233906358,
+            "mean_r": -0.5512091198828146
+          },
+          "SOL/USDT": {
+            "n": 59,
+            "sum_r": -38.344756596893966,
+            "mean_r": -0.6499111287609147
+          },
+          "TRX/USDT": {
+            "n": 49,
+            "sum_r": -31.30675975041098,
+            "mean_r": -0.6389134642941016
+          },
+          "XRP/USDT": {
+            "n": 43,
+            "sum_r": 0.43760460220193265,
+            "mean_r": 0.010176851213998434
+          }
+        }
+      },
+      "verdict_adr_as_written": "NO-GO",
+      "verdict": "NO-GO"
+    },
+    {
+      "commission_pct": 0.07,
+      "criteria": {
+        "window_days": {
+          "value": 180,
+          "rule": ">= 180",
+          "passed": true
+        },
+        "symbols": {
+          "value": 10,
+          "rule": ">= 10",
+          "passed": true
+        },
+        "n_trades": {
+          "value": 541,
+          "rule": ">= 100",
+          "passed": true
+        },
+        "baseline_n_trades": {
+          "value": 0,
+          "rule": ">= 100",
+          "passed": false
+        },
+        "is_mean_net_r": {
+          "value": -0.4270223379268841,
+          "rule": "> 0",
+          "passed": false
+        },
+        "oos_mean_net_r": {
+          "value": -0.5755203056745758,
+          "rule": "> 0",
+          "passed": false
+        },
+        "oos_pf_r": {
+          "value": 0.4495634368347889,
+          "rule": ">= 1.3",
+          "passed": false
+        },
+        "symbols_positive_share": {
+          "value": 0.1,
+          "rule": ">= 0.6",
+          "passed": false
+        },
+        "same_window": {
+          "value": true,
+          "rule": "identical window in both arms",
+          "passed": true
+        },
+        "beats_baseline_oos_mean_net_r": {
+          "value": null,
+          "rule": "candidate OOS mean NET R > baseline",
+          "passed": false
+        }
+      },
+      "safeguards": {
+        "oos_day_bootstrap_lb": {
+          "value": -0.759580409914702,
+          "rule": "> 0 (one-sided 0.05 = 0.05/k, k=1, day clusters)",
+          "passed": false
+        }
+      },
+      "info": {
+        "n_is": 266,
+        "n_oos": 275,
+        "oos_days": 78,
+        "mean_net_r": -0.502506517465914,
+        "oos_pf_usd": 0.5003984426038229,
+        "by_direction": {
+          "LONG": {
+            "n": 288,
+            "mean_net_r": -0.6125122746127154
+          },
+          "SHORT": {
+            "n": 253,
+            "mean_net_r": -0.37728257257153136
+          }
+        },
+        "per_symbol": {
+          "ADA/USDT": {
+            "n": 48,
+            "sum_r": -16.558752651021962,
+            "mean_r": -0.34497401356295754
+          },
+          "BCH/USDT": {
+            "n": 50,
+            "sum_r": 0.3947162172831329,
+            "mean_r": 0.007894324345662658
+          },
+          "BNB/USDT": {
+            "n": 68,
+            "sum_r": -46.04402558685472,
+            "mean_r": -0.6771180233360988
+          },
+          "BTC/USDT": {
+            "n": 61,
+            "sum_r": -40.00656023183185,
+            "mean_r": -0.6558452497021614
+          },
+          "DOGE/USDT": {
+            "n": 50,
+            "sum_r": -15.597517186773795,
+            "mean_r": -0.31195034373547587
+          },
+          "ETH/USDT": {
+            "n": 61,
+            "sum_r": -37.83078643021529,
+            "mean_r": -0.6201768267248409
+          },
+          "LINK/USDT": {
+            "n": 52,
+            "sum_r": -31.322673185459454,
+            "mean_r": -0.6023590997203742
+          },
+          "SOL/USDT": {
+            "n": 59,
+            "sum_r": -41.83627954294199,
+            "mean_r": -0.7090894837786778
+          },
+          "TRX/USDT": {
+            "n": 49,
+            "sum_r": -41.127852792297695,
+            "mean_r": -0.8393439345366877
+          },
+          "XRP/USDT": {
+            "n": 43,
+            "sum_r": -1.9262945589458629,
+            "mean_r": -0.04479754788246193
+          }
+        }
+      },
+      "verdict_adr_as_written": "NO-GO",
+      "verdict": "NO-GO"
+    }
+  ]
+}

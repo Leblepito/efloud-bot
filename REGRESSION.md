@@ -232,10 +232,10 @@ Mapped tests: 4
 
 SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 
-Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`
+Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`
 Downstream consumers: backtest, orchestrator, pine
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 46
+Mapped tests: 47
 
 <details><summary>test files</summary>
 
@@ -270,6 +270,7 @@ Mapped tests: 46
 - `tests/engine/test_touch_entry.py`
 - `tests/engine/test_zone_touch_entry.py`
 - `tests/test_bugfix_batch_misc.py`
+- `tests/test_choch_ob_event_study.py`
 - `tests/test_efloud_notes_integration.py`
 - `tests/test_lux_monitor.py`
 - `tests/test_lux_transition_logs.py`
@@ -729,7 +730,7 @@ NET-cost backtest harness (drives the live SafeOrchestrator)
 Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`
 Downstream consumers: orchestrator, scripts-misc, smc-v2
 Regression acceptance command: `python scripts/regression_ledger.py run backtest`
-Mapped tests: 32
+Mapped tests: 33
 Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 
 <details><summary>test files</summary>
@@ -765,6 +766,7 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_fvg_entry.py`
 - `tests/test_backtest_max_hold.py`
+- `tests/test_choch_ob_event_study.py`
 - `tests/tools/test_fvg_offline_replay.py`
 
 </details>
@@ -774,7 +776,7 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 Other operator/analysis scripts
 
 Paths: `scripts/`
-Downstream consumers: none
+Downstream consumers: smc-v2
 Regression acceptance command: `python scripts/regression_ledger.py run scripts-misc`
 Mapped tests: 14
 
