@@ -30,62 +30,37 @@ class OHLCVFetcher:
 
     def fetch_ohlcv_range(self, symbol: str, tf: str, start_ms: int, end_ms: int,
                             limit: int = 1500, max_gap_pct: float = 1.0) -> FetchResult:
-        """Fetch OHLCV in range; return df + gap list. Raises ValueError if total gap exceeds max_gap_pct."""
+        """Fetch the CLOSED bars with start_ms <= open and open + tf <= end_ms.
+
+        Returns df + gap list; raises ValueError if total gap exceeds max_gap_pct.
+        The still-forming candle (open + tf > end_ms, e.g. end_ms = now) and any
+        overshoot past end_ms are dropped, so they can never reach the cache
+        (audit 2026-12-05 L8/LA-8). Each detected gap is re-requested once
+        before it is reported.
+        """
         if tf not in self.tf_minutes:
             raise ValueError(f"Unsupported tf: {tf!r}")
         tf_ms = self.tf_minutes[tf] * 60 * 1000
-        all_bars: list = []
-        cursor = start_ms
-        while cursor < end_ms:
-            batch = self.client.exchange.fetch_ohlcv(symbol, tf, since=cursor, limit=limit)
-            if not batch:
-                break
-            all_bars.extend(batch)
-            last_ts = batch[-1][0]
-            if last_ts <= cursor:
-                break  # safety: no progress
-            cursor = last_ts + tf_ms
+        bars = self._fetch_closed(symbol, tf, tf_ms, start_ms, end_ms, limit)
+        expected, gaps = self._find_gaps(bars, tf_ms, start_ms, end_ms)
+        if gaps:  # one refill pass: a transient short page must not become a gap
+            for gap_start, gap_end in gaps:
+                bars.update(self._fetch_closed(symbol, tf, tf_ms, gap_start, gap_end, limit))
+            expected, gaps = self._find_gaps(bars, tf_ms, start_ms, end_ms)
+            if gaps:
+                log.info("ohlcv gaps %s %s: %d windows %s", symbol, tf, len(gaps), gaps[:5])
 
-        # Dedupe + sort
-        seen: dict = {}
-        for bar in all_bars:
-            seen[bar[0]] = bar
-        sorted_bars = sorted(seen.values(), key=lambda b: b[0])
-
-        # Build df
+        # Build df (dict keyed by open ts = dedupe; sorted)
+        sorted_bars = [bars[t] for t in sorted(bars)]
         df = pd.DataFrame(sorted_bars, columns=["timestamp", "open", "high", "low", "close", "volume"])
         df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms")
         df.set_index("timestamp", inplace=True)
         for c in ["open", "high", "low", "close", "volume"]:
             df[c] = df[c].astype(float)
 
-        # Gap detection
-        expected = pd.date_range(
-            start=pd.to_datetime(start_ms, unit="ms"),
-            end=pd.to_datetime(end_ms - tf_ms, unit="ms"),
-            freq=f"{self.tf_minutes[tf]}min",
-        )
-        gaps: list = []
-        if len(df) < len(expected):
-            present = set(df.index)
-            in_gap = False
-            gap_start = None
-            for ts in expected:
-                if ts not in present:
-                    if not in_gap:
-                        gap_start = int(ts.timestamp() * 1000)
-                        in_gap = True
-                else:
-                    if in_gap:
-                        gap_end = int(ts.timestamp() * 1000)
-                        gaps.append((gap_start, gap_end))
-                        in_gap = False
-            if in_gap:
-                gaps.append((gap_start, end_ms))
-
-        # max_gap_pct refusal (per spec §6.6)
+        # max_gap_pct refusal (per spec §6.6), relative to the expected closed bars
         total_gap_ms = sum(end - start for start, end in gaps)
-        period_ms = end_ms - start_ms
+        period_ms = expected * tf_ms
         gap_pct = (total_gap_ms / period_ms * 100) if period_ms else 0
         if gap_pct > max_gap_pct:
             raise ValueError(
@@ -94,6 +69,48 @@ class OHLCVFetcher:
             )
 
         return FetchResult(df=df, gaps=gaps)
+
+    def _fetch_closed(self, symbol: str, tf: str, tf_ms: int, start_ms: int, end_ms: int,
+                      limit: int) -> dict:
+        """Paginate klines from start_ms; keep only closed bars inside [start_ms, end_ms)."""
+        out: dict = {}
+        cursor = start_ms
+        while cursor < end_ms:
+            batch = self.client.exchange.fetch_ohlcv(symbol, tf, since=cursor, limit=limit)
+            if not batch:
+                break
+            for bar in batch:
+                if bar[0] >= start_ms and bar[0] + tf_ms <= end_ms:
+                    out[bar[0]] = bar
+            last_ts = batch[-1][0]
+            if last_ts <= cursor:
+                break  # safety: no progress
+            cursor = last_ts + tf_ms
+        return out
+
+    @staticmethod
+    def _find_gaps(bars: dict, tf_ms: int, start_ms: int, end_ms: int) -> Tuple[int, List[Tuple[int, int]]]:
+        """(expected closed-bar count, missing windows [(first_missing_open, next_expected_open))).
+
+        Expected opens lie on the exchange's bar grid: the phase is taken from the
+        returned bars (Binance opens are epoch-aligned for <=1d), so an unaligned
+        start_ms (prefetch uses now - N days) no longer makes every bar "missing".
+        """
+        phase = (min(bars) if bars else start_ms) % tf_ms
+        first = start_ms + (phase - start_ms) % tf_ms  # first grid open >= start_ms
+        expected = range(first, end_ms - tf_ms + 1, tf_ms)
+        gaps: list = []
+        gap_start = None
+        for ts in expected:
+            if ts not in bars:
+                if gap_start is None:
+                    gap_start = ts
+            elif gap_start is not None:
+                gaps.append((gap_start, ts))
+                gap_start = None
+        if gap_start is not None:
+            gaps.append((gap_start, expected[-1] + tf_ms))
+        return len(expected), gaps
 
     # TODO(Phase 3): Add unit test for fetch_funding_rates once engine consumes funding data.
     def fetch_funding_rates(self, symbol: str, start_ms: int, end_ms: int) -> pd.DataFrame:

@@ -53,3 +53,97 @@ def test_fetch_refuses_excessive_gaps(fetcher):
                                      start_ms=1700000000000,
                                      end_ms=1700000000000 + 100 * 900_000,
                                      max_gap_pct=1.0)
+
+
+# ── L8 / LA-8 (backtest correctness audit 2026-12-05) ────────────────────────
+# Binance klines: open times sit on the TF grid (epoch multiples for <=1d);
+# `since` returns bars with open >= since, INCLUDING the still-forming candle.
+TF15 = 900_000
+GRID0 = 1_735_689_600_000  # 2025-01-01 00:00 UTC, on the 15m grid
+
+
+def _binance_like(bar_opens, now_ms, missing=()):
+    """Fake fetch_ohlcv honouring `since`/`limit` like Binance (no network)."""
+    def fetch_ohlcv(symbol, tf, since=None, limit=1500):
+        return [[t, 100, 101, 99, 100.5, 1.0] for t in bar_opens
+                if t >= since and t <= now_ms and t not in missing][:limit]
+    return fetch_ohlcv
+
+
+def test_forming_last_candle_is_dropped(fetcher):
+    now_ms = GRID0 + 192 * TF15 + 7 * 60_000 + 123  # mid-candle
+    start_ms = now_ms - 2 * 86_400_000              # prefetch style: unaligned
+    opens = list(range((start_ms // TF15) * TF15, now_ms + 1, TF15))
+    fetcher.client.exchange.fetch_ohlcv.side_effect = _binance_like(opens, now_ms)
+
+    result = fetcher.fetch_ohlcv_range("BTC/USDT", "15m", start_ms, now_ms)
+
+    last_open = int(result.df.index[-1].value // 1_000_000)
+    assert last_open + TF15 <= now_ms, "still-forming candle must not be returned/cached"
+    assert result.gaps == []
+
+
+def test_single_missing_bar_unaligned_start_is_one_tf_gap(fetcher):
+    now_ms = GRID0 + 192 * TF15 + 7 * 60_000 + 123
+    start_ms = now_ms - 2 * 86_400_000
+    opens = list(range((start_ms // TF15) * TF15, now_ms + 1, TF15))
+    hole = opens[50]
+    fetcher.client.exchange.fetch_ohlcv.side_effect = _binance_like(opens, now_ms, {hole})
+
+    # one missing bar of ~192 is ~0.5% -> must NOT be refused as a 100% gap
+    result = fetcher.fetch_ohlcv_range("BTC/USDT", "15m", start_ms, now_ms, max_gap_pct=5.0)
+
+    assert result.gaps == [(hole, hole + TF15)]
+
+
+def test_single_missing_bar_aligned_start_is_reported(fetcher):
+    # The forming candle used to make the bar count up for the hole -> gaps == [].
+    start_ms = GRID0
+    now_ms = GRID0 + 100 * TF15 + 5 * 60_000  # bar 100 is forming
+    opens = list(range(start_ms, now_ms + 1, TF15))
+    hole = opens[40]
+    fetcher.client.exchange.fetch_ohlcv.side_effect = _binance_like(opens, now_ms, {hole})
+
+    result = fetcher.fetch_ohlcv_range("BTC/USDT", "15m", start_ms, now_ms, max_gap_pct=5.0)
+
+    assert result.gaps == [(hole, hole + TF15)]
+    assert len(result.df) == 99
+
+
+def test_bars_past_end_ms_are_dropped(fetcher):
+    # A historical window: the last batch overshoots end_ms; those bars are
+    # outside the range and must not be returned/cached.
+    start_ms = GRID0
+    end_ms = GRID0 + 10 * TF15
+    opens = list(range(start_ms, start_ms + 30 * TF15, TF15))
+    fetcher.client.exchange.fetch_ohlcv.side_effect = _binance_like(opens, opens[-1])
+
+    result = fetcher.fetch_ohlcv_range("BTC/USDT", "15m", start_ms, end_ms)
+
+    assert len(result.df) == 10
+    assert int(result.df.index[-1].value // 1_000_000) == end_ms - TF15
+    assert result.gaps == []
+
+
+def test_gap_is_refilled_when_exchange_returns_it_on_retry(fetcher):
+    # First pass skips a bar (transient); the gap is re-requested once and,
+    # when the exchange now returns it, no gap is reported.
+    start_ms = GRID0
+    end_ms = GRID0 + 20 * TF15
+    opens = list(range(start_ms, end_ms, TF15))
+    hole = opens[7]
+    full = _binance_like(opens, end_ms)
+    holed = _binance_like(opens, end_ms, {hole})
+    calls = []
+
+    def flaky(symbol, tf, since=None, limit=1500):
+        calls.append(since)
+        return holed(symbol, tf, since, limit) if len(calls) == 1 else full(symbol, tf, since, limit)
+
+    fetcher.client.exchange.fetch_ohlcv.side_effect = flaky
+
+    result = fetcher.fetch_ohlcv_range("BTC/USDT", "15m", start_ms, end_ms)
+
+    assert hole in calls, "the gap window must be re-requested"
+    assert result.gaps == []
+    assert len(result.df) == 20
