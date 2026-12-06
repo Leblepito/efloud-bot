@@ -66,6 +66,10 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer).
 - `result.json`: `profit_factor`, `total_trades`, `commission_pct`, `total_commission`, `funding_pct_per_8h`,
   `total_funding` (`backtest/engine.py:450-468`; `backtest/metrics.py:109-140`). `commission_pct > 0` iken işlem `pnl`'i ve PF NET'tir
   (`backtest/metrics.py:43-73`).
+- **Bakiye = defter (audit 2026-12-05 H1/L2):** `final_balance == initial_balance + sum(trade pnl)`; `run_cycle`
+  içindeki çıkışlar da bakiyeye yazılır. Veri sonunda açık kalan pozisyon son kapanıştan SL-bacağı slipajıyla
+  `exit_reason: END_OF_DATA` olarak kapatılır; sayısı `end_of_data_exits`. Organik çıkışları ölçerken bu trade'ler
+  ayrıca raporlanır (kanıt: `tests/backtest/test_balance_ledger.py`).
 - **NET R / işlem:** `pnl / (|entry − sl| × size)`; `sl` ilk stop'tur (`backtest/metrics.py:13-40`).
 - **IS / OOS:** CLI bölmez. Bölme noktası (ör. kapanış zamanına göre ilk 2/3 IS, son 1/3 OOS) sonuçlara bakmadan
   önce rapora yazılır.

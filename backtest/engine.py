@@ -270,6 +270,13 @@ def run_backtest(
                 if len(h_slice) < 50 or len(m_slice) < 50:
                     continue
                 cycles += 1
+                # bt-01 / H1 (audit 2026-12-05 FE-1, MS-01, F4): run_cycle can
+                # close or partially close positions itself (STEP 5
+                # lifecycle.on_tick TP2/SL at close, WEAKNESS partials, reverse,
+                # force-close). Those exits are in the trade list, so their
+                # realized PnL must reach the balance too. Booked in `finally`
+                # so an exit made before a late exception is not lost.
+                realized_before = orch.lifecycle.total_realized_pnl
                 try:
                     orch.run_cycle(symbol, h_slice, m_slice, e_slice, d_slice,
                                    balance=balance, now=sim_now)
@@ -277,6 +284,9 @@ def run_backtest(
                     skipped_cycles += 1
                     log.debug("Cycle %s @ %s raised %s: %s", symbol, current_ts, type(e).__name__, e)
                     continue
+                finally:
+                    balance += orch.lifecycle.total_realized_pnl - realized_before
+                    peak_balance = max(peak_balance, balance)
                 current_prices[symbol] = float(e_slice["close"].iloc[-1])
 
             # BT-4: bu cycle'da eklenen yeni entry tranche'larini slip et.
@@ -408,6 +418,28 @@ def run_backtest(
                 if not pos.is_open and pos.id not in sim_close_ts:
                     sim_close_ts[pos.id] = current_ts
 
+        # bt-01 / L2 (audit 2026-12-05 FE-7, C10): a position still open when
+        # the data ends was dropped from the trade list while its TP1 partial
+        # stayed in the balance (and paid no fee). Close it at the last bar's
+        # close as a market exit (SL-leg slippage, like the max-hold close)
+        # tagged END_OF_DATA, so trades, costs and balance reconcile:
+        # final_balance == initial_balance + sum(trade pnl). The reason string
+        # is backtest-only; filter it out to study organic exits.
+        end_of_data_exits = 0
+        for pos in orch.lifecycle.positions:
+            if not pos.is_open:
+                continue
+            symbol_df = data[pos.symbol][entry_tf_name]
+            last = min(n_bars, len(symbol_df)) - 1
+            eod_fill = adverse_fill(
+                float(symbol_df["close"].iloc[last]), pos.direction, "SL", slippage_cfg)
+            pnl_before_eod = pos.realized_pnl
+            orch.lifecycle.close_position(pos, eod_fill, "END_OF_DATA")
+            balance += pos.realized_pnl - pnl_before_eod
+            peak_balance = max(peak_balance, balance)
+            sim_close_ts[pos.id] = symbol_df.index[last]
+            end_of_data_exits += 1
+
         if skipped_cycles > 0:
             log.warning("Backtest had %d skipped cycles (see DEBUG log for details)", skipped_cycles)
         closed_positions = [p for p in orch.lifecycle.positions if not p.is_open and p.exits]
@@ -464,6 +496,7 @@ def run_backtest(
             "total_funding": round(total_funding, 4),
             "max_holding_hours": mh,
             "max_hold_exits": max_hold_exits,
+            "end_of_data_exits": end_of_data_exits,
             **agg,
         }
 
