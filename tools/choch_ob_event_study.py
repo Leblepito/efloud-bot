@@ -241,15 +241,18 @@ def simulate_fill(direction: str, entry: float, tp: float, b: Bars, t: int) -> T
 
 
 def simulate_exit(direction: str, entry: float, sl: float, tp: float, tp2: Optional[float],
-                  b: Bars, start: int, fill_bar: bool = True) -> Optional[Exit]:
+                  b: Bars, start: int, fill_bar: bool = True,
+                  timeout_bars: Optional[int] = None) -> Optional[Exit]:
     """§1.7 exit. ``fill_bar``: bar ``start`` is a limit-fill bar (SL only); otherwise the
     trade entered at its close (control arm). SL first on every bar; TIMEOUT at the close of
-    bar start+192 as an SL leg. With ``tp2`` (§2 D): TP1 50 %, stop -> entry (BE); TP1 bar
-    touching BE exits the rest at BE. None = data ends first (UNRESOLVED)."""
+    bar start+192 (``timeout_bars``, default TIMEOUT_BARS) as an SL leg. With ``tp2`` (§2 D):
+    TP1 50 %, stop -> entry (BE); TP1 bar touching BE exits the rest at BE. None = data ends
+    first (UNRESOLVED)."""
     adv, fav = _touches(direction, b)
     if fill_bar and adv(start, sl):
         return Exit("SL", start, ((sl, 1.0, "SL"),))
-    last, half = start + TIMEOUT_BARS, False
+    last = start + (TIMEOUT_BARS if timeout_bars is None else timeout_bars)
+    half = False
     for k in range(start + 1, last + 1):
         if k >= len(b.c):
             return None
