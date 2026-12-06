@@ -61,7 +61,7 @@ MODULES: tuple[Module, ...] = (
     Module("regimes", "ML regime model", ("engine/regimes/",)),
     Module("smc-v2", "SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor",
            ("engine/smc_v2/", "tools/v2_doctor.py", "tools/fvg_shadow_report.py",
-            "tools/fvg_offline_replay.py")),
+            "tools/fvg_offline_replay.py", "tools/choch_ob_event_study.py")),
     Module("safety", "Circuit breaker, guards, orphan protection, risk calc",
            ("engine/safety/", "engine/risk/", "engine/permissions/"),
            note="Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md)."),
