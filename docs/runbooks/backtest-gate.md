@@ -114,9 +114,10 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer). Grid raporunda §5'
   `OrderManager` kuralı aynen uygulanır: kapanış sinyal girişinden `safety.max_entry_drift_pct`'ten fazla saptıysa
   ya da TP1'i geçtiyse giriş reddedilir; sayı sonuçta `entry_drift_rejects`. Onay mantığı değişmedi; v1 yolu
   değişmedi (kanıt: `tests/backtest/test_entry_fill.py`).
-- **NET R / işlem:** `pnl / (|entry − sl| × size)`; `sl` ilk stop'tur (`backtest/metrics.py:13-40`).
-- **IS / OOS:** CLI bölmez. Bölme noktası (ör. kapanış zamanına göre ilk 2/3 IS, son 1/3 OOS) sonuçlara bakmadan
-  önce rapora yazılır.
+- **NET R / işlem:** `pnl / (|entry − sl| × size)`; `entry` slipajlı dolum, `sl` ilk stop'tur
+  (`backtest/metrics.py: net_r`). `result.json` `mean_net_R` = R'si tanımlı işlemlerin ortalaması (bt-08 / M12).
+- **IS / OOS:** CLI bölmez; bölmeyi kapı scripti yapar (§6): **giriş zamanına** (`sim_opened_at`) göre, sonuçlara
+  bakmadan önce spec'e yazılmış bir **tarihte** (oran değil).
 
 ## 5. Rapor (zorunlu satırlar)
 
@@ -128,8 +129,49 @@ Maliyet: komisyon %<commission_pct>/bacak, funding %<funding_pct_per_8h>/8h damg
          %<result.json slippage> (backtest: bloğu; SL/TP varsayım); limit giriş varsayımı: <yok | yalnız giriş bacağı maker>
 Kollar: baz <n, NET ort R, PF> · aday <n, NET ort R, PF>   IS/OOS bölme: <kural>
 Denenen varyant sayısı (bu pencerede): <k>
-ADR-0011: n≥100 [ ] · IS NET>0 [ ] · OOS NET>0 [ ] · OOS PF≥1.30 [ ] · sembol ≥%60 + [ ] · bazdan iyi [ ]
+ADR-0011 (scripts/edge_gate.py): n≥100 [ ] · IS NET>0 [ ] · OOS NET>0 [ ] · OOS PF_R≥1.30 [ ] · sembol ≥%60 + [ ] · bazdan iyi [ ] · OOS gün-bootstrap LB>0 @0.05/k [ ]
 Sonuç: GO (forward gölgeye geç) | NO-GO   Kayıt: docs/research/DECISIONS.md'ye yeni satır
 ```
 
-Maliyet satırı olmayan veya BRÜT koşulmuş sonuç kapı kanıtı sayılmaz.
+Maliyet satırı olmayan veya BRÜT koşulmuş sonuç kapı kanıtı sayılmaz. `ADR-0011:` ve `Sonuç:` satırları elle
+değil §6'daki script çıktısından yazılır.
+
+## 6. Kapı scripti (bt-08; audit 2026-12-05 H3/H4/M10/M12/M13)
+
+```bash
+python scripts/edge_gate.py --spec <spec.yaml> --candidate <aday result.json …> \
+  --baseline <baz result.json …> --json <verdict.json>
+```
+
+Çıkış kodu 0 GO, 1 NO-GO, 3 girdi hatası (brüt koşu, funding'siz koşu, dosyalar arasında farklı komisyon / funding /
+slippage, bir kolda aynı sembol birden fazla dosyada (çift sayım), `provenance.window` yok, R'si ya da
+`sim_opened_at`'i tanımsız işlem, spec eksik; tz'li `oos_start` UTC'ye çevrilir). Sabit seçimler (ADR metnindeki boşluklar; `scripts/edge_gate.py` docstring):
+bütün sonuç dosyalarının işlemleri **havuzlanır** (R bakiyeden bağımsız); PF ve sembol pozitifliği **R** cinsinden
+(sembol: pencere R toplamı > 0); IS/OOS **giriş zamanıyla** spec'teki `oos_start` tarihinde; "bazdan iyi" =
+havuzlanmış OOS ortalama NET R kesin büyük ve iki kol aynı pencerede; n ≥ 100 iki kolda da. ADR eşikleri değişmedi.
+
+Script ayrıca **önerilen** güvenceyi uygular (`docs/adr/0011-revision-proposal-statistical-power.md`, operatör
+onayı bekliyor): güne göre kümelenmiş bootstrap ile havuzlanmış OOS ortalama NET R'nin tek yönlü 0.05/k alt
+sınırı > 0 (k = denenen varyant sayısı). Bu kapıyı yalnız sıkılaştırır; `verdict_adr_as_written` ADR'nin yazıldığı
+haliyle hükmü ayrıca verir. Her sonuç 0.05 ve 0.07 %/bacak komisyonla (ve kayıtlı oranıyla) yeniden fiyatlanır;
+GO için her oranda GO gerekir. LONG/SHORT n ve ortalama R bilgi olarak basılır (M13).
+
+**Spec (koşulardan ÖNCE commit'lenir):**
+
+```yaml
+family: smc-v2_10sym_180d_end-2026-12-01   # pencere + veri snapshot'ı = bir aile
+oos_start: 2026-10-02                       # giriş zamanı kesimi (tarih, oran değil)
+registered_at: 2026-12-05
+variants_tried: 1                           # en az; defterdeki sayı büyükse o geçerli
+ledger: docs/research/variant_ledger.jsonl
+```
+
+**Varyant defteri (M10):** `docs/research/variant_ledger.jsonl`, satır başına bir JSON; bir pencerede/veri
+snapshot'ında denenen **her** varyant koşudan önce bir satır alır (geçmeyenler de):
+
+```json
+{"family": "smc-v2_10sym_180d_end-2026-12-01", "variant": "baseline", "registered_at": "2026-12-05", "config_sha256": "<provenance.config.sha256>", "window_end": "2026-12-01", "note": "canlı config"}
+```
+
+k = max(spec `variants_tried`, defterde aynı `family`'nin farklı `variant` sayısı). Kanıt:
+`tests/backtest/test_edge_gate.py`.

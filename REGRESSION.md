@@ -723,9 +723,9 @@ Note: Pine compile itself is manual (TradingView MCP `pine_smart_compile`, 0 err
 NET-cost backtest harness (drives the live SafeOrchestrator)
 
 Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`
-Downstream consumers: none
+Downstream consumers: scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run backtest`
-Mapped tests: 23
+Mapped tests: 24
 Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 
 <details><summary>test files</summary>
@@ -744,6 +744,7 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 - `backend/tests/test_evaluate_backtest_gates.py`
 - `tests/backtest/test_balance_ledger.py`
 - `tests/backtest/test_cost_model.py`
+- `tests/backtest/test_edge_gate.py`
 - `tests/backtest/test_entry_fill.py`
 - `tests/backtest/test_exit_authority.py`
 - `tests/backtest/test_live_parity.py`
@@ -763,12 +764,13 @@ Other operator/analysis scripts
 Paths: `scripts/`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run scripts-misc`
-Mapped tests: 13
+Mapped tests: 14
 
 <details><summary>test files</summary>
 
 - `backend/tests/test_bigquery_archive.py`
 - `backend/tests/test_report_doctrine_engine_gap.py`
+- `tests/backtest/test_edge_gate.py`
 - `tests/backtest/test_live_parity.py`
 - `tests/ci/test_canary.py`
 - `tests/collab/test_collab_layout.py`

@@ -142,6 +142,18 @@ def test_ledger_invariant_holds_with_costs(run):
     assert abs(_gap(r)) < 1e-6, _gap(r)
 
 
+def test_result_reports_mean_net_r(run):
+    """bt-08 / M12 (audit MS-11): result.json carries the NET R per trade mean,
+    R = net pnl / (|entry - initial sl| * size)."""
+    last = 101.0
+    ov = {I0: (100, 100.01, 99.99, 100.0), I0 + 1: (100.0, 102.2, 100.0, last)}
+    ov.update(_flat_after(I0 + 2, last, N - I0 - 2))
+    r = run(ov, commission_pct=0.07, funding_pct_per_8h=0.01)
+    t = r["trades"][0]
+    assert r["mean_net_R"] == pytest.approx(
+        t["pnl"] / (abs(t["entry"] - t["sl"]) * t["size"]), abs=1e-4)
+
+
 # ---------------------------------------------------------------- raise path
 
 def _flat_df(n=400, price=100.0):
