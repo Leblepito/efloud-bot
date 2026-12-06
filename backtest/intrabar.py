@@ -5,7 +5,7 @@ Spec: docs/superpowers/specs/2026-05-04-backtest-design.md §6.3
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 
 @dataclass
@@ -104,7 +104,8 @@ def resolve_exit(pos, bar: Bar) -> Tuple[Optional[str], Optional[float]]:
     and moves the stop to break-even; TP2 closes the rest. ``pos`` exposes
     ``.direction .sl .tp1 .tp2 .tp1_hit``. Order inside one bar: SL first, then
     TP1; TP2 is only considered once TP1 was hit on an earlier bar. Fills gap to
-    the open.
+    the open. The backtest engine calls ``resolve_exits``, which adds the
+    same-bar TP2 fill on the TP1 bar.
     """
     long = pos.direction == "LONG"
     if (bar.low <= pos.sl) if long else (bar.high >= pos.sl):
@@ -116,3 +117,35 @@ def resolve_exit(pos, bar: Bar) -> Tuple[Optional[str], Optional[float]]:
     if pos.tp2 is not None and ((bar.high >= pos.tp2) if long else (bar.low <= pos.tp2)):
         return "TP2", (max(bar.open, pos.tp2) if long else min(bar.open, pos.tp2))
     return None, None
+
+
+def resolve_exits(pos, bar: Bar) -> List[Tuple[str, float]]:
+    """Every exchange fill for one bar, in fill order (bt-02, audit M1 / FE-3).
+
+    Live, TP1 and TP2 rest on the exchange at the same time. The stop moves to
+    break-even when the bot's reconcile sees the TP1 fill, and reconcile runs
+    every ``operation.check_interval_sec`` = 30 s
+    (``configs/config.phase2_1k.yaml:314``; ``backend/bot_runner.py`` ``_run_loop``
+    -> ``exchange.OrderManager.reconcile`` -> ``_move_sl_to_breakeven``,
+    ``exchange/__init__.py:1512``). So the break-even stop can already be
+    resting INSIDE the TP1 bar: a bar that fills TP1, retraces to entry and
+    only then reaches TP2 exits the remainder at break-even live.
+
+    MODELLING ASSUMPTION: on a bar that crosses TP1 and TP2 without touching
+    the ORIGINAL stop (``resolve_exit`` checks that stop first, SL-first on an
+    ambiguous bar), TP2 is assumed to fill before any retrace to break-even.
+    OHLC cannot order the two, so this is a small OPTIMISTIC bias when the
+    bar's low (LONG) / high (SHORT) is at or beyond entry. Denying TP2 whenever
+    the bar touches entry is not used: almost every TP1 bar opens near entry,
+    so it would undo the same-bar TP2 fill (audit M1) on nearly every bar.
+    TP2 is gapped to the open like every other fill.
+    """
+    level, price = resolve_exit(pos, bar)
+    if level is None:
+        return []
+    fills = [(level, price)]
+    if level == "TP1" and pos.tp2 is not None:
+        long = pos.direction == "LONG"
+        if (bar.high >= pos.tp2) if long else (bar.low <= pos.tp2):
+            fills.append(("TP2", max(bar.open, pos.tp2) if long else min(bar.open, pos.tp2)))
+    return fills

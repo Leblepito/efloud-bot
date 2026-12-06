@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 import pandas as pd
 
-from backtest.intrabar import resolve_exit, Bar
+from backtest.intrabar import resolve_exits, Bar
 from backtest.memo import memoized_analysis
 from backtest.metrics import (
     aggregate_metrics, apply_commission_costs, apply_funding_costs, serialize_trade,
@@ -42,7 +42,7 @@ def _closed_higher_tf_bars(df: pd.DataFrame, tf_minutes: int,
 
 @dataclass
 class _PosView:
-    """Adapter so resolve_exit works with Position objects."""
+    """Adapter so resolve_exits works with Position objects."""
     direction: str
     entry: float
     sl: float
@@ -91,6 +91,28 @@ def stamp_sim_times(trade_dicts: list[dict], sim_open_ts: dict, sim_close_ts: di
         sc = sim_close_ts.get(t["id"])
         t["sim_opened_at"] = str(so) if so is not None else None
         t["sim_closed_at"] = str(sc) if sc is not None else None
+
+
+def _no_bar_close_exits(price_map, intent_checker=None) -> None:
+    """Backtest stand-in for ``PositionLifecycle.on_tick`` (run_cycle STEP 5).
+
+    bt-02 (audit 2026-12-05 M1 / M3 / L1): in the backtest the intrabar
+    resolver (``backtest.intrabar.resolve_exits``) is the only price-exit
+    authority, because live price exits are exchange orders, not on_tick:
+
+    * SL / TP1 / TP2 rest on Binance and fill intrabar at their level; the
+      resolver simulates exactly that, with slippage. on_tick instead closed
+      at the unslipped bar close (L1: TP2 remainder at a close beyond TP2).
+    * WEAKNESS 25 % partials have no exchange order path in live (only
+      lifecycle / journal / postmortem mention them), and their cooldown is
+      wall-clock, so the backtest result depended on machine speed (M3).
+    * The hedge break-even branch is unreachable: ``open_hedge`` has no
+      caller. Revisit this stand-in if hedges are ever opened.
+
+    Set on the backtest's own lifecycle instance only; engine/lifecycle.py and
+    the live orchestrator are unchanged.
+    """
+    return None
 
 
 _DEFAULT_SMC_WINDOW = 500
@@ -195,6 +217,8 @@ def run_backtest(
             persist=False,
             setup_state_store=setup_state_store,
         )
+        # bt-02: price exits come only from the intrabar resolver below.
+        orch.lifecycle.on_tick = _no_bar_close_exits
         # Item 12: identical HTF/daily frames are analyzed once (exact-match memo).
         stack.enter_context(memoized_analysis(orch))
         balance = float(initial_balance)
@@ -271,9 +295,9 @@ def run_backtest(
                     continue
                 cycles += 1
                 # bt-01 / H1 (audit 2026-12-05 FE-1, MS-01, F4): run_cycle can
-                # close or partially close positions itself (STEP 5
-                # lifecycle.on_tick TP2/SL at close, WEAKNESS partials, reverse,
-                # force-close). Those exits are in the trade list, so their
+                # close or partially close positions itself (reverse,
+                # force-close; STEP 5 on_tick price exits are off since bt-02).
+                # Those exits are in the trade list, so their
                 # realized PnL must reach the balance too. Booked in `finally`
                 # so an exit made before a late exception is not lost.
                 realized_before = orch.lifecycle.total_realized_pnl
@@ -354,8 +378,9 @@ def run_backtest(
                         tp1_hit=bool(pos.tp1_hit),
                     )
                     # Exchange parity (spec 2026-11-07): TP1 50 % → SL to BE → TP2.
-                    level, raw_price = resolve_exit(view, bar)
-                    if level is None:
+                    # bt-02 / M1: a bar crossing TP1 and TP2 fills both.
+                    fills = resolve_exits(view, bar)
+                    if not fills:
                         # BT-16: SL/TP dolmadi -> max holding suresi doldu mu?
                         # SL/TP ONCELIKLI: gercekte de borsadaki SL/TP emri
                         # orchestrator'un force-close'undan once dolar, o yuzden
@@ -384,17 +409,18 @@ def run_backtest(
                         sim_close_ts[pos.id] = symbol_df.index[j]
                         max_hold_exits += 1
                         continue
-                    # slippage expects leg in {"entry","SL","TP"}.
-                    slip_leg = "SL" if level == "SL" else "TP"
-                    slipped = adverse_fill(raw_price, pos.direction, slip_leg, slippage_cfg)
-                    pnl_before = pos.realized_pnl
-                    if level == "TP1":
-                        # Live: 50 % + SL→BE (single-target: 100 %) — lifecycle.partial_close.
-                        orch.lifecycle.partial_close(pos, slipped, 0.5, "TP1")
-                    else:
-                        orch.lifecycle.close_position(pos, slipped, level)
-                    balance += (pos.realized_pnl - pnl_before)
-                    peak_balance = max(peak_balance, balance)
+                    for level, raw_price in fills:
+                        # slippage expects leg in {"entry","SL","TP"}.
+                        slip_leg = "SL" if level == "SL" else "TP"
+                        slipped = adverse_fill(raw_price, pos.direction, slip_leg, slippage_cfg)
+                        pnl_before = pos.realized_pnl
+                        if level == "TP1":
+                            # Live: 50 % + SL→BE (single-target: 100 %) — lifecycle.partial_close.
+                            orch.lifecycle.partial_close(pos, slipped, 0.5, "TP1")
+                        else:
+                            orch.lifecycle.close_position(pos, slipped, level)
+                        balance += (pos.realized_pnl - pnl_before)
+                        peak_balance = max(peak_balance, balance)
                     # BT-12: sim_close_ts fill BARININ timestamp'i olmali — onceden
                     # karar bari i'nin damgasi vuruluyordu (holding suresi step
                     # kadar kisaliyor, funding hesabi carpitiliyordu).

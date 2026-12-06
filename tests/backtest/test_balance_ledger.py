@@ -107,7 +107,8 @@ def _gap(r: dict) -> float:
 
 
 def test_run_cycle_exit_is_booked_into_balance(run):
-    """S1: TP1 by the intrabar scan, TP2 remainder closed by run_cycle on_tick."""
+    """S1: TP1 + TP2 in one bar (by the intrabar scan since bt-02; before, the
+    TP2 remainder was closed inside run_cycle by on_tick)."""
     ov = {I0: (100, 100.01, 99.99, 100.0), I0 + 1: (100.0, 104.0, 99.9, 103.5)}
     ov.update(_flat_after(I0 + 2, 102.5, 60))
     r = run(ov)
