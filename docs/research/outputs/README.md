@@ -7,3 +7,4 @@ işlem geçmişi veya secret İÇERMEZ). Commit'lemeden önce yerel yollar genel
 |---|---|---|
 | `2026-12-06-baseline-after-backtest-fixes/` | `python -m backtest.cli` 10 sembol × 180 g + `scripts/edge_gate.py` | `collab/outputs/claude-code/2026-12-06-baseline-after-backtest-fixes.md` |
 | `2026-12-06-choch-ob-fvg-is/` | `tools/choch_ob_event_study.py` IS ön kapı | `docs/research/2026-12-06-choch-ob-fvg-event-study-result.md` |
+| `2026-12-06-htf-aligned-ob-fvg-is/` | `tools/htf_aligned_event_study.py` IS ön kapı | `docs/research/2026-12-06-htf-aligned-ob-fvg-result.md` |
