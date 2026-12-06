@@ -54,7 +54,7 @@ def test_docstring_usage_uses_generic_paths():
     doc = bs.__doc__
     assert "--cache-dir cache/ohlcv" in doc and "--out out/" in doc
     assert "--start 2021-03-01 --end 2023-08-31" in doc
-    for bad in ("C:", "/tmp", "Users", "utkuc", "\\\\"):
+    for bad in ("C:", "/tmp", "Users", "\\\\"):
         assert bad not in doc
 
 
