@@ -82,6 +82,11 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer).
   `test_tp1_and_tp2_bar_dipping_to_entry_assumes_tp2_before_break_even`). `run_cycle` STEP 5 `on_tick` bar-kapanışı çıkışları ve WEAKNESS kısmileri backtest'te
   kapalıdır: canlıda bunların borsa emri yoktur, WEAKNESS cooldown'u duvar saatine bağlıydı (kanıt:
   `tests/backtest/test_exit_authority.py`).
+- **Portföy zaman hizası (audit 2026-12-05 H2/L9):** `portfolio` / `grid` her sembolün entry TF'ini zaman damgasıyla
+  dilimler; saat, bütün sembollerin entry zaman damgalarının birleşimidir. O anda barı olmayan sembol (geç listeleme,
+  eksik bar) o cycle'ı atlar; çıkış taraması, max-hold ve funding süresi zaman damgasıyla hesaplanır. Cache periyot
+  başlangıcından önce `kline_limit` bar (1d: 100) tutmuyorsa CLI `Shallow cache` hatasıyla durur; sembol/TF
+  silinip `--days` büyütülerek yeniden prefetch edilir (kanıt: `tests/backtest/test_portfolio_alignment.py`).
 - **NET R / işlem:** `pnl / (|entry − sl| × size)`; `sl` ilk stop'tur (`backtest/metrics.py:13-40`).
 - **IS / OOS:** CLI bölmez. Bölme noktası (ör. kapanış zamanına göre ilk 2/3 IS, son 1/3 OOS) sonuçlara bakmadan
   önce rapora yazılır.
