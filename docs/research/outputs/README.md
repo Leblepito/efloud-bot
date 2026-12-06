@@ -9,3 +9,4 @@ işlem geçmişi veya secret İÇERMEZ). Commit'lemeden önce yerel yollar genel
 | `2026-12-06-choch-ob-fvg-is/` | `tools/choch_ob_event_study.py` IS ön kapı | `docs/research/2026-12-06-choch-ob-fvg-event-study-result.md` |
 | `2026-12-06-htf-aligned-ob-fvg-is/` | `tools/htf_aligned_event_study.py` IS ön kapı | `docs/research/2026-12-06-htf-aligned-ob-fvg-result.md` |
 | `2026-12-06-break-close-is/` | `tools/break_close_event_study.py` IS ön kapı | `docs/research/2026-12-06-break-close-entry-result.md` |
+| `2026-12-06-trend-breakout-is/` | `tools/trend_breakout_event_study.py` IS ön kapı | `docs/research/2026-12-06-trend-breakout-result.md` |
