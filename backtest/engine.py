@@ -18,6 +18,8 @@ from backtest.metrics import (
     serialize_trade,
 )
 from backtest.slippage import adverse_fill, slippage_from_config
+# bt-09: the fail-closed rate resolver lives with the canonical cost model.
+from backtest.costs import resolve_cost_rates as _resolve_cost_rates
 from data.timeframes import tf_to_minutes
 from engine import SafeOrchestrator
 from engine.notifications import NullNotificationManager
@@ -92,29 +94,6 @@ def stamp_sim_times(trade_dicts: list[dict], sim_open_ts: dict, sim_close_ts: di
         sc = sim_close_ts.get(t["id"])
         t["sim_opened_at"] = str(so) if so is not None else None
         t["sim_closed_at"] = str(sc) if sc is not None else None
-
-
-def _resolve_cost_rates(config: dict, commission_pct: float | None,
-                        funding_pct_per_8h: float | None) -> tuple[float, float]:
-    """bt-06 / M5 (audit 2026-12-05 C5): cost rates, fail-closed.
-
-    Each rate comes from the explicit argument, else the config ``backtest:``
-    block. A config without the block (or without either key) used to fall back
-    to 0.0 and silently run GROSS; it now raises. A deliberate gross run passes
-    ``commission_pct=0.0, funding_pct_per_8h=0.0`` explicitly.
-    """
-    bt = config.get("backtest")
-    bt = bt if isinstance(bt, dict) else {}
-    rates = []
-    for key, explicit in (("commission_pct", commission_pct),
-                          ("funding_pct_per_8h", funding_pct_per_8h)):
-        if explicit is None and bt.get(key) is None:
-            raise ValueError(
-                f"backtest cost rate missing: config has no backtest.{key} and none was "
-                f"passed. Add a backtest: block (commission_pct, funding_pct_per_8h) or "
-                f"pass {key}= explicitly; a missing block no longer runs gross.")
-        rates.append(float(explicit if explicit is not None else bt[key]))
-    return rates[0], rates[1]
 
 
 def _stamp_new_exits(pos, ts, sim_exit_ts: dict) -> None:

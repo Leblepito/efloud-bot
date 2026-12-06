@@ -7,6 +7,13 @@ Usage on the VPS:
 
 Go-live bar (spec 2026-11-14-fvg-entry-shadow-design.md): >= 30 closed shadow
 trades, net avg R > 0 and above the live v2 trades over the same dates.
+
+bt-09 (audit 2026-12-05 M6): net_r here is the shadow book's own cost model
+(engine/smc_v2/fvg_entry.py), NOT the canonical backtest/costs.py model the
+backtest, the forward resolver and tools/fvg_offline_replay.py use; the log
+lines carry no exit time, so this report cannot re-net them. Compare its NET
+with other NET figures only after the book itself uses the canonical model
+(an ADR-0003 change to engine/smc_v2).
 """
 from __future__ import annotations
 

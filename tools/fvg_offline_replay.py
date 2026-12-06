@@ -13,6 +13,16 @@ Walk-forward replay of the SHADOW code (`engine.smc_v2.fvg_entry.shadow_step`, t
 ``--end`` means the END of that UTC day (exclusive bound = next midnight). The exit line carries
 no timestamp, so a trade's exit time is the closed entry bar at which the book emitted it.
 Spec: docs/superpowers/specs/2026-11-14-fvg-offline-replay-design.md.
+
+bt-09 (audit 2026-12-05 M6 / C12): every trade is re-netted with the canonical
+cost model (``backtest/costs.py``, config ``backtest:`` block, fail-closed), the
+one the backtest and the forward resolver use; ``net_r`` / ``cost_r`` are that
+model's. The shadow book's own figures (its cost model lives in
+``engine/smc_v2/fvg_entry.py``, outside this tool's remit) are kept as
+``shadow_net_r`` / ``shadow_cost_r``. Canonical modelling choices here: the
+limit entry pays the entry-leg slippage like every backtest entry (conservative),
+and the TP1 half of a BE/TP2 exit pays funding to the final exit (the log has
+no TP1 time).
 """
 from __future__ import annotations
 
@@ -34,6 +44,8 @@ REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from backtest.costs import CostModel, cost_model_from_config, trade_net_r  # noqa: E402
+from backtest.slippage import SlippageConfig  # noqa: E402
 from data.timeframes import resolve_timeframes, tf_to_minutes  # noqa: E402
 from engine.smc_v2 import fvg_entry as fe  # noqa: E402
 from engine.smc_v2 import luxalgo as lx  # noqa: E402
@@ -51,6 +63,13 @@ _EXIT_RE = re.compile(
     r"\[fvg shadow\] exit (?P<sym>\S+) (?P<dir>LONG|SHORT)(?: v=(?P<v>\w+))? "
     r"reason=(?P<reason>\S+) gross_r=(?P<g>[-+]?\d+\.\d+) net_r=(?P<n>[-+]?\d+\.\d+) "
     r"cost_r=(?P<c>[-+]?\d+\.\d+)")
+_SETUP_RE = re.compile(
+    r"\[fvg shadow\] setup\+ (?P<sym>\S+) (?P<dir>LONG|SHORT)(?: v=(?P<v>\w+))? "
+    r"entry=(?P<e>\S+) sl=(?P<sl>\S+) tp1=(?P<tp1>[^(\s]+)\(\S*\) tp2=(?P<tp2>[^(\s]+)\(")
+_FILL_RE = re.compile(
+    r"\[fvg shadow\] filled (?P<sym>\S+) (?P<dir>LONG|SHORT)(?: v=(?P<v>\w+))? "
+    r"entry=\S+ bar_ts=(?P<ts>\d+)")
+_GROSS = CostModel(0.0, 0.0, SlippageConfig(0.0, 0.0, 0.0))
 
 
 class HistoryError(RuntimeError):
@@ -77,6 +96,33 @@ def parse_exit_line(line: str, exit_ts: int) -> Optional[dict]:
     return {"variant": m["v"] or "A", "symbol": m["sym"], "direction": m["dir"],
             "reason": m["reason"], "gross_r": float(m["g"]), "net_r": float(m["n"]),
             "cost_r": float(m["c"]), "exit_ts": int(exit_ts)}
+
+
+def _key(m) -> tuple:
+    return (m["sym"], m["dir"], m["v"] or "A")
+
+
+def exit_legs(reason: str, plan: dict, exit_ts: int) -> list:
+    """The book's exit as canonical legs: TP1 closes 50 % and moves the stop to
+    break-even (single target: TP1 closes 100 %)."""
+    ts = pd.Timestamp(exit_ts, unit="ms")
+    legs = {"SL": [(plan["sl"], 1.0, "SL", ts)],
+            "TP1": [(plan["tp1"], 1.0, "TP", ts)],
+            "BE": [(plan["tp1"], 0.5, "TP", ts), (None, 0.5, "BE", ts)],
+            "TP2": [(plan["tp1"], 0.5, "TP", ts), (plan["tp2"], 0.5, "TP", ts)]}
+    if reason not in legs:
+        raise ValueError(f"unknown FVG shadow exit reason {reason!r}")
+    return legs[reason]
+
+
+def canonical_recost(t: dict, plan: dict, fill_ts: int, cost: CostModel) -> dict:
+    """``t`` (a parsed exit line) re-netted with the canonical cost model."""
+    legs = exit_legs(t["reason"], plan, t["exit_ts"])
+    opened = pd.Timestamp(fill_ts, unit="ms")
+    net = trade_net_r(t["direction"], plan["entry"], plan["sl"], legs, opened, cost)
+    gross = trade_net_r(t["direction"], plan["entry"], plan["sl"], legs, opened, _GROSS)
+    return {**t, **plan, "fill_ts": int(fill_ts), "shadow_net_r": t["net_r"],
+            "shadow_cost_r": t["cost_r"], "net_r": net, "cost_r": gross - net}
 
 
 def usable_mtf_count(mtf_open_ms: np.ndarray, mtf_tf_ms: int, entry_close_ms: int) -> int:
@@ -178,6 +224,7 @@ def _ms(index: pd.DatetimeIndex) -> np.ndarray:
 def replay_symbol(symbol: str, df_entry: pd.DataFrame, df_mtf: pd.DataFrame, config: dict,
                   start_ms: int, end_ms: int) -> ReplayResult:
     """Replay every entry bar that opens in [start_ms, end_ms) and closes by end_ms."""
+    cost = cost_model_from_config(config)  # bt-09: canonical, fail-closed
     tf = resolve_timeframes(json.loads(json.dumps(config)))
     # live fetch_ohlcv(limit=kline_limit) drops the forming bar -> live sees kline_limit-1 closed bars
     k, e_tf, m_tf = tf["kline_limit"] - 1, tf["entry"], tf["mtf"]
@@ -202,6 +249,8 @@ def replay_symbol(symbol: str, df_entry: pd.DataFrame, df_mtf: pd.DataFrame, con
     lux_conf = lx.LuxConfig.from_dict(lux_cfg)
     book = fe.book_from_config(config, lux_cfg)
     res = ReplayResult(symbol=symbol)
+    plans: Dict[tuple, dict] = {}   # (symbol, direction, variant) -> open plan levels
+    fills: Dict[tuple, int] = {}    # same key -> fill bar open ms
     for i in range(first, len(df_entry)):
         close_ms = int(e_open[i]) + e_ms
         if close_ms > end_ms:
@@ -219,9 +268,18 @@ def replay_symbol(symbol: str, df_entry: pd.DataFrame, df_mtf: pd.DataFrame, con
         lines = fe.shadow_step(book, config, lux_cfg, symbol, de, dm, lux_ltf)
         for ln in lines:
             res.lines.append((int(e_open[i]), ln))
+            m = _SETUP_RE.search(ln)
+            if m:
+                plans[_key(m)] = {"entry": float(m["e"]), "sl": float(m["sl"]),
+                                  "tp1": float(m["tp1"]),
+                                  "tp2": None if m["tp2"] == "None" else float(m["tp2"])}
+            m = _FILL_RE.search(ln)
+            if m:
+                fills[_key(m)] = int(m["ts"])
             t = parse_exit_line(ln, exit_ts=close_ms)
             if t:
-                res.trades.append(t)
+                key = (t["symbol"], t["direction"], t["variant"])
+                res.trades.append(canonical_recost(t, plans[key], fills[key], cost))
     return res
 
 
@@ -236,10 +294,10 @@ def git_sha() -> str:
 
 
 def _cost_line(config: dict) -> str:
-    bt = config.get("backtest", {}) or {}
-    return (f"commission {float(bt.get('commission_pct', fe.DEFAULT_COMMISSION_PCT))}%/leg, "
-            f"funding {float(bt.get('funding_pct_per_8h', fe.DEFAULT_FUNDING_PCT_PER_8H))}%/8h, "
-            f"SL/BE slip {fe.DEFAULT_SL_SLIP_PCT}%, TP slip {fe.DEFAULT_EXIT_SLIP_PCT}%")
+    c = cost_model_from_config(config)
+    return (f"canonical (backtest/costs.py): commission {c.commission_pct}%/leg, "
+            f"funding {c.funding_pct_per_8h}%/8h stamp, slip entry {c.slippage.entry_slip_pct}% "
+            f"SL/BE {c.slippage.sl_slip_pct}% TP {c.slippage.exit_slip_pct}%")
 
 
 def build_report(meta: dict, trades: List[dict]) -> dict:
