@@ -7,8 +7,8 @@ state, no strategy code: detections are read from ``engine/smc_v2/luxalgo.py`` `
 the spec's conservative intrabar rules and costed with the canonical ``backtest/costs.py``.
 
     python tools/choch_ob_event_study.py run --config configs/config.phase2_1k.yaml \\
-        --cache-dir C:/tmp/wt-btfix/cache/ohlcv --start 2025-06-01 --end 2026-06-08 \\
-        --out C:/tmp/choch/is
+        --cache-dir cache/ohlcv --start 2025-06-01 --end 2026-06-08 \\
+        --out out/choch_is
 
 ``--out PREFIX`` writes PREFIX.json (meta + per-variant results + every trade row) and
 PREFIX.md. ``--start`` / ``--end`` are UTC; a date-only value is THAT day's UTC midnight and
@@ -513,7 +513,7 @@ def summarize(rows: Sequence[dict]) -> dict:
             "mean_gross_r": float(g.mean()), "median_gross_r": float(np.median(g)),
             "mean_net_r": _mean(res, "net_r"), "mean_net05_r": _mean(res, "net05_r"),
             "mean_maker_net_r": _mean(res, "maker_r"),
-            "pf_gross": float(gain / loss) if loss > 0 else (float("inf") if gain > 0 else 0.0),
+            "pf_gross": float(gain / loss) if loss > 0 else (999.0 if gain > 0 else 0.0),
             "per_symbol_gross_mean": per_symbol_mean(res), "bootstrap_lb_gross": gross_lb(res),
             "mfe_r": _q([r["mfe_r"] for r in res]), "mae_r": _q([r["mae_r"] for r in res])}
 
