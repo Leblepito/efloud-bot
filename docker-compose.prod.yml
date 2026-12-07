@@ -105,7 +105,12 @@ services:
   # EFLOUD_BOT_ID=demo, EFLOUD_ALLOW_MAINNET YOK, Telegram YOK, DATABASE_URL YOK).
   # Caddy/port yok (internal-only). V1/V2/V3 DOKUNULMAZ.
   efloud-bot-demo:
-    image: efloud-bot:latest        # V1'in build ettiği image (ayrı build yok)
+    # Ayrı image etiketi: demo'yu build/deploy etmek canlı efloud-bot:latest'e dokunmaz.
+    # Deploy: docker compose -f docker-compose.prod.yml up -d --build efloud-bot-demo
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: efloud-bot:demo
     container_name: efloud-bot-demo
     restart: unless-stopped
     labels:

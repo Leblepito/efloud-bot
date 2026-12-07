@@ -107,7 +107,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 51
+Mapped tests: 52
 
 <details><summary>test files</summary>
 
@@ -158,6 +158,7 @@ Mapped tests: 51
 - `tests/test_alerter_sl_failure_rules.py`
 - `tests/test_alerter_tp_failure_rules.py`
 - `tests/test_e2e_trace_id_correlation.py`
+- `tests/test_exchange_demo_trading.py`
 - `tests/test_exchange_precision.py`
 - `tests/test_persist_crash_safety.py`
 - `tests/test_reconcile_algo_fetch_guard.py`
@@ -921,7 +922,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 59
+Mapped tests: 60
 
 <details><summary>test files</summary>
 
@@ -976,6 +977,7 @@ Mapped tests: 59
 - `tests/test_agent_team.py`
 - `tests/test_backtest_max_hold.py`
 - `tests/test_breaker_pnl_audit_backcorrect.py`
+- `tests/test_config_demo_parity.py`
 - `tests/test_docs_param_parity.py`
 - `tests/test_hold_age_alert.py`
 - `tests/test_max_hold_disabled.py`
@@ -994,7 +996,7 @@ Dockerfiles, compose files, deploy scripts
 Paths: `deploy/`, `Dockerfile`, `Dockerfile.*`, `docker-compose*.yml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run deploy`
-Mapped tests: 6
+Mapped tests: 7
 
 <details><summary>test files</summary>
 
@@ -1003,6 +1005,7 @@ Mapped tests: 6
 - `tests/config/test_live_tp_alert_flag.py`
 - `tests/desk/test_research_container.py`
 - `tests/hooks/test_live_write_gate.py`
+- `tests/test_config_demo_parity.py`
 - `tests/test_r13_structured_emits.py`
 
 </details>
