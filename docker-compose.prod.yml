@@ -99,6 +99,42 @@ services:
         max-size: "10m"
         max-file: "5"
 
+  # ── DEMO: V1 stratejisi Binance Demo Trading'de (demo-fapi, gerçek para YOK) ──
+  # configs/config.phase2_1k_demo.yaml = canlı V1 config'i (testnet + *_demo dizinleri
+  # hariç birebir; tests/test_config_demo_parity.py). Kendi .env.demo'su (demo key,
+  # EFLOUD_BOT_ID=demo, EFLOUD_ALLOW_MAINNET YOK, Telegram YOK, DATABASE_URL YOK).
+  # Caddy/port yok (internal-only). V1/V2/V3 DOKUNULMAZ.
+  efloud-bot-demo:
+    # Ayrı image etiketi: demo'yu build/deploy etmek canlı efloud-bot:latest'e dokunmaz.
+    # Deploy: docker compose -f docker-compose.prod.yml up -d --build efloud-bot-demo
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: efloud-bot:demo
+    container_name: efloud-bot-demo
+    restart: unless-stopped
+    labels:
+      - autoheal=true
+    env_file:
+      - .env.demo
+    expose:
+      - "8080"
+    volumes:
+      - efloud_state_demo:/app/state_demo
+      - efloud_logs_demo:/app/logs
+      - efloud_reports_demo:/app/reports_demo
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/healthz', timeout=5).getcode()==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
   caddy:
     image: caddy:2-alpine
     container_name: efloud-caddy
@@ -359,6 +395,9 @@ volumes:
   efloud_state_scalp:     # V3 scalp-bot isolated state (breaker/positions/journal)
   efloud_logs_scalp:      # V3 scalp-bot isolated logs
   efloud_reports_scalp:   # V3 scalp-bot isolated reports
+  efloud_state_demo:      # demo-bot (Binance Demo Trading) isolated state
+  efloud_logs_demo:       # demo-bot isolated logs
+  efloud_reports_demo:    # demo-bot isolated reports
   kronos_hf_cache:        # P-Kronos-Social — HuggingFace model cache (~500MB)
   caddy_data:
   caddy_config:
