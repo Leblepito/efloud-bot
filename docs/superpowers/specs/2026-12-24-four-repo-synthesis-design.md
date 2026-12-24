@@ -119,5 +119,5 @@ Dilim 2 kalırsa sonuç "bu sinyalle bot işletilmez"dir; motor ve guard'lar bir
 
 1. **V1 yeni girişleri.** Son kayıt (`collab/STATUS.md`, K1): 2026-12-06 15:22 UTC'de operatör kararıyla "sonraki
    oturuma kadar" yeniden açıldı. Aynı günün düzeltilmiş ölçümü NO-GO. Öneri: yeniden durdurmak (runbook §6).
-2. **Dilim 2** başlasın mı?
+2. ~~**Dilim 2** başlasın mı?~~ Koştu ve 2026-12-24'te kapandı: `docs/research/2026-12-24-portfolio-trend-is-result.md`.
 3. ADR-0011 revizyonu (bu güvenceler dahil) kabul edilsin mi?

@@ -345,3 +345,9 @@
 - ne yapıldı: `backtest/portfolio_trend.py`, `tools/binance_archive_panel.py`, `tools/portfolio_trend_study.py` (test-önce); kural koşudan önce push'landı. IS: NET Sharpe 0.14, iki kat masrafta sıfır. Bağımsız hesap birebir. Okunmamış dönemler ve holdout kapalı.
 - VPS: N/A
 - istek: operator → açılış yapılsın mı (öneri: hayır); V1 pause ve ADR-0011 revizyonu hâlâ açık
+
+## 2026-12-24 17:10 UTC — Portföy trend family'si kapandı
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: operatör kararıyla kapatıldı; okunmamış dönemler ve holdout açılmadı.
+- VPS: N/A
+- istek: operator → V1 pause, ADR-0011 revizyonu, PR review

@@ -8,7 +8,7 @@
 ## Karar
 
 Ön kayıtlı IS koşulu (ortalama günlük NET > 0) **geçti, ama çok zayıf**. Bu bir edge kanıtı değildir.
-Okunmamış dönemlerin açılışı operatör kararını bekliyor; **öneri: açmamak**.
+**FAMILY KAPANDI (operatör kararı, 2026-12-24):** okunmamış dönemler açılmadı ve sonraki hipotez için temiz kaldı.
 
 | Ölçü | Normal masraf | İki kat masraf |
 |---|---|---|

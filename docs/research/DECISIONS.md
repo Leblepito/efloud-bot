@@ -49,6 +49,7 @@
 | 2026-11-14 | Araştırma R1: aynı model 1h/8h (maliyet/R düşük) | #349 | A n=142 brüt −0.15 R NET −0.30 R; B n=153 brüt −0.20 R NET −0.35 R | Brüt ön kapı (≥ +0.25 R) geçilmedi | `docs/research/2026-11-14-fvg-offline-gate.md` §2 |
 | 2026-11-15 | Araştırma R2: mitige-OB retest, canlı motor yolu (180 g) | branch `feat/lux-ob-mitigation-filter` `83cbe97` (merge yok) | only_mitigated n=974 brüt −0.20 R NET −0.34 R, 0/10 sembol; baz n=520 NET −0.38 R | ÇÜRÜTÜLMÜŞ — T-09 +0.24 R gürültü | `docs/research/2026-11-14-fvg-offline-gate.md` §5 |
 | 2026-12-24 | Portföy trend (top-30, günlük, k=1), IS aşaması | #374 (`b577834`) | 2021-03→2023-08, 913 gün: NET Sharpe 0.14, yıllık +%3.0; iki kat masrafta −%0.1; en iyi 2 coin + ay hariç −%13.8; OOS açılmadı | IS koşulu geçti (zayıf), KANITSIZ; açılış operatör kararında, öneri: açma | `docs/research/2026-12-24-portfolio-trend-is-result.md` |
+| 2026-12-24 | Portföy trend family'si kapatıldı (önceki satırın devamı) | #374 | Yeni ölçüm yok; okunmamış dönemler (spot 2019-07→2021-02, futures 2023-09→2026-05) ve holdout trend için açılmadı | KAPALI (operatör kararı); strateji kodu yazılmaz | `docs/research/2026-12-24-portfolio-trend-is-result.md` |
 
 **Okuma:** her düğüm bir öncekinin şikâyetine yanıt; BT-23 = 6.0 ve `min_sl_atr` 2.0 dışında hiçbiri NET-cost
 kapısını geçerek canlıya girmedi. Negatiflik motor değiştikçe sürdü → ortak etken maliyet/R oranı ve giriş
