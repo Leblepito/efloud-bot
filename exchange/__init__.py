@@ -1598,10 +1598,11 @@ class OrderManager:
                         pos.tp1_hit = True
                         log.info(f"RECONCILE: TP1 hit confirmed by size reduction for {pos.symbol}: {bn_size:.4f} <= {pos.size:.4f} * 0.7 → SL → break-even @ {pos.entry}")
                         if self._move_sl_to_breakeven(pos):
-                            closed_now.append(pos)
+                            closed_now.append(pos)  # tp1_hit already emitted
+                        else:
+                            self._emit("tp1_hit", pos)
                         if self._is_real_oid(pos.sl_order_id):
                             bn_order_ids.add(pos.sl_order_id)
-                        self._emit("tp1_hit", pos)
                     else:
                         # Order went missing but size is NOT reduced (meaning never filled/placed!),
                         # or a single-target TP filled only partly.
@@ -2340,6 +2341,10 @@ class OrderManager:
             # Pending order cleanup — DRY via shared helper
             self._cancel_position_siblings(pos, ccxt_sym, reason=f"FALLBACK_{reason}")
 
+        if reason == "SL_BE_UNREACHABLE":
+            # TP1 filled in this same reconcile: announce it before the close.
+            # Not earlier, callbacks block on Telegram and the order must not wait.
+            self._emit("tp1_hit", pos)
         self._record_close(pos, price, reason)
         self._positions_discard(pos)
         self._persist()

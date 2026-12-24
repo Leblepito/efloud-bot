@@ -344,3 +344,8 @@
 - ne yapıldı: `SL_REPAIR_UNREACHABLE` ve `SL_BE_UNREACHABLE` kapanışları `reconcile` dönüşüne girmiyordu; mantıksal pozisyon açık kalıyor, breaker kapanışı saymıyordu. Artık başarılı kapanış bir kez döner, başarısız kapanış dönmez. Test: `tests/test_two_target_close_reported.py`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay
+## 2026-12-24 — break-even kapanışında bildirim sırası (kod, deploy yok)
+- task: operatör isteği (PR #378 devamı) | branch/PR: claude/loving-feynman-tpa2b8-event-order | commit: PR'da
+- ne yapıldı: `SL_BE_UNREACHABLE` kapanışında `position_closed`, `tp1_hit`'ten önce yayılıyordu. Artık `tp1_hit` kapanış emri kabul edildikten sonra, `position_closed`'dan önce gider; emir Telegram'ı beklemez. Test: `tests/test_two_target_close_reported.py`.
+- VPS: N/A
+- istek: operator → review; önce PR #378 merge edilmeli
