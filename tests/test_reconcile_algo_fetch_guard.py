@@ -40,7 +40,7 @@ def _om():
     om._emit = Mock()
     # Repair'i izole et: reconcile'ın temizleme kararını test ediyoruz,
     # emir basma zincirini değil.
-    om._repair_missing_protection_orders = Mock()
+    om._repair_missing_protection_orders = Mock(return_value=[])
     return om
 
 

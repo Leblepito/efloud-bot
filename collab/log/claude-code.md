@@ -364,3 +364,35 @@
 - ne yapıldı: `max_same_direction`, `drawdown_half_size_pct`, `configs/risk_profile.new_bot.yaml`; TDD, risk incelemesi APPROVE. V1 config'i değişmedi.
 - VPS: N/A
 - istek: operator → PR 374 merge kararı
+
+## 2026-12-24 — tp2=None kısmi dolum koruması (kod, deploy yok)
+- task: operatör isteği (PR #376 `single_tp` ön koşulu) | branch/PR: claude/affectionate-fermi-sdfw71 | commit: PR'da
+- ne yapıldı: tp2=None pozisyonda kısmi TP dolumu "TP1 hit" sayılıp SL iptal ediliyordu. Artık borsada kontrat varken SL kalır, TP kalan miktar için yeniden konur, fallback borsadaki gerçek kalanı kapatır; tek TP repair'de -2021 alırsa pozisyon market kapatılır ve kapanış breaker'a gider. İki hedefli davranış değişmedi. Test: `tests/test_single_target_partial_fill.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay; bu PR canlıya inmeden `smc_v2.luxalgo.single_tp` açılmamalı
+## 2026-12-24 — tp2=None kalan miktar takibi (kod, deploy yok)
+- task: operatör isteği (PR #377 devamı, `single_tp` ön koşulu) | branch/PR: claude/admiring-mccarthy-rjrfv4 | commit: PR'da
+- ne yapıldı: Kısmi kapanıştan sonra canlı SL/TP miktarı gerçek kalana indirilir (önce yeni SL, sonra eskinin iptali; red gelirse eski SL kalır). Kapatma tekrarı yalnız botun kalan payını gönderir (yanıtı kaybolan kapanış dahil). Borsa PnL okuması düşerse tahmin, dolan parçaları kendi fiyatından sayar. İki hedefli davranış değişmedi. Test: `tests/test_single_target_partial_fill.py`.
+- VPS: N/A
+- not: Fazla miktarlı reduceOnly stop'un tetiklenince davranışı Binance dokümanında kesin yazmıyor; -2022 riski nedeniyle resize testnet'te denenmeli.
+- istek: operator → risk-ops review + onay; bu PR canlıya inmeden `smc_v2.luxalgo.single_tp` açılmamalı
+## 2026-12-24 — iki hedefli market kapanışları reconcile dönüşünde (kod, deploy yok)
+- task: operatör isteği (PR #377 devamı) | branch/PR: claude/loving-feynman-tpa2b8 | commit: PR'da
+- ne yapıldı: `SL_REPAIR_UNREACHABLE` ve `SL_BE_UNREACHABLE` kapanışları `reconcile` dönüşüne girmiyordu; mantıksal pozisyon açık kalıyor, breaker kapanışı saymıyordu. Artık başarılı kapanış bir kez döner, başarısız kapanış dönmez. Test: `tests/test_two_target_close_reported.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay
+## 2026-12-24 — break-even kapanışında bildirim sırası (kod, deploy yok)
+- task: operatör isteği (PR #378 devamı) | branch/PR: claude/loving-feynman-tpa2b8-event-order | commit: PR'da
+- ne yapıldı: `SL_BE_UNREACHABLE` kapanışında `position_closed`, `tp1_hit`'ten önce yayılıyordu. Artık `tp1_hit` kapanış emri kabul edildikten sonra, `position_closed`'dan önce gider; emir Telegram'ı beklemez. Test: `tests/test_two_target_close_reported.py`.
+- VPS: N/A
+- istek: operator → review; önce PR #378 merge edilmeli
+## 2026-12-24 — iki hedefli market kapanışında dolum doğrulaması (kod, deploy yok)
+- task: operatör isteği (PR #379 devamı) | branch/PR: claude/loving-feynman-tpa2b8-partial-fill | commit: PR'da
+- ne yapıldı: iki hedefli pozisyonda kabul edilen market emri tam kapanış sayılıyordu; kısmi dolumda SL/TP iptal edilip takip düşüyordu. Artık #377'deki doğrulama iki hedefte de çalışır: dolum doğrulanmazsa SL/TP ve takip kalır, sonraki deneme borsadaki gerçek kalanı gönderir. Test: `tests/test_two_target_partial_market_fill.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay; önce PR #378, #379 merge edilmeli
+## 2026-12-24 — kill switch açık kalan pozisyonu bildiriyor (kod, deploy yok)
+- task: operatör isteği (PR #381 devamı) | branch/PR: claude/loving-feynman-tpa2b8-kill-switch | commit: PR'da
+- ne yapıldı: `kill_switch()` başarısız kapanışı da kapandı sayıyordu. Artık yalnız gerçekten kapananlar sayılır, `/api/kill-switch` açık kalanları `still_open` alanında döner, panel kalıcı uyarı gösterir. Otomatik tekrar yok. Test: `tests/test_kill_switch_reports_open.py`, `frontend/components/__tests__/KillSwitch.test.tsx`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay; önce PR #378, #379, #381 merge edilmeli

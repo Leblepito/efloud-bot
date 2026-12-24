@@ -108,7 +108,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 52
+Mapped tests: 53
 
 <details><summary>test files</summary>
 
@@ -164,6 +164,7 @@ Mapped tests: 52
 - `tests/test_persist_crash_safety.py`
 - `tests/test_reconcile_algo_fetch_guard.py`
 - `tests/test_sentinel_sl_close.py`
+- `tests/test_single_target_partial_fill.py`
 
 </details>
 
@@ -174,7 +175,7 @@ SMC v1 signal engine + confluence scoring
 Paths: `engine/smc.py`, `engine/signals.py`, `engine/confluence.py`, `engine/levels.py`, `engine/scenarios.py`, `engine/universe.py`, `engine/adaptive.py`, `engine/intent.py`
 Downstream consumers: backend-api, orchestrator, smc-v2, pine (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v1`
-Mapped tests: 32
+Mapped tests: 33
 
 <details><summary>test files</summary>
 
@@ -198,6 +199,7 @@ Mapped tests: 32
 - `tests/engine/test_price_action_levels.py`
 - `tests/engine/test_range_info_deviation.py`
 - `tests/engine/test_tp_entry_anchored.py`
+- `tests/engine/test_v1_entry_without_order_manager.py`
 - `tests/test_agent_team.py`
 - `tests/test_docs_param_parity.py`
 - `tests/test_efloud_notes_integration.py`
@@ -303,7 +305,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 47
+Mapped tests: 49
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -355,6 +357,8 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_rate_limiter_guard.py`
 - `tests/test_runtime_state.py`
 - `tests/test_runtime_state_persistence.py`
+- `tests/test_single_target_partial_fill.py`
+- `tests/test_two_target_close_reported.py`
 
 </details>
 
@@ -392,7 +396,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 104
+Mapped tests: 107
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -474,6 +478,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/engine/test_sentiment_freshness.py`
 - `tests/engine/test_telemetry_slippage.py`
 - `tests/engine/test_touch_entry.py`
+- `tests/engine/test_v1_entry_without_order_manager.py`
 - `tests/engine/test_v1_muted_when_v2_active.py`
 - `tests/engine/test_zone_touch_entry.py`
 - `tests/hooks/test_live_write_gate.py`
@@ -500,6 +505,8 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_safe_orchestrator_lease.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
+- `tests/test_single_target_partial_fill.py`
+- `tests/test_two_target_close_reported.py`
 - `tests/tools/test_fvg_offline_replay.py`
 
 </details>
@@ -511,7 +518,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 40
+Mapped tests: 43
 
 <details><summary>test files</summary>
 
@@ -553,8 +560,11 @@ Mapped tests: 40
 - `tests/test_healthz_endpoint.py`
 - `tests/test_healthz_logic.py`
 - `tests/test_healthz_not_started.py`
+- `tests/test_kill_switch_reports_open.py`
 - `tests/test_monthly_statement.py`
 - `tests/test_sentiment_telemetry_only.py`
+- `tests/test_single_target_partial_fill.py`
+- `tests/test_two_target_close_reported.py`
 
 </details>
 
