@@ -26,3 +26,5 @@
 {"family": "six-classic_1h_10sym_IS-2022-01-01_2025-06-01", "variant": "S6", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-six-classic-strategies-spec.md", "desc": "long grid martingale x2, 5 levels, 1.5% step (never a live candidate)"}
 {"family": "six-classic_1h_10sym_IS-2022-01-01_2025-06-01", "variant": "K1", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-six-classic-strategies-spec.md", "desc": "equal weight of S1-S5"}
 {"family": "six-classic_1h_10sym_IS-2022-01-01_2025-06-01", "variant": "K2", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-six-classic-strategies-spec.md", "desc": "efficiency-ratio regime switch: S3 if ER96>=0.30 else S2"}
+{"family": "daily-trend_1d_10sym_OOS-2021_2025-06-01_2026-06-08", "variant": "D1", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-daily-trend-spec.md", "desc": "daily time-series momentum, sign of 30-day return"}
+{"family": "daily-trend_1d_10sym_OOS-2021_2025-06-01_2026-06-08", "variant": "D2", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-daily-trend-spec.md", "desc": "daily EMA 10/50 sign"}
