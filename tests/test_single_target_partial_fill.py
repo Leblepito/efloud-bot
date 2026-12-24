@@ -28,6 +28,8 @@ class FakeExchange:
         self.unreachable = set()                    # order types that get -2021
         self.reject_market = False
         self.positions_fail = False
+        self.market_fill = 1.0                      # filled share of market orders
+        self.report_filled = True                   # False: ACK-style response
         self._n = 0
 
     # reads
@@ -54,8 +56,9 @@ class FakeExchange:
             if self.reject_market:
                 raise Exception('binance {"code":-2022,"msg":"ReduceOnly Order is rejected."}')
             self.market.append(amount)
-            self.contracts = round(self.contracts - amount, 8)
-            return {"id": "MKT"}
+            filled = round(amount * self.market_fill, 8)
+            self.contracts = round(self.contracts - filled, 8)
+            return {"id": "MKT", "filled": filled if self.report_filled else None}
         if type_ in self.unreachable:
             raise UNREACHABLE
         self._n += 1
@@ -179,12 +182,41 @@ def test_fallback_close_uses_full_size_when_positions_read_fails():
     assert ex.market == [5.0]
 
 
-def test_fallback_close_never_exceeds_tracked_size():
+@pytest.mark.parametrize("report_filled", [True, False])
+def test_fallback_close_never_exceeds_tracked_size(report_filled):
     """Contracts added outside the bot are not the bot's to close."""
     ex = FakeExchange(8.0)
+    ex.report_filled = report_filled
     om, pos, _ = make(ex)
-    om._fallback_close(pos, 95.0, "SL_POLL")
-    assert ex.market == [5.0]
+    assert om._fallback_close(pos, 95.0, "SL_POLL") is True
+    assert ex.market == [5.0] and om.positions == []
+
+
+@pytest.mark.parametrize("report_filled", [True, False])
+def test_partly_filled_market_close_keeps_sl_and_tracking(report_filled):
+    """Accepted is not filled: the rest must stay protected and be retried."""
+    ex = FakeExchange(5.0)
+    ex.unreachable = {"TAKE_PROFIT_MARKET"}
+    ex.market_fill, ex.report_filled = 0.6, report_filled
+    om, pos, events = make(ex)
+    assert om.reconcile() == []
+    assert ex.contracts == 2.0
+    assert om.positions == [pos] and "SL-1" in ex.orders
+    assert "position_closed" not in events
+
+    ex.market_fill = 1.0
+    assert om.reconcile() == [pos]
+    assert ex.contracts == 0.0 and om.positions == []
+
+
+def test_unconfirmed_market_close_keeps_sl_and_tracking():
+    """No fill amount in the response and no position read: assume still open."""
+    ex = FakeExchange(5.0)
+    ex.report_filled = False
+    ex.positions_fail = True
+    om, pos, _ = make(ex)
+    assert om._fallback_close(pos, 95.0, "SL_POLL") is False
+    assert om.positions == [pos] and "SL-1" in ex.orders
 
 
 # ── single TP vanished with price already past it ────────────────────────────
