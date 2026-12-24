@@ -114,3 +114,29 @@ def test_breaker_counts_the_close_once(cycle, case, reason, amount):
     assert not logical.is_open
     assert [t["pnl"] for t in breaker.trades_today] == [-7.0]
     assert breaker.consecutive_losses == 1
+
+
+def test_break_even_close_announces_tp1_before_the_close():
+    _, om, _, events = break_even_case()
+    om.reconcile()
+    assert events == ["tp1_hit", "position_closed"]
+
+
+def test_break_even_close_order_is_sent_before_any_event():
+    """Event callbacks post to Telegram synchronously: with no SL on the
+    exchange, the market close must not wait for them."""
+    ex, om, _, _ = break_even_case()
+    closed_when_announced = []
+    om.on_position_change = lambda _e, _p: closed_when_announced.append(ex.contracts == 0.0)
+    om.reconcile()
+    assert closed_when_announced == [True, True]
+
+
+def test_failed_break_even_close_still_announces_tp1_once():
+    ex, om, _, events = break_even_case()
+    ex.reject_market = True
+    om.reconcile()
+    assert events == ["tp1_hit"]
+    ex.reject_market = False
+    om.reconcile()
+    assert events == ["tp1_hit", "position_closed"]
