@@ -123,11 +123,14 @@ def paired_week_bootstrap_lb(a: pd.DataFrame, b: pd.DataFrame, level: float,
     draw of UTC entry weeks, so noise of trades the arms share cancels.
 
     A draw that leaves either arm without a trade counts as -inf (fail-closed).
+    None = no bound: an empty arm, a single week, or a quantile that is -inf.
     """
     if a.empty or b.empty:
         return None
     codes, weeks = pd.factorize(pd.concat([a.opened, b.opened]).dt.to_period("W"))
     n = len(weeks)
+    if n < 2:   # every draw is the same week: no spread, only the point estimate
+        return None
     idx = np.random.default_rng(seed).integers(0, n, size=(samples, n))
     means = []
     for part, r in ((codes[:len(a)], a.r), (codes[len(a):], b.r)):
@@ -136,7 +139,8 @@ def paired_week_bootstrap_lb(a: pd.DataFrame, b: pd.DataFrame, level: float,
         means.append(np.divide(total, count, out=np.full(samples, np.nan), where=count > 0))
     diff = means[0] - means[1]
     diff[np.isnan(diff)] = -np.inf
-    return float(np.quantile(diff, level, method="lower"))
+    lb = float(np.quantile(diff, level, method="lower"))
+    return lb if np.isfinite(lb) else None
 
 
 def subset_cut(cand: pd.DataFrame, base: pd.DataFrame) -> tuple[int, int, bool]:
@@ -222,7 +226,7 @@ def evaluate(candidate: list[dict], baseline: list[dict], *, oos_start, k: int,
         "oos_pf_usd": _pf(oos.pnl.to_numpy()),
         "by_direction": by_dir,
         "oos_by_month": {str(m): {"n": int(len(g)), "mean_net_r": float(g.r.mean())}
-                         for m, g in oos.groupby(oos.opened.dt.to_period("M"))},
+                         for m, g in oos.groupby(oos.opened.dt.to_period("M"))} if len(oos) else {},
         "per_symbol": {s: {"n": int(len(g)), "sum_r": float(g.r.sum()),
                            "mean_r": float(g.r.mean())} for s, g in c.groupby("symbol")},
     }

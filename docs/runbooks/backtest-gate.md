@@ -188,7 +188,8 @@ holdout_ledger: docs/research/holdout_ledger.jsonl   # holdout_start varsa zorun
 
 **Holdout defteri:** `holdout_start`'tan sonrasına uzanan bir pencere, defterde bu family'nin satırı yoksa girdi
 hatasıdır (çıkış 3). Satır koşudan ÖNCE commit'lenir; dosya ilk açılışta oluşturulur. Aynı `holdout_start`'ı açan
-farklı family sayısı k'ye alt sınır olur.
+farklı family sayısı k'ye alt sınır olur. Eşleşme birebir tarihtir: örtüşen bir dönem için yeni tarih seçme, defterdeki
+tarihi kullan.
 
 ```json
 {"family": "<family>", "holdout_start": "2026-06-08", "opened_at": "<YYYY-MM-DD>", "reason": "<neden>"}

@@ -64,8 +64,9 @@ u2Algo-Trade'den Dilim 2 ön kaydına yazılacak üç kural (kod değil, süreç
    FAIL. Eşleme (sembol, yön, giriş zamanı) iledir. Çıkış değişikliği (0 çıkarma) ve yeni setup ailesi etkilenmez.
    Kural tek başına yeterli değildir: u2Algo-Trade'in e3 şampiyonundaki dört kesimden yalnız birini engellerdi.
 3. **Holdout kilidi.** Spec `holdout_start` ve `holdout_ledger` verirse, holdout'a uzanan pencere defterde bu
-   family'nin açılış satırı yoksa girdi hatasıdır (çıkış 3). Aynı holdout'u açan farklı family sayısı k'ye alt sınır
-   olur; family başına varyant defteri bu tekrarı görmüyordu.
+   family'nin açılış satırı yoksa girdi hatasıdır (çıkış 3). Aynı `holdout_start` tarihini açan farklı family sayısı
+   k'ye alt sınır olur; family başına varyant defteri bu tekrarı görmüyordu. Sınır: eşleşme birebir tarihtir. Bir gün
+   kaydırılmış bir holdout neredeyse aynı veriyi okur ama k'yi artırmaz; tarih bu yüzden family'ler arasında sabit tutulur.
 4. **`info.oos_by_month`.** Yalnız rapor; eşik yoktur.
 
 Kanıt: `tests/backtest/test_edge_gate.py`.

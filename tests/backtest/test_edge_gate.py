@@ -536,3 +536,56 @@ def test_every_family_that_opened_the_holdout_counts_in_k(tmp_path):
     out = _gate(_holdout_spec(tmp_path, rows))
     assert out["holdout_openings"] == 3 and out["k"] == 3
     assert _gate(_holdout_spec(tmp_path, rows, variants_tried=5))["k"] == 5
+
+
+# --- review of the safeguards: crash, invalid JSON and rules no test pinned ---
+
+def test_candidate_without_trades_is_a_no_go_not_a_crash():
+    """A crash writes no --json, so an older GO file would stay in place."""
+    res = _eval([])
+    assert res["verdict"] == "NO-GO"
+    assert res["info"]["oos_by_month"] == {}
+
+
+def _one_week(trades):
+    return [t for t in trades if t["sim_opened_at"] < CUT
+            or "2026-05-11" <= t["sim_opened_at"][:10] <= "2026-05-17"]
+
+
+@pytest.mark.parametrize("cand", [_edge_set(), _one_week(_edge_set())],
+                         ids=["baseline_in_one_week", "both_arms_in_one_week"])
+def test_paired_bound_is_undefined_when_an_arm_sits_in_one_week(cand):
+    """Draws without that week cannot be scored, and a single week has no spread to
+    resample: no bound, no pass, and no -Infinity in the JSON report."""
+    res = _eval(cand, base=_one_week(_baseline()))
+    got = _safe(res, "oos_paired_baseline_lb")
+    assert got["value"] is None and got["passed"] is False
+    json.dumps(res["safeguards"], allow_nan=False)
+
+
+def test_paired_bound_is_corrected_for_the_number_of_variants():
+    one, ten = (_safe(_eval(_edge_set(), k=k), "oos_paired_baseline_lb")["value"] for k in (1, 10))
+    assert ten < one
+
+
+@pytest.mark.parametrize("new, passed", [(10, False), (11, True)])
+def test_subset_cut_tolerates_five_percent_new_trades(new, passed):
+    """200 IS trades, 10 removed: 10 new of 200 is still a cut, 11 of 201 is not."""
+    base = _edge_set()
+    added = [_trade("NEW/USDT", START + pd.Timedelta(hours=i), 1.0) for i in range(new)]
+    cand = _without_is_losers(base, 10) + added
+    assert _safe(_eval(cand, base=base), "not_small_subset_cut")["passed"] is passed
+
+
+@pytest.mark.parametrize("change", [{"symbol": "X/USDT"}, {"direction": "SHORT"}])
+def test_subset_cut_matches_symbol_and_direction_not_only_time(change):
+    base = _edge_set()
+    cand = [dict(t, **change) for t in _without_is_losers(base, 5)]
+    assert _safe(_eval(cand, base=base), "not_small_subset_cut")["passed"] is True
+
+
+def test_baseline_window_that_reads_an_unopened_holdout_is_an_error(tmp_path):
+    early = _result(_edge_set())
+    early["provenance"]["window"]["end"] = "2026-04-30"
+    with pytest.raises(GateError, match="holdout"):
+        run_gate(_holdout_spec(tmp_path, []), [early], [_result(_baseline())])
