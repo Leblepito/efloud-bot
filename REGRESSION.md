@@ -173,7 +173,7 @@ SMC v1 signal engine + confluence scoring
 Paths: `engine/smc.py`, `engine/signals.py`, `engine/confluence.py`, `engine/levels.py`, `engine/scenarios.py`, `engine/universe.py`, `engine/adaptive.py`, `engine/intent.py`
 Downstream consumers: backend-api, orchestrator, smc-v2, pine (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v1`
-Mapped tests: 31
+Mapped tests: 32
 
 <details><summary>test files</summary>
 
@@ -197,6 +197,7 @@ Mapped tests: 31
 - `tests/engine/test_price_action_levels.py`
 - `tests/engine/test_range_info_deviation.py`
 - `tests/engine/test_tp_entry_anchored.py`
+- `tests/engine/test_v1_entry_without_order_manager.py`
 - `tests/test_agent_team.py`
 - `tests/test_docs_param_parity.py`
 - `tests/test_efloud_notes_integration.py`
@@ -388,7 +389,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 103
+Mapped tests: 104
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -470,6 +471,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/engine/test_sentiment_freshness.py`
 - `tests/engine/test_telemetry_slippage.py`
 - `tests/engine/test_touch_entry.py`
+- `tests/engine/test_v1_entry_without_order_manager.py`
 - `tests/engine/test_v1_muted_when_v2_active.py`
 - `tests/engine/test_zone_touch_entry.py`
 - `tests/hooks/test_live_write_gate.py`

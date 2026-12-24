@@ -1787,6 +1787,7 @@ class SafeOrchestrator:
             
                                     # ── 1) Borsaya gerçek emir gönder (varsa) ──
                                     exchange_ok = True
+                                    exchange_pos = None  # paper/backtest: no exchange fill
                                     if self.order_manager is not None:
                                         try:
                                             # Phase 3.2: build confluence_details for DB warehouse
