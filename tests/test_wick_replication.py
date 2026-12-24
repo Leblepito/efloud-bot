@@ -72,3 +72,17 @@ def test_existing_result_is_never_overwritten(tmp_path):
     out.write_text("{}")
     assert wr.main(["run", "--cache", str(tmp_path), "--u2algo", str(tmp_path), "--out", str(out)]) == 3
     assert out.read_text() == "{}"
+
+
+def test_months_before_listing_are_cached_empty_but_a_gap_stops(tmp_path, monkeypatch):
+    def archive_with(months):
+        def read_zip(key):
+            m = key[-11:-4]
+            return wr.pd.DataFrame([[wr.ms(m + "-01"), 1, 1, 1, 1, 1]]) if m in months else None
+        return read_zip
+    monkeypatch.setattr(wr.archive, "read_zip", archive_with({"2020-09", "2020-10"}))
+    wr.fetch_series("A", "1d", ["2020-08", "2020-09", "2020-10"], tmp_path)
+    assert [len(wr.pd.read_parquet(tmp_path / f"A/1d/2020-{m}.parquet")) for m in ("08", "09", "10")] == [0, 1, 1]
+    monkeypatch.setattr(wr.archive, "read_zip", archive_with({"2020-08", "2020-10"}))
+    with pytest.raises(ValueError, match="2020-09"):
+        wr.fetch_series("B", "1d", ["2020-08", "2020-09", "2020-10"], tmp_path)

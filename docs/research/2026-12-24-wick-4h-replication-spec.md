@@ -31,6 +31,8 @@ Search +0.260 R (n=132), validation +0.057 R (n=40). Yüzlerce denemenin içinde
 - 10 sembol bugünün listesidir (hayatta kalma yanlılığı).
 - Trend için temiz bırakılan dönemler (spot 2019-07 → 2021-02, futures 2023-09 → 2026-05) ve 2026-06+ holdout okunmaz.
 
+> Ek (sonuç okunmadan): ilk koşu veri yüklerken durdu; listeleme öncesi aylar artık boş kaydediliyor. Kural aynı.
+
 ## Yalnız rapor (karar değil)
 
 Belgelerdeki mevsim (Q3 0.3x, Q4 1.5x), seans ve yön iddiaları için çeyrek / seans / yön kırılımı.

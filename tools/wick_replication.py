@@ -80,30 +80,41 @@ def verdict(trades) -> dict:
     return out
 
 
-def fetch_month(symbol: str, interval: str, month: str, cache: Path) -> None:
-    path = cache / symbol / interval / f"{month}.parquet"
-    if path.exists():
-        return
+def fetch_month(symbol: str, interval: str, month: str) -> pd.DataFrame | None:
     name = f"{symbol}/{interval}/{symbol}-{interval}-"
     k = archive.read_zip(f"{archive.KLINES['futures']}{name}{month}.zip")
     if k is None:
-        return
+        return None
     have = {str(d.date()) for d in archive.utc_day(k.iloc[:, 0])}
     days = pd.period_range(month, periods=pd.Period(month).days_in_month, freq="D")
     daily = archive.KLINES["futures"].replace("/monthly/", "/daily/")
     more = [archive.read_zip(f"{daily}{name}{d}.zip") for d in days if str(d) not in have]
     k = pd.concat([f.iloc[:, :6].set_axis(["t", "open", "high", "low", "close", "volume"], axis=1)
                    for f in [k, *more] if f is not None])
-    k = k.astype({"t": "int64"}).set_index("t").astype("float64").sort_index()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    k.to_parquet(path)
+    return k.astype({"t": "int64"}).set_index("t").astype("float64").sort_index()
+
+
+def fetch_series(symbol: str, interval: str, months: list[str], cache: Path) -> None:
+    """Months before the listing are cached empty, so the engine does not ask the exchange for them."""
+    root = cache / symbol / interval
+    root.mkdir(parents=True, exist_ok=True)
+    listed = False
+    for month in months:
+        path = root / f"{month}.parquet"
+        k = pd.read_parquet(path) if path.exists() else fetch_month(symbol, interval, month)
+        if k is None:
+            if listed:
+                raise ValueError(f"{symbol} {interval} {month}: missing from the archive after its listing")
+            k = pd.DataFrame(columns=["open", "high", "low", "close", "volume"], dtype="float64",
+                             index=pd.Index([], dtype="int64", name="t"))
+        listed = listed or len(k) > 0
+        k.to_parquet(path)
 
 
 def fetch(cache: Path) -> None:
     months = [str(m) for m in pd.period_range("2020-07", "2023-12", freq="M")]
     with ThreadPoolExecutor(24) as pool:
-        list(pool.map(lambda j: fetch_month(*j, cache),
-                      [(s, i, m) for s in SYMBOLS for i in INTERVALS for m in months]))
+        list(pool.map(lambda j: fetch_series(*j, months, cache), [(s, i) for s in SYMBOLS for i in INTERVALS]))
 
 
 def replay(u2algo: Path, cache: Path, start: str, end: str) -> list:
