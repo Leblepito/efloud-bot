@@ -38,13 +38,20 @@ def test_header_row_and_microsecond_stamps_are_understood():
     key = "data/spot/monthly/klines/AUSDT/1d/AUSDT-1d-2022-01.zip"
     text = "open_time,o,h,l,c,v,ct,q,n,a,b,i\n" + ROW.replace(str(DAY), str(DAY * 1000), 1)
     d = ap.symbol_month("spot", "AUSDT", "2022-01", _archive({key: text}))
-    assert str(d.index[0].date()) == "2022-01-01" and d.funding.eq(0).all()
+    assert str(d.index[0].date()) == "2022-01-01" and d.funding.isna().all()
 
 
-def test_missing_month_is_none_but_missing_funding_is_an_error():
+def test_missing_month_is_none_and_missing_funding_is_unknown_not_zero():
     assert ap.symbol_month("futures", "AUSDT", "2022-01", _archive({})) is None
-    with pytest.raises(ValueError, match="funding"):
-        ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW}))
+    d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW}))
+    assert d.close.notna().all() and d.funding.isna().all()
+
+
+def test_days_without_volume_are_not_trading_days():
+    """The archive repeats a frozen price after a delisting (AGIX from 2025-07)."""
+    frozen = ROW.replace(str(DAY), str(DAY + 86400000)).replace(",55,", ",0,")
+    d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW + frozen, F: FUND}))
+    assert [str(x.date()) for x in d.index] == ["2022-01-01"]
 
 
 def test_corrupt_download_is_rejected():

@@ -5,6 +5,7 @@
 Writes open/close/quote_volume/funding parquet files under cache/archive_panel/.
 Delisted symbols are included, because the archive keeps them. Each zip is checked
 against its published SHA-256; a missing month stays NaN, any other error stops.
+Days without volume are dropped: the archive repeats a frozen price after a delisting.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 HOST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
@@ -65,20 +67,20 @@ def utc_day(stamp: pd.Series) -> pd.DatetimeIndex:
 
 
 def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFrame | None:
-    """Daily open, close, quote_volume and summed funding of one symbol and month."""
+    """Daily open, close, quote_volume and summed funding of one symbol and month.
+    Funding is NaN where the archive has none (spot, and some futures months)."""
     k = read_zip(f"{KLINES[market]}{symbol}/1d/{symbol}-1d-{month}.zip", get)
     if k is None:
         return None
     out = pd.DataFrame({"open": k.iloc[:, 1], "close": k.iloc[:, 4],
                         "quote_volume": k.iloc[:, 7]}).astype(float).set_index(utc_day(k.iloc[:, 0]))
-    out["funding"] = 0.0
+    out["funding"] = np.nan
     if market == "futures":
         f = read_zip(f"{FUNDING}{symbol}/{symbol}-fundingRate-{month}.zip", get)
-        if f is None:
-            raise ValueError(f"no funding file for {symbol} {month}")
-        paid = f.iloc[:, 2].astype(float).groupby(utc_day(f.iloc[:, 0])).sum()
-        out["funding"] = paid.reindex(out.index).fillna(0.0)
-    return out
+        if f is not None:
+            paid = f.iloc[:, 2].astype(float).groupby(utc_day(f.iloc[:, 0])).sum()
+            out["funding"] = paid.reindex(out.index).fillna(0.0)
+    return out[out.quote_volume > 0]
 
 
 def list_symbols(market: str, excluded: set[str], get=fetch) -> list[str]:

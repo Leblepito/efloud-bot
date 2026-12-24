@@ -66,6 +66,13 @@ def test_long_pays_positive_funding_and_short_receives_it():
     pd.testing.assert_frame_equal(diff, -base.weights * 0.0003, check_exact=False, atol=1e-12)
 
 
+def test_unknown_funding_is_a_cost_for_longs_and_shorts():
+    o, c, v, f = _panel(drift=0.01)
+    base, unknown = pt.simulate(o, c, v, f), pt.simulate(o, c, v, f * np.nan)
+    diff = unknown.by_symbol - base.by_symbol
+    pd.testing.assert_frame_equal(diff, -base.weights.abs() * 0.0003, check_exact=False, atol=1e-12)
+
+
 def test_symbol_that_stops_trading_is_closed_with_cost_and_never_nan():
     o, c, v, f = _panel(drift=0.01)
     for x in (o, c, v):

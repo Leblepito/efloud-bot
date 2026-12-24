@@ -19,6 +19,7 @@ UNIVERSE_SIZE = 30
 MIN_SYMBOLS = 20
 MIN_HISTORY = 121
 COST_PER_LEG = 0.0012          # 0.07 % commission + 0.05 % slippage
+UNKNOWN_FUNDING_PER_DAY = 0.0003     # 0.01 % per 8h, paid by longs and shorts
 YEAR = 365
 
 
@@ -66,7 +67,7 @@ def target_weights(close: pd.DataFrame, eligible: pd.DataFrame) -> pd.DataFrame:
 def simulate(open_: pd.DataFrame, close: pd.DataFrame, quote_volume: pd.DataFrame,
              funding: pd.DataFrame, cost_per_leg: float = COST_PER_LEG) -> Result:
     """Daily NET returns. ``funding`` is the sum of the day's funding rates (a
-    long pays a positive rate). Trades at the open; a symbol whose data ends is
+    long pays a positive rate; NaN = unknown, a cost for both sides). Trades at the open; a symbol whose data ends is
     closed at its last close, with cost."""
     held = target_weights(close, universe(close, quote_volume)).shift(1).fillna(0.0)
     alive = open_.notna() & close.notna()
@@ -79,8 +80,9 @@ def simulate(open_: pd.DataFrame, close: pd.DataFrame, quote_volume: pd.DataFram
     equity = 1 + (held * intraday).sum(axis=1)
     before = grown.div(equity, axis=0).shift(1).fillna(0.0)
     cost = (held - before).abs() * cost_per_leg
-    by_symbol = (before * gap + held * intraday - cost
-                 - held * funding.reindex_like(held).fillna(0.0))
+    rate = funding.reindex_like(held)
+    paid = (held * rate).where(rate.notna(), held.abs() * UNKNOWN_FUNDING_PER_DAY)
+    by_symbol = before * gap + held * intraday - cost - paid
     return Result(by_symbol.sum(axis=1), by_symbol, held)
 
 

@@ -27,16 +27,12 @@ FAMILY = "trend-portfolio-daily_top30_2026-12-24"
 IS_ERA = {"futures_is": ("futures_2020-08_2023-08", "2021-03-01", "2023-08-30")}
 OPEN_ERAS = {"spot": ("spot_2018-12_2021-02", "2019-07-01", "2021-02-28"),
              "futures": ("futures_2023-03_2026-05", "2023-09-01", "2026-05-31")}
-SPOT_FUNDING_PER_DAY = 0.0003          # 0.01 % per 8h, always a cost
 
 
-def score_era(panel: dict, start: str, end: str, spot: bool, cost: float) -> pt.Result:
+def score_era(panel: dict, start: str, end: str, cost: float) -> pt.Result:
     cut = {k: v.loc[:end] for k, v in panel.items()}
     r = pt.simulate(cut["open"], cut["close"], cut["quote_volume"], cut["funding"], cost)
-    by_symbol = r.by_symbol
-    if spot:                           # no real funding: charge both sides
-        by_symbol = by_symbol - r.weights.abs() * SPOT_FUNDING_PER_DAY
-    by_symbol = by_symbol.loc[start:end]
+    by_symbol = r.by_symbol.loc[start:end]
     return pt.Result(by_symbol.sum(axis=1), by_symbol, r.weights.loc[start:end])
 
 
@@ -97,7 +93,7 @@ def main(argv=None) -> int:
     eras = IS_ERA if a.stage == "is" else OPEN_ERAS
     runs = {}
     for label, cost in (("base", pt.COST_PER_LEG), ("double_cost", 2 * pt.COST_PER_LEG)):
-        runs[label] = {era: score_era(load(Path(a.panels), d), s, e, era == "spot", cost)
+        runs[label] = {era: score_era(load(Path(a.panels), d), s, e, cost)
                        for era, (d, s, e) in eras.items()}
     base = runs["base"]
     if a.stage == "is":

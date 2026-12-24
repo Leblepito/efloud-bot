@@ -84,10 +84,3 @@ def test_profit_from_two_symbols_fails():
     res = st.verdict({"futures": r})
     assert res["criteria"]["pooled_mean_lb95"]["passed"] is True
     assert res["criteria"]["without_best_2_symbols_and_month"]["passed"] is False
-
-
-def test_spot_era_pays_funding_on_both_sides(tmp_path):
-    _write(tmp_path, "p", "2018-12-01", "2020-03-31", 0.01)
-    p = st.load(tmp_path, "p")
-    a, b = (st.score_era(p, "2019-07-01", "2020-03-31", s, pt.COST_PER_LEG) for s in (False, True))
-    pd.testing.assert_frame_equal(a.by_symbol - b.by_symbol, a.weights.abs() * 0.0003, atol=1e-12)
