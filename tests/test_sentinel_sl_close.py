@@ -23,6 +23,7 @@ def _om(step: float = 0.001):
     client = Mock()
     client.to_ccxt_symbol = Mock(side_effect=lambda s: s)
     client.get_price = Mock(return_value=100.0)
+    client.get_open_positions = Mock(return_value=[])  # flat: the close is confirmed
     exchange = Mock()
     exchange.amount_to_precision = Mock(
         side_effect=lambda s, a: f"{math.floor(float(a) / step + 1e-9) * step:.6f}"

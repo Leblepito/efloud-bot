@@ -783,16 +783,21 @@ class OrderManager:
             return float(p.get("contracts", 0))
         return 0.0
 
-    def _single_target_remaining(self, pos: "Position", bn_positions: list) -> float:
-        """Open quantity of a tp2=None position, read from the exchange.
+    def _remaining_size(self, pos: "Position", bn_positions: list) -> float:
+        """Open quantity of `pos`, read from the exchange.
 
-        A partly filled TP can leave any amount, so it cannot be derived from
-        pos.size. Capped at what the bot still owns (contracts added outside the
-        bot are not ours to close); falls back to that when it is not listed.
+        A partly filled order can leave any amount, so it cannot be derived from
+        pos.size. Capped at the tracked size (half of it once TP1 of a two-target
+        position filled, what is not closed yet for a single target): contracts
+        added outside the bot are not ours to close.
+        Falls back to the tracked size when the position is not listed.
         """
-        owned = self._owned_size(pos)
+        if pos.tp2 is None:
+            tracked = self._owned_size(pos)
+        else:
+            tracked = pos.size / 2 if pos.tp1_hit else pos.size
         contracts = self._exchange_contracts(pos, bn_positions)
-        return min(contracts, owned) if contracts > 0 else owned
+        return min(contracts, tracked) if contracts > 0 else tracked
 
     @staticmethod
     def _owned_size(pos: "Position") -> float:
@@ -893,14 +898,33 @@ class OrderManager:
         log.info(f"RECONCILE: {pos.symbol} {pos.direction} reduced by {reduced:.8g} "
                  f"@ ~{price:.6g}, {contracts:.8g} left")
 
-    def _unclosed_after_market(self, pos: "Position", order,
-                               pending: dict) -> Optional[str]:
-        """Why a tp2=None market close is not confirmed complete, or None if it is.
+    def _unclosed_after_market(self, pos: "Position", order, amount: float,
+                               before: Optional[float]) -> Optional[str]:
+        """Why a market close is not confirmed complete, or None if it is.
 
-        Trusts the order's filled amount, from the response or a lookup. Without
-        one, re-reads the position and compares it with what should be left
-        (contracts added outside the bot do not count as unclosed). A partial
-        fill is booked; an unknown one stays pending.
+        Trusts the order's filled amount; without a full fill there, re-reads the
+        position and compares it with what should be left (`before` - `amount`,
+        so contracts added outside the bot do not count as unclosed).
+        """
+        try:
+            if float(order.get("filled") or 0) >= amount:
+                return None
+        except (AttributeError, TypeError, ValueError):
+            pass
+        try:
+            left = self._exchange_contracts(pos, self.client.get_open_positions())
+        except Exception as e:
+            return f"close not confirmed, position read failed: {e}"
+        if left > max((before or 0.0) - amount, 0.0) + 1e-9:
+            return f"partly filled, exchange still shows {left}"
+        return None
+
+    def _unclosed_single_target(self, pos: "Position", order,
+                                pending: dict) -> Optional[str]:
+        """`_unclosed_after_market` for tp2=None, which also keeps the books.
+
+        Looks the order up when the response shows no full fill. A partial fill
+        is booked, so a retry sends only the rest; an unknown one stays pending.
         """
         amount = pending["amount"]
         try:
@@ -908,21 +932,15 @@ class OrderManager:
         except (AttributeError, TypeError, ValueError):
             filled = 0.0
         if filled < amount:
-            looked_up = self._lookup_close_fill(pos, pending["client_id"])
-            filled = max(filled, looked_up) if looked_up is not None else filled
+            filled = max(filled, self._lookup_close_fill(pos, pending["client_id"]) or 0.0)
         if filled >= amount:
             return None
         if filled > 0:
             self._book_closed_up_to(pos, pending["closed_before"] + filled, pending["price"])
             return f"partly filled: {filled} of {amount}"
-        try:
-            left = self._exchange_contracts(pos, self.client.get_open_positions())
-            if left <= max((pending["contracts_before"] or 0.0) - amount, 0.0) + 1e-9:
-                return None
-            why = f"no fill reported, exchange still shows {left}"
-        except Exception as e:
-            why = f"close not confirmed, position read failed: {e}"
-        pos.pending_close = pending
+        why = self._unclosed_after_market(pos, order, amount, pending["contracts_before"])
+        if why:
+            pos.pending_close = pending
         return why
 
     @staticmethod
@@ -958,7 +976,7 @@ class OrderManager:
 
         try:
             target = float(self.client.exchange.amount_to_precision(
-                ccxt_sym, self._single_target_remaining(pos, bn_positions)))
+                ccxt_sym, self._remaining_size(pos, bn_positions)))
         except Exception as e:
             log.warning(f"Resize skipped for {pos.symbol}, old SL/TP kept: {e}")
             return
@@ -1043,7 +1061,7 @@ class OrderManager:
         3. The order ID is empty (never successfully placed)
         4. tp2 is not None (for TP2 repair; single-target has no TP2)
 
-        Returns the single-target positions closed at market here (-2021), so
+        Returns the positions closed at market here (-2021), so
         reconcile() reports them and the breaker/lifecycle see the close.
         """
         closed: List[Position] = []
@@ -1051,7 +1069,7 @@ class OrderManager:
             ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
             reverse_side = "sell" if pos.direction == "LONG" else "buy"
             is_single_target = pos.tp2 is None
-            open_size = (self._single_target_remaining(pos, bn_positions or [])
+            open_size = (self._remaining_size(pos, bn_positions or [])
                          if is_single_target else pos.size)
             tp1_size = open_size if is_single_target else pos.size / 2
             tp2_size = 0.0 if is_single_target else pos.size - tp1_size
@@ -1148,8 +1166,7 @@ class OrderManager:
                                "symbol": pos.symbol, "direction": pos.direction},
                     )
                     pos.sl_order_id = ""
-                    if (self._fallback_close(pos, pos.sl, "SL_REPAIR_UNREACHABLE")
-                            and is_single_target):
+                    if self._fallback_close(pos, pos.sl, "SL_REPAIR_UNREACHABLE"):
                         closed.append(pos)
                     continue
 
@@ -1825,10 +1842,12 @@ class OrderManager:
                     if is_filled:
                         pos.tp1_hit = True
                         log.info(f"RECONCILE: TP1 hit confirmed by size reduction for {pos.symbol}: {bn_size:.4f} <= {pos.size:.4f} * 0.7 → SL → break-even @ {pos.entry}")
-                        self._move_sl_to_breakeven(pos)
+                        if self._move_sl_to_breakeven(pos):
+                            closed_now.append(pos)  # tp1_hit already emitted
+                        else:
+                            self._emit("tp1_hit", pos)
                         if self._is_real_oid(pos.sl_order_id):
                             bn_order_ids.add(pos.sl_order_id)
-                        self._emit("tp1_hit", pos)
                     else:
                         # Order went missing but size is NOT reduced (meaning never filled/placed!),
                         # or a single-target TP filled only partly.
@@ -1963,7 +1982,7 @@ class OrderManager:
         )
         return result
 
-    def _move_sl_to_breakeven(self, pos: Position) -> None:
+    def _move_sl_to_breakeven(self, pos: Position) -> bool:
         """TP1 hit sonrası SL'i entry'ye kaydır (server-side cancel + new order).
 
         Single-target branch (SMC v2, PR #S5.5): when pos.tp2 is None, the
@@ -1977,10 +1996,13 @@ class OrderManager:
         Retry: New SL at breakeven uses _retry_tp_order (3 attempts, backoff).
         On exhaustion, sl_order_id is set to '' so reconcile's
         _repair_missing_protection_orders catches it on the next cycle.
+
+        Returns True only when the remainder was closed at market here (-2021),
+        so reconcile() reports the close to the breaker/lifecycle.
         """
         if self.dry_run:
             pos.sl = pos.entry
-            return
+            return False
 
         ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
 
@@ -1988,7 +2010,7 @@ class OrderManager:
             # Single-target mode: full close already done by lifecycle.
             # Cancel orphan SL (TP1 already filled; TP2 was never placed).
             self._cancel_position_siblings(pos, ccxt_sym, reason="TP1_FULL_CLOSE")
-            return
+            return False
 
         # Step 1: Cancel old SL (best-effort — failure means it may already
         # be filled/cancelled server-side; new SL is a separate order).
@@ -2048,8 +2070,7 @@ class OrderManager:
                        "symbol": pos.symbol, "direction": pos.direction},
             )
             pos.sl_order_id = ""
-            self._fallback_close(pos, pos.entry, "SL_BE_UNREACHABLE")
-            return
+            return self._fallback_close(pos, pos.entry, "SL_BE_UNREACHABLE")
         else:
             # All retries exhausted — clear order_id so reconcile repairs
             pos.sl_order_id = ""
@@ -2064,6 +2085,7 @@ class OrderManager:
                     "sl_price": pos.sl,
                 },
             )
+        return False
 
     def _estimate_exit_price(
         self, pos: Position, bn_order_ids: set, fetch_ok: bool = True
@@ -2521,10 +2543,10 @@ class OrderManager:
         izlenmez kalıyordu). False döner; çağıran retry/alarm kararını verir.
         F6: TP1 sonrası kalan gerçek miktar gönderilir — full pos.size
         reduceOnly'de Binance -2022 ile reddedilir (yarısı zaten kapalı).
-        Single-target (tp2=None): the remainder is read from the exchange; if
-        that read fails, all the bot still owns is sent (a reject keeps SL and
-        tracking). A close that is not confirmed complete also counts as failed;
-        what did fill is booked, so a retry sends only the rest.
+        The remainder is read from the exchange; if that read fails, the tracked
+        size is sent (a reject keeps SL and tracking).
+        A close that is not confirmed complete also counts as failed. For a single
+        target (tp2=None) what did fill is booked, so a retry sends only the rest.
         """
         already_closed: Optional[bool] = False
         if not self.dry_run and pos.tp2 is None and pos.pending_close is not None:
@@ -2537,16 +2559,13 @@ class OrderManager:
             close_side = "sell" if pos.direction == "LONG" else "buy"
             ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
             contracts_before = None
-            if pos.tp2 is None:
-                close_amount = self._owned_size(pos)
-                try:
-                    bn_positions = self.client.get_open_positions()
-                    contracts_before = self._exchange_contracts(pos, bn_positions)
-                    close_amount = self._single_target_remaining(pos, bn_positions)
-                except Exception as e:
-                    log.warning(f"Remaining-size read failed for {pos.symbol}: {e} — using owned size")
-            else:
-                close_amount = pos.size / 2 if pos.tp1_hit else pos.size
+            close_amount = self._remaining_size(pos, [])
+            try:
+                bn_positions = self.client.get_open_positions()
+                contracts_before = self._exchange_contracts(pos, bn_positions)
+                close_amount = self._remaining_size(pos, bn_positions)
+            except Exception as e:
+                log.warning(f"Remaining-size read failed for {pos.symbol}: {e} — using tracked size")
             try:
                 res = self.client.exchange.amount_to_precision(ccxt_sym, close_amount)
                 if isinstance(res, str):
@@ -2564,9 +2583,13 @@ class OrderManager:
                 else:
                     close_params["reduceOnly"] = True
                 if pos.tp2 is not None:
-                    self.client.exchange.create_order(
+                    order = self.client.exchange.create_order(
                         ccxt_sym, "market", close_side, close_amount,
                         params=close_params)
+                    unclosed = self._unclosed_after_market(
+                        pos, order, close_amount, contracts_before)
+                    if unclosed:
+                        raise RuntimeError(unclosed)
                 elif not already_closed:
                     pending = {"client_id": f"close-{uuid.uuid4().hex[:24]}",
                                "amount": close_amount, "price": price,
@@ -2582,8 +2605,7 @@ class OrderManager:
                         if isinstance(e, ccxt.OperationFailed) or self._is_transient_error(e):
                             pos.pending_close = pending
                         raise
-                    unclosed = self._unclosed_after_market(
-                        pos, order, pending)
+                    unclosed = self._unclosed_single_target(pos, order, pending)
                     if unclosed:
                         raise RuntimeError(unclosed)
             except Exception as e:
@@ -2606,6 +2628,10 @@ class OrderManager:
             # Pending order cleanup — DRY via shared helper
             self._cancel_position_siblings(pos, ccxt_sym, reason=f"FALLBACK_{reason}")
 
+        if reason == "SL_BE_UNREACHABLE":
+            # TP1 filled in this same reconcile: announce it before the close.
+            # Not earlier, callbacks block on Telegram and the order must not wait.
+            self._emit("tp1_hit", pos)
         self._record_close(pos, price, reason)
         self._positions_discard(pos)
         self._persist()
@@ -2745,16 +2771,19 @@ class OrderManager:
         """Tüm açık pozisyonları piyasa fiyatından kapat + tüm pending order'ları iptal et.
 
         Frontend kill switch butonunun çağıracağı endpoint. Returns: kapatılan pozisyon sayısı.
+        A failed or partly filled close is not counted: it keeps its SL and stays tracked.
         """
-        count = 0
+        count = failed = 0
         for pos in self._positions_snapshot():
             try:
                 price = self.client.get_price(pos.symbol)
             except Exception:
                 price = pos.entry  # fallback
-            self._fallback_close(pos, price, "KILL_SWITCH")
-            count += 1
-        log.error(f"⛔ KILL SWITCH activated: closed {count} positions")
+            if self._fallback_close(pos, price, "KILL_SWITCH"):
+                count += 1
+            else:
+                failed += 1
+        log.error(f"⛔ KILL SWITCH activated: closed {count} positions, {failed} still open")
         return count
 
     # ─────────────────────────────────────────────────────────────
