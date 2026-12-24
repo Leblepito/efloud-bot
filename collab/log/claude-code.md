@@ -371,3 +371,9 @@
 - VPS: N/A
 - not: imaj yalnız bir sonraki build'de değişir; mevcut imajlar ve build cache eski env dosyalarını içerebilir
 - istek: operatör → review
+## 2026-12-24 — breaker işlem kaydı restart sonrası korunuyor (kod, deploy yok)
+- task: operatör isteği | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: `to_dict()` kapanan işlemleri yazmıyordu; restart sonrası o günkü kayıplar `daily_loss_pct_limit` hesabından düşüyordu. Artık haftalık liste (`ts`, `pnl`, `trade_id`) `breaker.json`'a yazılır, iki liste ondan kurulur. Eski dosya yüklenir, eski sürüm yeni dosyayı okur. Limitler ve resume kuralları değişmedi. Test: `tests/test_breaker_ledger_persistence.py` (TEST-BUG-BH18).
+- VPS: N/A
+- not: deploy sonrası ilk restart eski dosyayı okur; o ana kadarki günlük kayıplar bir kez daha sayılmaz
+- istek: operator → risk-ops review + onay
