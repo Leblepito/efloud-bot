@@ -80,8 +80,8 @@ def _cfg(**lux_keys):
     }
 
 
-def _place(tmp_path, lux, df="flat", **lux_keys):
-    """Kwargs of the order sent for a LONG at 100 with real ATR = 1 (None = rejected)."""
+def _place(tmp_path, lux, df="flat", direction="LONG", **lux_keys):
+    """Kwargs of the order sent at 100 with real ATR = 1 (None = rejected)."""
     if isinstance(df, str):
         idx = pd.date_range("2026-01-01", periods=40, freq="15min")
         df = pd.DataFrame({"open": 100.0, "high": 100.5, "low": 99.5, "close": 100.0,
@@ -94,10 +94,10 @@ def _place(tmp_path, lux, df="flat", **lux_keys):
     orc = SafeOrchestrator(_cfg(**lux_keys), state_dir=str(tmp_path), persist=False,
                            setup_state_store=SetupStateStore(tmp_path / "s.json"),
                            order_manager=om)
-    cand = SetupCandidate(symbol="ETH/USDT", direction="LONG", trigger_bar_ts=2_500,
-                          trigger_price=100.0, htf_bias="BULL",
+    cand = SetupCandidate(symbol="ETH/USDT", direction=direction, trigger_bar_ts=2_500,
+                          trigger_price=100.0, htf_bias="BULL" if direction == "LONG" else "BEAR",
                           target_zone=ZoneSpec(low=99.6, high=100.2, source="OB"),
-                          htf_swing_anchor=99.6, bars_waited=2, state="IN_ZONE",
+                          htf_swing_anchor=99.6 if direction == "LONG" else 100.2, bars_waited=2, state="IN_ZONE",
                           confluence_score=75, reasons=[])
     with patch.object(om, "open_position", return_value=MagicMock()) as spy, \
             patch.object(lx, "analyze", return_value=lux):
@@ -155,3 +155,19 @@ def test_single_tp_keeps_tp1_when_there_is_no_second_target(tmp_path):
 def test_only_a_real_true_turns_the_keys_on(tmp_path, value):
     kw = _place(tmp_path, LUX, sl_beyond_liquidity=value, single_tp=value)
     assert kw["sl"] == pytest.approx(98.0) and kw["tp2"] == 108.2
+
+
+@pytest.mark.parametrize("direction, lux, sl, tp", [
+    ("LONG", LUX, 97.0 * 0.998, 108.2),
+    ("SHORT", _lux(lows=(92.0, 91.8), highs=(103.0,)), 103.0 * 1.002, 91.8),
+])
+def test_both_keys_together_on_both_sides(tmp_path, direction, lux, sl, tp):
+    kw = _place(tmp_path, lux, direction=direction, sl_beyond_liquidity=True, single_tp=True)
+    assert kw["sl"] == pytest.approx(sl)
+    assert (kw["tp1"], kw["tp2"]) == (tp, None)
+
+
+def test_keys_do_nothing_when_luxalgo_mode_is_off(tmp_path):
+    off = _place(tmp_path, LUX, enabled=False)
+    on = _place(tmp_path, LUX, enabled=False, sl_beyond_liquidity=True, single_tp=True)
+    assert (on["sl"], on["tp1"], on["tp2"]) == (off["sl"], off["tp1"], off["tp2"])
