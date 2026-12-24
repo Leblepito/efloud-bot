@@ -77,3 +77,18 @@ def test_non_latin_names_are_quoted_in_the_url():
     seen = []
     ap.symbol_month("futures", "币安人生USDT", "2026-01", lambda url: seen.append(url))
     assert seen and all(url.isascii() for url in seen)
+
+
+def test_only_listed_months_in_range_are_downloaded():
+    keys = "".join(f"<Key>x/AUSDT-1d-{m}.zip</Key><Key>x/AUSDT-1d-{m}.zip.CHECKSUM</Key>"
+                   for m in ("2021-12", "2022-01", "2022-03", "2022-04"))
+    got = ap.listed_months("futures", "AUSDT", "2022-01", "2022-03", lambda url: keys.encode())
+    assert got == ["2022-01", "2022-03"]
+
+
+def test_days_missing_from_the_monthly_file_come_from_the_daily_archive():
+    """The monthly files of 48 symbols lack 2022-02-26..28 and 2022-04-01..02."""
+    second = ROW.replace(str(DAY), str(DAY + 86400000)).replace(",11,", ",13,", 1)
+    daily = "data/futures/um/daily/klines/AUSDT/1d/AUSDT-1d-2022-01-02.zip"
+    d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW, F: FUND, daily: second}))
+    assert d.close.tolist() == [11, 13]

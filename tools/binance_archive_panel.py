@@ -72,6 +72,13 @@ def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFram
     k = read_zip(f"{KLINES[market]}{symbol}/1d/{symbol}-1d-{month}.zip", get)
     if k is None:
         return None
+    # some monthly files lack days that the daily archive has
+    have = {str(d.date()) for d in utc_day(k.iloc[:, 0])}
+    daily = f"{KLINES[market].replace('/monthly/', '/daily/')}{symbol}/1d/{symbol}-1d-"
+    absent = [d for d in pd.period_range(month, periods=pd.Period(month).days_in_month, freq="D")
+              if str(d) not in have]
+    found = [f for f in (read_zip(f"{daily}{d}.zip", get) for d in absent) if f is not None]
+    k = pd.concat([f.set_axis(range(f.shape[1]), axis=1) for f in [k, *found]], ignore_index=True)
     out = pd.DataFrame({"open": k.iloc[:, 1], "close": k.iloc[:, 4],
                         "quote_volume": k.iloc[:, 7]}).astype(float).set_index(utc_day(k.iloc[:, 0]))
     out["funding"] = np.nan
@@ -80,7 +87,7 @@ def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFram
         if f is not None:
             paid = f.iloc[:, 2].astype(float).groupby(utc_day(f.iloc[:, 0])).sum()
             out["funding"] = paid.reindex(out.index).fillna(0.0)
-    return out[out.quote_volume > 0]
+    return out[out.quote_volume > 0].sort_index()
 
 
 def list_symbols(market: str, excluded: set[str], get=fetch) -> list[str]:
@@ -92,6 +99,12 @@ def list_symbols(market: str, excluded: set[str], get=fetch) -> list[str]:
             break
         marker = re.search(r"<NextMarker>([^<]+)", xml).group(1)
     return sorted(n for n in names if n not in excluded)
+
+
+def listed_months(market: str, symbol: str, start: str, end: str, get=fetch) -> list[str]:
+    prefix = urllib.parse.quote(f"{KLINES[market]}{symbol}/1d/")
+    xml = get(f"{HOST}?delimiter=/&prefix={prefix}").decode()
+    return [m for m in re.findall(r"-1d-(\d{4}-\d\d)\.zip<", xml) if start <= m <= end]
 
 
 def main(argv=None) -> int:
@@ -108,9 +121,9 @@ def main(argv=None) -> int:
     lines = Path(a.exclude).read_text(encoding="utf-8").splitlines()
     excluded = {x.split("#")[0].strip() for x in lines} - {""}
     symbols = list_symbols(a.market, excluded)
-    months = [str(m) for m in pd.period_range(a.start, a.end, freq="M")]
-    jobs = [(s, m) for s in symbols for m in months]
     with ThreadPoolExecutor(24) as pool:
+        months = pool.map(lambda s: listed_months(a.market, s, a.start, a.end), symbols)
+        jobs = [(s, m) for s, found in zip(symbols, months) for m in found]
         parts = list(pool.map(lambda j: symbol_month(a.market, *j), jobs))
     frames: dict[str, list] = {}
     for (symbol, _), part in zip(jobs, parts):

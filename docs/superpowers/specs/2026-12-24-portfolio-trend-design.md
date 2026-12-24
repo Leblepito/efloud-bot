@@ -30,6 +30,7 @@ ayarlarıdır; bu veride denenip seçilmemiştir.
 
 > **Koşudan önceki ek (2026-12-24):** funding dosyası eksik aylar (IS'te 4 901 sembol-ayın 48'i) ve delist sonrası
 > hacimsiz donmuş mumlar yalnız dosya adlarından fark edildi; tablodaki iki satır hiçbir getiri okunmadan eklendi.
+> Aylık arşivde 48 sembolde eksik olan 5 gün (2022-02-26…28, 2022-04-01…02) günlük arşivden tamamlanır.
 
 ## 3. Dönemler
 
