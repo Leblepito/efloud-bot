@@ -54,3 +54,19 @@ def test_corrupt_download_is_rejected():
 
 def test_holdout_months_are_refused(capsys):
     assert ap.main(["--market", "futures", "--start", "2026-01", "--end", "2026-06"]) == 3
+
+
+def test_only_the_exclusion_list_removes_symbols():
+    """JUP ends in "UP" but is a coin; one contract has a Chinese name; dated
+    contracts (BTCUSDT_210326) are not perpetuals."""
+    root = "data/futures/um/monthly/klines/"
+    names = ["JUPUSDT", "币安人生USDT", "TSLAUSDT", "BTCUSDT_210326", "BTCUSDC"]
+    xml = "".join(f"<Prefix>{root}{n}/</Prefix>" for n in names) + "<IsTruncated>false"
+    got = ap.list_symbols("futures", {"TSLAUSDT"}, lambda url: xml.encode())
+    assert sorted(got) == sorted(["JUPUSDT", "币安人生USDT"])
+
+
+def test_non_latin_names_are_quoted_in_the_url():
+    seen = []
+    ap.symbol_month("futures", "币安人生USDT", "2026-01", lambda url: seen.append(url))
+    assert seen and all(url.isascii() for url in seen)

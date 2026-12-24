@@ -6,6 +6,9 @@
 
 **Architecture:** One pure module computes daily NET returns from price panels (`simulate`). One tool builds those panels from the public Binance archive. One tool applies the pre-registered windows and pass rule. Nothing imports `engine/` or `exchange/`.
 
+**Erratum (before any run):** the symbol filter in Task 2 below dropped JUP and SYRUP (names end in "UP") and
+non-Latin names. `tools/binance_archive_panel.py` in the repo is corrected, with tests; only the exclusion file removes symbols.
+
 **Tech Stack:** Python 3.11, pandas, numpy, pyarrow (already in `requirements.txt`), pytest.
 
 ## Global Constraints

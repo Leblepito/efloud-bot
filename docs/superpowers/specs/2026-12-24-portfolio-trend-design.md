@@ -1,6 +1,7 @@
-# Dilim 2: portföy düzeyinde trend — ön kayıt taslağı (2026-12-24)
+# Dilim 2: portföy düzeyinde trend — ön kayıt (2026-12-24)
 
-> Durum: **TASLAK, operatör onayı bekliyor.** Onaydan sonra koşulardan ÖNCE commit'lenir ve değiştirilmez.
+> Durum: **ÖN KAYIT.** Operatör §4 B seçeneğini ve §5'i 2026-12-24'te onayladı. Koşulardan ÖNCE commit + push'lanır;
+> koşu sonrası değiştirilmez. Family: `trend-portfolio-daily_top30_2026-12-24`, varyant P1.
 > Üst belge: `2026-12-24-four-repo-synthesis-design.md` §6. Yalnız offline araştırma: canlı bot, `engine/`,
 > `exchange/` ve `configs/` değişmez.
 
@@ -19,7 +20,7 @@ Birim, işlem değil portföyün **günlük NET getirisidir**. Tek kural, k = 1.
 | Karar | pazar kapanışı; uygulama ertesi açılış; hafta içi hedef ağırlık korunur, düzeltmenin masrafı yazılır |
 | Evren | her ayın ilk günü, son 30 günün medyan USDT hacmine göre ilk 30; ≥ 121 gün kesintisiz geçmiş |
 | Alt sınır | < 20 uygun coin varsa nakit |
-| Hariç | stablecoin, itibari para, endeks, hisse/emtia token'ı ve kaldıraçlı token; liste fiyat okunmadan sabitlenir |
+| Hariç | stablecoin, itibari para, endeks, hisse/emtia token'ı ve kaldıraçlı token; liste: `docs/research/portfolio_trend_excluded.txt`, fiyat okunmadan yazıldı |
 | Delist | arşivdeki tüm semboller dahil; verisi biten coin son kapanışta, masrafla kapanır |
 | Masraf | bacak başına %0.07 komisyon + %0.05 kayma; ayrıca iki kat masrafla rapor |
 | Funding | futures: gerçekleşen oranlar; spot dönemi: 8 saatte %0.01, iki yönde de masraf |
@@ -89,4 +90,5 @@ Yalnız rapor: Sharpe, en büyük düşüş, yıllara göre getiri, nakitte geç
 
 ## 8. Operatör kararı
 
-§4'teki **B** (güç %62, sahte GO %2.2) ve §5'teki karar kuralı onaylanıyor mu?
+§4'teki **B** (güç %62, sahte GO %2.2) ve §5'teki karar kuralı 2026-12-24'te onaylandı. Okunmamış dönemlerin
+açılışı (IS PASS sonrası) ayrıca sorulur.

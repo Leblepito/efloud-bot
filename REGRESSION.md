@@ -731,10 +731,10 @@ Note: Pine compile itself is manual (TradingView MCP `pine_smart_compile`, 0 err
 
 NET-cost backtest harness (drives the live SafeOrchestrator)
 
-Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`
+Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`, `tools/binance_archive_panel.py`, `tools/portfolio_trend_study.py`
 Downstream consumers: orchestrator, scripts-misc, smc-v2
 Regression acceptance command: `python scripts/regression_ledger.py run backtest`
-Mapped tests: 33
+Mapped tests: 36
 Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 
 <details><summary>test files</summary>
@@ -766,11 +766,14 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 - `tests/backtest/test_live_parity.py`
 - `tests/backtest/test_memo.py`
 - `tests/backtest/test_portfolio_alignment.py`
+- `tests/backtest/test_portfolio_trend.py`
 - `tests/backtest/test_reproducibility.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_fvg_entry.py`
 - `tests/test_backtest_max_hold.py`
+- `tests/test_binance_archive_panel.py`
 - `tests/test_choch_ob_event_study.py`
+- `tests/test_portfolio_trend_study.py`
 - `tests/tools/test_fvg_offline_replay.py`
 
 </details>

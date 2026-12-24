@@ -14,6 +14,7 @@ import io
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -24,7 +25,6 @@ import pandas as pd
 HOST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
 KLINES = {"futures": "data/futures/um/monthly/klines/", "spot": "data/spot/monthly/klines/"}
 FUNDING = "data/futures/um/monthly/fundingRate/"
-LEVERAGED = re.compile(r"(UP|DOWN|BULL|BEAR)USDT$")
 
 
 def fetch(url: str) -> bytes | None:
@@ -44,6 +44,7 @@ def fetch(url: str) -> bytes | None:
 
 
 def read_zip(key: str, get=fetch) -> pd.DataFrame | None:
+    key = urllib.parse.quote(key)
     body = get(f"{HOST}/{key}")
     if body is None:
         return None
@@ -83,12 +84,12 @@ def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFram
 def list_symbols(market: str, excluded: set[str], get=fetch) -> list[str]:
     root, marker, names = KLINES[market], "", []
     while True:
-        xml = get(f"{HOST}?delimiter=/&prefix={root}&marker={marker}").decode()
-        names += re.findall(r"<Prefix>" + re.escape(root) + r"([A-Z0-9]+USDT)/<", xml)
+        xml = get(f"{HOST}?delimiter=/&prefix={root}&marker={urllib.parse.quote(marker)}").decode()
+        names += re.findall(r"<Prefix>" + re.escape(root) + r"([^/<]+USDT)/<", xml)
         if "<IsTruncated>true" not in xml:
             break
         marker = re.search(r"<NextMarker>([^<]+)", xml).group(1)
-    return sorted(n for n in names if n not in excluded and not LEVERAGED.search(n))
+    return sorted(n for n in names if n not in excluded)
 
 
 def main(argv=None) -> int:
