@@ -110,6 +110,7 @@ reproduces the original failure shape named in the report.
 | TEST-BUG-BH10 | covered | unit | Total-exposure guard counts the new position as full notional | `backend/tests/test_position_guard_exposure_units.py::test_exposure_rejects_when_full_notional_exceeds_cap` |
 | TEST-BUG-BH11 | covered | unit | Daily-loss window is the calendar day, matching the midnight resume | `backend/tests/test_breaker_daily_window.py::test_daily_loss_uses_calendar_day_not_rolling_24h` |
 | TEST-BUG-BH12 | covered | unit | WEAKNESS-exit dust gate compares notional, not asset units | `backend/tests/test_lifecycle_dust_gate.py::test_weakness_not_suppressed_for_high_priced_asset` |
+| TEST-BUG-BH13 | covered | integration | Single target (`tp2=None`): while the exchange shows contracts the SL stays, the TP is re-placed for the remainder, the fallback closes the real remainder, and a -2021 on the only TP closes at market; two-target unchanged | `tests/test_single_target_partial_fill.py::test_partial_fill_then_sl_repair_2021_leaves_nothing_open` |
 
 ### 4.3 Incidents and operational defects
 
