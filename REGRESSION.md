@@ -511,7 +511,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 41
+Mapped tests: 42
 
 <details><summary>test files</summary>
 
@@ -553,6 +553,7 @@ Mapped tests: 41
 - `tests/test_healthz_endpoint.py`
 - `tests/test_healthz_logic.py`
 - `tests/test_healthz_not_started.py`
+- `tests/test_kill_switch_reports_open.py`
 - `tests/test_monthly_statement.py`
 - `tests/test_sentiment_telemetry_only.py`
 - `tests/test_two_target_close_reported.py`

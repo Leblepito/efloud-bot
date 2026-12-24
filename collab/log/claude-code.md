@@ -354,3 +354,8 @@
 - ne yapıldı: iki hedefli pozisyonda kabul edilen market emri tam kapanış sayılıyordu; kısmi dolumda SL/TP iptal edilip takip düşüyordu. Artık #377'deki doğrulama iki hedefte de çalışır: dolum doğrulanmazsa SL/TP ve takip kalır, sonraki deneme borsadaki gerçek kalanı gönderir. Test: `tests/test_two_target_partial_market_fill.py`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay; önce PR #378, #379 merge edilmeli
+## 2026-12-24 — kill switch açık kalan pozisyonu bildiriyor (kod, deploy yok)
+- task: operatör isteği (PR #381 devamı) | branch/PR: claude/loving-feynman-tpa2b8-kill-switch | commit: PR'da
+- ne yapıldı: `kill_switch()` başarısız kapanışı da kapandı sayıyordu. Artık yalnız gerçekten kapananlar sayılır, `/api/kill-switch` açık kalanları `still_open` alanında döner, panel kalıcı uyarı gösterir. Otomatik tekrar yok. Test: `tests/test_kill_switch_reports_open.py`, `frontend/components/__tests__/KillSwitch.test.tsx`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay; önce PR #378, #379, #381 merge edilmeli

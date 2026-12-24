@@ -113,6 +113,7 @@ reproduces the original failure shape named in the report.
 | TEST-BUG-BH13 | covered | integration | Single target (`tp2=None`): while the exchange shows contracts the SL stays, the TP is re-placed for the remainder, the fallback closes the real remainder, and a -2021 on the only TP closes at market; two-target unchanged | `tests/test_single_target_partial_fill.py::test_partial_fill_then_sl_repair_2021_leaves_nothing_open` |
 | TEST-BUG-BH14 | covered | integration | Two targets: a -2021 market close during the SL repair or the break-even move is returned by `reconcile` once and counted once by the breaker (daemon and CLI); a failed close is not returned | `tests/test_two_target_close_reported.py::test_breaker_counts_the_close_once` |
 | TEST-BUG-BH15 | covered | integration | Two targets: a market close that is only partly filled, or cannot be confirmed, keeps SL/TP and tracking and is not reported as closed; the retry sends the remaining contracts | `tests/test_two_target_partial_market_fill.py::test_partial_fill_keeps_protection_and_retry_closes_the_rest` |
+| TEST-BUG-BH16 | covered | integration | Kill switch: a failed or partly filled close is not counted as closed, and the endpoint names the positions still open | `tests/test_kill_switch_reports_open.py::test_endpoint_names_the_positions_still_open` |
 
 ### 4.3 Incidents and operational defects
 

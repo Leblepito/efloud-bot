@@ -16,6 +16,8 @@ export function KillSwitch() {
   // Backend'in persisted:false uyarısı: HALT sadece bellekte — restart öncesi
   // disk araştırılmadan bot yeniden başlatılırsa trade'e DEVAM eder.
   const [persistWarning, setPersistWarning] = useState(false);
+  // Positions whose close failed. Stays on screen until the next activation.
+  const [stillOpen, setStillOpen] = useState<string[]>([]);
   const startedAt = useRef<number | null>(null);
   const rafId = useRef<number | null>(null);
 
@@ -44,10 +46,14 @@ export function KillSwitch() {
     setBusy(true);
     setError(null);
     try {
-      const r = await postJson<{ ok: boolean; closed: number; persisted?: boolean }>(
-        "/api/kill-switch"
-      );
+      const r = await postJson<{
+        ok: boolean;
+        closed: number;
+        still_open?: string[];
+        persisted?: boolean;
+      }>("/api/kill-switch");
       setClosed(r.closed);
+      setStillOpen(r.still_open ?? []);
       setPersistWarning(r.persisted === false);
       mutate("/api/positions");
       mutate("/api/status");
@@ -124,6 +130,15 @@ export function KillSwitch() {
           className="text-[10px] tracking-widest text-accent-amber font-mono"
         >
           KILL FAILED: {error}
+        </span>
+      )}
+      {stillOpen.length > 0 && (
+        <span
+          role="alert"
+          aria-live="assertive"
+          className="text-[10px] tracking-widest text-accent-amber font-mono"
+        >
+          ⚠ STILL OPEN: {stillOpen.join(", ")} — run again or close on Binance
         </span>
       )}
       {persistWarning && (
