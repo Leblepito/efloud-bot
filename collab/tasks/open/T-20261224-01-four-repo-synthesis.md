@@ -28,6 +28,7 @@ efloud-bot, u2Algo-Trade, u2Algo ve smc-engine incelenir; her birinin iyi yanı 
 ## Log
 - 2026-12-24 claude-code: spec + Dilim 1 hazır, operatör review bekliyor (PR 374).
 - 2026-12-24 claude-code: operatör Dilim 2 planını istedi; ön kayıt taslağı + plan yazıldı, tasarım §8 onayı bekliyor.
+- 2026-12-24 claude-code: operatör B kuralını onayladı; IS aşaması koştu: NET Sharpe 0.14, koşulu zayıf geçti. Okunmamış dönemler açılmadı; öneri açmamak, karar operatörde.
 
 ## Review
 <!-- reviewer buraya yazar: VERDICT: APPROVE | CHANGES | REJECT + gerekçe -->

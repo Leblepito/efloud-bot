@@ -339,3 +339,9 @@
 - ne yapıldı: Dört repo incelendi; hiçbirinde holdout geçmiş strateji yok. `scripts/edge_gate.py`'ye u2Algo-Trade'den eşli bootstrap, alt-küme kesimi ve holdout kilidi alındı (yalnız sıkılaştırır). T3'ün aynen tekrarının gücü ~%7 hesaplandı. mattpocock/skills için `docs/agents/`.
 - VPS: N/A
 - istek: operator → spec §8 kararları (V1 pause, Dilim 2, ADR-0011 revizyonu)
+
+## 2026-12-24 16:50 UTC — Portföy trend: ön kayıt + IS aşaması
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: `backtest/portfolio_trend.py`, `tools/binance_archive_panel.py`, `tools/portfolio_trend_study.py` (test-önce); kural koşudan önce push'landı. IS: NET Sharpe 0.14, iki kat masrafta sıfır. Bağımsız hesap birebir. Okunmamış dönemler ve holdout kapalı.
+- VPS: N/A
+- istek: operator → açılış yapılsın mı (öneri: hayır); V1 pause ve ADR-0011 revizyonu hâlâ açık
