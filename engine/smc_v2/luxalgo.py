@@ -572,6 +572,27 @@ def generate_candidates(
     return out
 
 
+LIQUIDITY_SL_PAD = 0.002   # stop sits 0.2% past the pool (docs/STRATEGY_INTENT.md, K3)
+
+
+def liquidity_sl(direction: str, base_sl: float, lux: LuxResult) -> Optional[float]:
+    """Stop just past the nearest liquidity pool that lies beyond ``base_sl``.
+
+    Pools on the stop side: swing pivots, EQL/EQH and the trailing extreme.
+    ``None`` when no pool lies beyond ``base_sl``.
+    """
+    long = direction == "LONG"
+    pools = [p for _, p in (lux.swing_low_pivots if long else lux.swing_high_pivots)]
+    pools += [(min if long else max)(e.price_a, e.price_b)
+              for e in lux.equals if e.kind == ("EQL" if long else "EQH")]
+    if lux.zones is not None:
+        pools.append(lux.zones.bottom if long else lux.zones.top)
+    beyond = [p for p in pools if (p < base_sl if long else p > base_sl)]
+    if not beyond:
+        return None
+    return max(beyond) * (1 - LIQUIDITY_SL_PAD) if long else min(beyond) * (1 + LIQUIDITY_SL_PAD)
+
+
 def tp_targets(direction: str, entry: float, sl: float, lux: LuxResult,
                min_rr: float, wick_buffer_r: float = 0.0):
     """TP1/TP2 — karşı OB yakın kenarı, equilibrium, EQH/EQL, trailing extreme.
