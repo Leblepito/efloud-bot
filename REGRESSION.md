@@ -107,7 +107,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 52
+Mapped tests: 53
 
 <details><summary>test files</summary>
 
@@ -163,6 +163,7 @@ Mapped tests: 52
 - `tests/test_persist_crash_safety.py`
 - `tests/test_reconcile_algo_fetch_guard.py`
 - `tests/test_sentinel_sl_close.py`
+- `tests/test_single_target_partial_fill.py`
 
 </details>
 

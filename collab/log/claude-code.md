@@ -334,3 +334,8 @@
 - ne yapıldı: K1 — V1 yeni girişleri `EFLOUD_PAUSE_NEW_ENTRIES=true` ile durduruldu (12:30 UTC, ADR-0012; operatör komutu). #347 alerter pause farkında (alerter yeniden oluşturuldu 14:19 UTC). #348 FVG gölgesi SL varyant B (OB fitili ∓ %0.2) + kanonik NET maliyet; #350 Ö1 verify algo-okuma hatasında fail-closed (çift SL / yanlış kapatma riski). Yalnız `efloud-bot` yeniden oluşturuldu (15:28 UTC), döngü pause aktifken `/api/bot/start` ile başlatıldı. Doğrulama: running, mainnet, açık pozisyon 0, breaker OPEN, `effective=True source=env`, `fvg_entry_sl_variants=['atr','ob_pct']`, gölge hatası 0. ADR-0011 offline kapısı (#349 aracı): hedef FVG modeli FAIL (#351).
 - VPS: DEPLOYED e7c83de
 - istek: operator → R2 backtest sonucu; hermes → VPS'te commit edilmemiş `collab/log/hermes.md` + `collab/outputs/hermes/T-20261106-01-deploy-diff.md` PR akışına alınmalı (STATUS düzenlemesi yedekte: `/root/collab-wip/`)
+## 2026-12-24 — tp2=None kısmi dolum koruması (kod, deploy yok)
+- task: operatör isteği (PR #376 `single_tp` ön koşulu) | branch/PR: claude/affectionate-fermi-sdfw71 | commit: PR'da
+- ne yapıldı: tp2=None pozisyonda kısmi TP dolumu "TP1 hit" sayılıp SL iptal ediliyordu. Artık borsada kontrat varken SL kalır, TP kalan miktar için yeniden konur, fallback borsadaki gerçek kalanı kapatır; tek TP repair'de -2021 alırsa pozisyon market kapatılır ve kapanış breaker'a gider. İki hedefli davranış değişmedi. Test: `tests/test_single_target_partial_fill.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay; bu PR canlıya inmeden `smc_v2.luxalgo.single_tp` açılmamalı

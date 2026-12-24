@@ -762,9 +762,30 @@ class OrderManager:
                 _time.sleep(delay)
         return ""  # unreachable but defensive
 
+    def _exchange_contracts(self, pos: "Position", bn_positions: list) -> float:
+        """Contracts the exchange shows for `pos`; 0.0 when it is not listed."""
+        for p in bn_positions:
+            if _strip_contract_suffix(p["symbol"]) != pos.symbol:
+                continue
+            if self.hedge_mode and str(p.get("side", "")).upper() not in (pos.direction, ""):
+                continue
+            return float(p.get("contracts", 0))
+        return 0.0
+
+    def _single_target_remaining(self, pos: "Position", bn_positions: list) -> float:
+        """Open quantity of a tp2=None position, read from the exchange.
+
+        A partly filled TP can leave any amount, so it cannot be derived from
+        pos.size. Capped at pos.size (contracts added outside the bot are not
+        ours to close); falls back to pos.size when the position is not listed.
+        """
+        contracts = self._exchange_contracts(pos, bn_positions)
+        return min(contracts, pos.size) if contracts > 0 else pos.size
+
     def _repair_missing_protection_orders(
-        self, bn_order_ids: set, algo_fetch_ok: bool = True
-    ) -> None:
+        self, bn_order_ids: set, algo_fetch_ok: bool = True,
+        bn_positions: Optional[list] = None,
+    ) -> List[Position]:
         """Re-send TP1/TP2 orders for positions that have empty order IDs.
 
         ``algo_fetch_ok`` reports whether this cycle's algo-order fetch
@@ -772,6 +793,10 @@ class OrderManager:
         live SL/TP (which ARE algoIds) would falsely look 'absent' — the
         set-but-absent SL repair is suppressed to avoid re-placing a still-live
         SL (duplicate-SL churn on a transient API hiccup).
+
+        ``bn_positions`` (this cycle's exchange positions) sizes the orders of a
+        single-target position to what is really open. Two-target sizing does
+        not use it.
 
         Called from reconcile() after the TP1-hit detection pass. This is the
         safety net that catches:
@@ -784,12 +809,18 @@ class OrderManager:
         2. The position hasn't been TP1-hit (for TP1 repair)
         3. The order ID is empty (never successfully placed)
         4. tp2 is not None (for TP2 repair; single-target has no TP2)
+
+        Returns the single-target positions closed at market here (-2021), so
+        reconcile() reports them and the breaker/lifecycle see the close.
         """
+        closed: List[Position] = []
         for pos in self._positions_snapshot():  # F4: _fallback_close listeyi mutasyona uğratır
             ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
             reverse_side = "sell" if pos.direction == "LONG" else "buy"
             is_single_target = pos.tp2 is None
-            tp1_size = pos.size if is_single_target else pos.size / 2
+            open_size = (self._single_target_remaining(pos, bn_positions or [])
+                         if is_single_target else pos.size)
+            tp1_size = open_size if is_single_target else pos.size / 2
             tp2_size = 0.0 if is_single_target else pos.size - tp1_size
 
             # Round sizes using the exchange's amount precision to avoid stepSize/lotSize errors on Binance
@@ -839,7 +870,7 @@ class OrderManager:
                 # SL repair TAM boyutu korur (emir tamamen kayıp dalı — yarı
                 # boyut çıplak pozisyon riski yaratır). Sadece TP1/TP2 ile
                 # simetrik precision rounding uygula (stepSize hatası önlenir).
-                sl_amount = pos.size
+                sl_amount = open_size
                 if not self.dry_run:
                     try:
                         res_sl = self.client.exchange.amount_to_precision(ccxt_sym, sl_amount)
@@ -884,11 +915,17 @@ class OrderManager:
                                "symbol": pos.symbol, "direction": pos.direction},
                     )
                     pos.sl_order_id = ""
-                    self._fallback_close(pos, pos.sl, "SL_REPAIR_UNREACHABLE")
+                    if (self._fallback_close(pos, pos.sl, "SL_REPAIR_UNREACHABLE")
+                            and is_single_target):
+                        closed.append(pos)
                     continue
 
-            # Repair TP1 if missing and not yet hit
-            if not pos.tp1_order_id and not pos.tp1_hit:
+            # Repair TP1 if missing and not yet hit. A single target has no TP2
+            # behind it, so a parked UNREACHABLE sentinel is tried again too.
+            if not pos.tp1_hit and (
+                not pos.tp1_order_id
+                or (is_single_target and not self._is_real_oid(pos.tp1_order_id))
+            ):
                 log.critical(
                     "order_manager.repair_missing_tp: %s %s tp_leg=TP1 "
                     "— re-sending protection order",
@@ -918,6 +955,21 @@ class OrderManager:
                     sl_order_id=pos.sl_order_id,
                     price_display=pos.tp1,
                 )
+                if is_single_target and new_tp1_oid == _TP_UNREACHABLE_SENTINEL:
+                    # Price is already past the only target: the TP would have
+                    # filled, so take it at market. If the close fails, the SL and
+                    # tracking stay and the empty id retries next cycle.
+                    log.critical(
+                        "order_manager.tp_repair_unreachable_closing: %s %s — price "
+                        "already past the only TP; closing position at market",
+                        pos.symbol, pos.direction,
+                        extra={"event": "order_manager.tp_repair_unreachable_closing",
+                               "symbol": pos.symbol, "direction": pos.direction},
+                    )
+                    pos.tp1_order_id = ""
+                    if self._fallback_close(pos, pos.tp1, "TP_REPAIR_UNREACHABLE"):
+                        closed.append(pos)
+                    continue
                 if new_tp1_oid:
                     pos.tp1_order_id = new_tp1_oid
 
@@ -955,6 +1007,8 @@ class OrderManager:
                 )
                 if new_tp2_oid:
                     pos.tp2_order_id = new_tp2_oid
+
+        return closed
 
     # ─────────────────────────────────────────────────────────────
     # Open / Close
@@ -1489,6 +1543,11 @@ class OrderManager:
                 self._positions_discard(pos)
                 continue
 
+            # tp2=None: the only target closes everything, so TP1 cannot be "hit"
+            # while contracts are open. Clears the flag persisted by older code.
+            if pos.tp2 is None:
+                pos.tp1_hit = False
+
             # Pozisyon hâlâ açık — TP1 fill kontrolü
             # Only run when the open-orders fetch succeeded; otherwise an empty
             # bn_order_ids (from a failed fetch) would falsely declare TP1 filled.
@@ -1504,26 +1563,15 @@ class OrderManager:
             if orders_fetch_ok and algo_fetch_ok and self._is_real_oid(pos.tp1_order_id) and not pos.tp1_hit:
                 if pos.tp1_order_id not in bn_order_ids:
                     # TP1 order is missing from exchange. Verify if it was actually filled.
-                    # Find matching exchange position size:
-                    matching_bn_pos = None
-                    for p in bn_positions:
-                        p_sym = _strip_contract_suffix(p["symbol"])
-                        if p_sym == pos.symbol:
-                            if self.hedge_mode:
-                                p_side = str(p.get("side", "")).upper()
-                                if p_side == pos.direction or p_side == "":
-                                    matching_bn_pos = p
-                                    break
-                            else:
-                                matching_bn_pos = p
-                                break
-                    bn_size = float(matching_bn_pos.get("contracts", 0)) if matching_bn_pos else 0.0
+                    bn_size = self._exchange_contracts(pos, bn_positions)
                     
                     # If size is reduced (indicating a fill), mark as hit.
                     # Standard size reduction is by half (pos.size / 2). 
                     # If bn_size <= pos.size * 0.7, treat as filled.
+                    # Single target (tp2=None): a reduced size is a partial fill, not
+                    # a completed TP — keep the SL and re-place the TP for the rest.
                     is_filled = False
-                    if bn_size > 0 and bn_size <= pos.size * 0.7:
+                    if pos.tp2 is not None and bn_size > 0 and bn_size <= pos.size * 0.7:
                         is_filled = True
                         
                     if is_filled:
@@ -1534,7 +1582,8 @@ class OrderManager:
                             bn_order_ids.add(pos.sl_order_id)
                         self._emit("tp1_hit", pos)
                     else:
-                        # Order went missing but size is NOT reduced (meaning never filled/placed!).
+                        # Order went missing but size is NOT reduced (meaning never filled/placed!),
+                        # or a single-target TP filled only partly.
                         # Clear tp1_order_id to trigger repair in _repair_missing_protection_orders.
                         log.warning(
                             f"⚠️ RECONCILE: TP1 order {pos.tp1_order_id} is missing for {pos.symbol} "
@@ -1559,7 +1608,8 @@ class OrderManager:
         # re-send the missing orders now. This is the safety net that ensures
         # every open position eventually gets full SL+TP protection.
         if orders_fetch_ok and not self.dry_run:
-            self._repair_missing_protection_orders(bn_order_ids, algo_fetch_ok=algo_fetch_ok)
+            closed_now.extend(self._repair_missing_protection_orders(
+                bn_order_ids, algo_fetch_ok=algo_fetch_ok, bn_positions=bn_positions))
 
         # 🧹 Fail-safe leftover order sweeper:
         # If there are open orders on Binance for a symbol, but we have:
@@ -1666,7 +1716,9 @@ class OrderManager:
         lifecycle has already done a full close on TP1 (no remaining size to
         protect). Skip the BE move entirely and instead cancel orphan SL/TP2
         reduceOnly orders on the exchange to prevent them lingering forever.
-        Inert under v1 (v1 always sets numeric tp2).
+        Inert under v1 (v1 always sets numeric tp2). Only valid once the exchange
+        position is flat: reconcile does not call this for tp2=None while
+        contracts are open, because it would cancel the live SL.
 
         Retry: New SL at breakeven uses _retry_tp_order (3 attempts, backoff).
         On exhaustion, sl_order_id is set to '' so reconcile's
@@ -2212,11 +2264,21 @@ class OrderManager:
         izlenmez kalıyordu). False döner; çağıran retry/alarm kararını verir.
         F6: TP1 sonrası kalan gerçek miktar gönderilir — full pos.size
         reduceOnly'de Binance -2022 ile reddedilir (yarısı zaten kapalı).
+        Single-target (tp2=None): the remainder is read from the exchange; if
+        that read fails, the full size is sent (a reject keeps SL and tracking).
         """
         if not self.dry_run:
             close_side = "sell" if pos.direction == "LONG" else "buy"
             ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
-            close_amount = pos.size / 2 if pos.tp1_hit else pos.size
+            if pos.tp2 is None:
+                close_amount = pos.size
+                try:
+                    close_amount = self._single_target_remaining(
+                        pos, self.client.get_open_positions())
+                except Exception as e:
+                    log.warning(f"Remaining-size read failed for {pos.symbol}: {e} — using full size")
+            else:
+                close_amount = pos.size / 2 if pos.tp1_hit else pos.size
             try:
                 res = self.client.exchange.amount_to_precision(ccxt_sym, close_amount)
                 if isinstance(res, str):
