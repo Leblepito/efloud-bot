@@ -17,12 +17,12 @@ emir yolu ile guard'ları taşıyan repodur.
 
 | Repo | Aday | Sonuç | Kaynak |
 |---|---|---|---|
-| efloud-bot | Canlı SMC v2 + LuxAlgo | OOS NET −0.50 / −0.58 R (n=275), maliyet öncesi −0.23 R | `collab/outputs/claude-code/2026-12-06-baseline-after-backtest-fixes.md` |
+| efloud-bot | Canlı SMC v2 + LuxAlgo | OOS NET −0.50 / −0.58 R (komisyon %0.05 / %0.07, n=275); komisyon ve funding öncesi OOS −0.31 R, tüm pencere −0.23 R (n=541) | `collab/outputs/claude-code/2026-12-06-baseline-after-backtest-fixes.md`; OOS −0.31 aynı raporun `result.json` dosyalarından hesaplandı |
 | efloud-bot | CHoCH/OB/FVG, 3 family, 10 varyant | Hepsi ön kapıda kaldı | `docs/research/2026-12-06-*-result.md` |
 | efloud-bot | T3: 4h Donchian 120 | Brüt +0.117 R, NET +0.041 R, alt sınır −0.078 (n=557); ön kapı FAIL | `docs/research/2026-12-06-trend-breakout-result.md` |
 | u2Algo-Trade | e1 5m şampiyonu | Validation +0.125 R → holdout **−0.499 R** (n=51) | `research/holdout/e1-selection.md` |
 | u2Algo-Trade | e3 5m şampiyonu | Search +0.463, validation +0.282 → holdout **−0.847 R** (n=19) | `research/holdout/e3-selection.md` |
-| smc-engine | D1 EMA50 bias | P3 iyileşti, P2 bozuldu; 0/18 kombinasyon iki pencerede geçti; default OFF | commit `90d1670` |
+| smc-engine | 6 dedektörlü SMC, 18 kombinasyon | Pencereler arası ölçütü geçen 0/18; ATR filtresi ve D1 EMA50 bias bunu değiştirmedi (bias: P3 iyileşti, P2 bozuldu) | `docs/superpowers/specs/2026-05-23-atr-volatility-regime-filter-design.md`; commit `90d1670` |
 | u2Algo | EW-SMC, efloud portu | Repoda NET-cost OOS ölçümü bulunamadı | — |
 
 ## 3. Her repodan ne alınır
@@ -31,8 +31,19 @@ emir yolu ile guard'ları taşıyan repodur.
 |---|---|---|
 | efloud-bot | Motor, breaker, position guard, orphan koruması, kanonik maliyet, backtest, varyant defteri: **temel** | — |
 | u2Algo-Trade | Eşli hafta-blok bootstrap; küçük alt-küme kesimi kuralı; holdout açılış defteri: **Dilim 1** | Reçeteler (holdout negatif); reçete motoru (ikinci motor = ikinci parite sorunu); executor (canlı `OrderManager` zaten var) |
-| smc-engine | Pencereler arası tutarlılık okuması: **Dilim 1**, OOS ay kırılımı (yalnız rapor) | 6 dedektör (aynı SMC tezi, edge ölçülmedi); `MainnetGuard` / `KillSwitch` (breaker, HALT ve `dry_run` karşılıyor; ikinci durum makinesi risk ekler) |
+| smc-engine | Pencereler arası tutarlılık okuması: **Dilim 1**, OOS ay kırılımı (yalnız rapor) | 6 dedektör (aynı SMC tezi, 0/18); `MainnetGuard` (efloud-bot'ta kendi `MainnetGuard`'ı var, `engine/safety/guard.py`); `KillSwitch` (ikinci durum makinesi). **Kapsanmayan farklar aşağıda** |
 | u2Algo | Şimdilik kod yok | `bot/efloud/*` bu motorun eski portudur; `PortfolioRiskManager` tahsisleri ölçümsüz sabitlerdir. Web/ürün katmanı ayrı bir iştir |
+
+`KillSwitch`'in iki davranışı efloud-bot'ta yoktur: ardışık kayıpta elle sıfırlanana kadar kilit (burada 120 dk
+duraklama) ve reconcile uyumsuzluğunda kilit (burada orphan için log + koruma SL'i). Mutlak bakiye tabanı kodda var,
+canlı config'te kapalı (0). Bunlar guard değişikliğidir; bu PR'da yapılmaz, ADR-0003 yolundan ayrıca değerlendirilir.
+
+u2Algo-Trade'den Dilim 2 ön kaydına yazılacak üç kural (kod değil, süreç):
+
+- **Yoğunlaşma testi:** en iyi 2 sembol, sonra en iyi ay çıkarılınca kazanç kayboluyorsa aday geçmez.
+- **Eşik kaynağı:** filtre eşiği kayıp tablosundan okunmaz; koşudan önce sabitlenmiş bir kaynaktan gelir.
+- **Limit dolumu:** fiyat seviyeyi *geçince* dolmuş sayılır. `tools/choch_ob_event_study.py` dokunuşta doldurur, yani
+  iyimserdir. O family iyimser dolumla bile ön kapıda kalmıştı.
 
 ## 4. Seçenekler
 
@@ -44,7 +55,7 @@ emir yolu ile guard'ları taşıyan repodur.
 
 ## 5. Dilim 1: `scripts/edge_gate.py`
 
-Üçü de kapıyı yalnız sıkılaştırır. `verdict_adr_as_written` ve ADR-0011 eşikleri değişmez.
+İlk üçü kapıyı yalnız sıkılaştırır, dördüncüsü yalnız rapordur. `verdict_adr_as_written` ve ADR-0011 eşikleri değişmez.
 
 1. **Eşli fark (`oos_paired_baseline_lb`).** Aday ve baz aynı hafta çekilişiyle puanlanır; ortalama NET R farkının
    tek yönlü 0.05/k alt sınırı > 0 olmalıdır. Eskiden yalnız nokta tahmini karşılaştırılıyordu, yani tek şanslı
@@ -75,8 +86,9 @@ oynaklık aynı kalırsa). Normal yaklaşımla geçme olasılıkları:
 | +0.15 R | %13 | %52 |
 | +0.25 R | %50 | %88 |
 
-Etki gerçek olsa bile test büyük olasılıkla "hayır" der ve hiç okunmamış pencere harcanır. NET etki (+0.041 R)
-daha da küçüktür: alt sınırın sıfırı geçme olasılığı %12.
+Etki gerçek olsa bile test büyük olasılıkla "hayır" der ve Donchian olayları için hiç okunmamış pencere (SMC olayları için okundu) harcanır. NET etki (+0.041 R)
+daha da küçüktür: alt sınırın sıfırı geçme olasılığı %12. Tablo iyimserdir: işlemler 40 güne kadar açık kalabilir ve
+haftalık/aylık kümelemede standart hata ≈ 0.10 R olur; orta sütun da ön kapının yalnız bir koşuludur.
 
 **Öneri (Dilim 2):** önce testin gücü artırılır, sonra pencere bir kez açılır.
 
