@@ -12,8 +12,10 @@
 .vscode
 .idea
 .claude
-.env
-.env.local
+# Secrets: containers get env from compose env_file, never from the image
+**/.env
+**/.env.*
+!**/.env*.example
 *.log
 logs/*
 state/*
