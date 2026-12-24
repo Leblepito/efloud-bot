@@ -11,3 +11,4 @@ işlem geçmişi veya secret İÇERMEZ). Commit'lemeden önce yerel yollar genel
 | `2026-12-06-break-close-is/` | `tools/break_close_event_study.py` IS ön kapı | `docs/research/2026-12-06-break-close-entry-result.md` |
 | `2026-12-06-trend-breakout-is/` | `tools/trend_breakout_event_study.py` IS ön kapı | `docs/research/2026-12-06-trend-breakout-result.md` |
 | `2026-12-24-liquidity-sl-single-tp/` | `python -m backtest.cli` 3 kol × 10 sembol × 180 g + `scripts/edge_gate.py` | `docs/research/2026-12-24-liquidity-sl-single-tp-result.md` |
+| `2026-12-24-mtf-choch-fvg-is/` | `tools/mtf_choch_fvg_event_study.py` IS ön kapı (işlem satırları hariç) | `docs/research/2026-12-24-mtf-choch-fvg-result.md` |
