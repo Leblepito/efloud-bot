@@ -97,6 +97,8 @@ haftalık/aylık kümelemede standart hata ≈ 0.10 R olur; orta sütun da ön k
 - 10 yerine ≥ 30 likit sembol; seçim giriş tarihindeki hacimle yapılır (hayatta kalma yanlılığı olmasın,
   delist olanlar dahil).
 - Tek ön kayıtlı kural (k = 1). Güç hesabı spec'e yazılır; beklenen etkide güç < %80 ise pencere açılmaz.
+  **(Güncelleme: bu eşik eldeki veriyle Sharpe ≥ 1.18–1.5 ister; yerine önerilen kural ve gerekçesi
+  `2026-12-24-portfolio-trend-design.md` §4'te.)**
 - Geliştirme yalnız zaten okunmuş IS penceresinde (`2021-03-01 → 2023-08-31`).
 
 Bu bir hipotezdir; edge vaat etmez. Veri `data.binance.vision` arşivindedir ve bulut ortamından
@@ -107,7 +109,7 @@ Bu bir hipotezdir; edge vaat etmez. Veri `data.binance.vision` arşivindedir ve 
 | Dilim | İş | Kapı |
 |---|---|---|
 | 1 | Kapı güvenceleri (bu PR) | Operatör merge |
-| 2 | Portföy-trend ön kaydı + güç hesabı, ardından tek koşu | Operatör onayı; güç ≥ %80 |
+| 2 | Portföy-trend ön kaydı + güç hesabı, ardından tek koşu | Operatör onayı; kural: `2026-12-24-portfolio-trend-design.md` §4–5 |
 | 3 | Geçerse: ayrı strateji modülü, default OFF, gölge | ADR-0011 offline + ≥ 30 forward kapanış |
 | 4 | Kademeli canlı ($25 → $50) | ADR-0003: risk-ops + operatör |
 

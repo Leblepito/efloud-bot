@@ -26,7 +26,8 @@ efloud-bot, u2Algo-Trade, u2Algo ve smc-engine incelenir; her birinin iyi yanı 
 - `engine/`, `exchange/`, `configs/` ve canlı emir yolu değişmez.
 
 ## Log
-- 2026-12-24 claude-code: spec + Dilim 1 hazır, operatör review bekliyor.
+- 2026-12-24 claude-code: spec + Dilim 1 hazır, operatör review bekliyor (PR 374).
+- 2026-12-24 claude-code: operatör Dilim 2 planını istedi; ön kayıt taslağı + plan yazıldı, tasarım §8 onayı bekliyor.
 
 ## Review
 <!-- reviewer buraya yazar: VERDICT: APPROVE | CHANGES | REJECT + gerekçe -->
