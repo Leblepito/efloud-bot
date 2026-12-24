@@ -62,6 +62,7 @@ Line numbers are the source of truth; values are not copied here.
 |---|---|---|
 | Live | `engine.smc_version`, `smc_v2_symbols`, `smc_v2_shadow` (`:90-95`) | Select SMC v2 with orders on every whitelisted symbol |
 | Live | `smc_v2.luxalgo.*` (`:187-208`), incl. `min_confluence` (`:205`), `require_premium_discount` (`:199`), `kinds` (`:200`), `pullback_timeout_bars` (`:207`) | LuxAlgo candidates, bias and TP targets |
+| Off (opt-in; absent from every live config) | `smc_v2.luxalgo.sl_beyond_liquidity`, `smc_v2.luxalgo.single_tp` | Only a literal `true` enables them (`engine/safe_orchestrator.py: _place_v2_entry_order`). First: stop 0.2% past the nearest swing/EQ/trailing level beyond the ATR stop, setup rejected if there is none or it is past `max_sl_atr`. Second: one full-size TP at the farther target. ADR-0011 gate before any live use |
 | Live | `engine.v2_use_real_atr` (`:108`, read at `engine/safe_orchestrator.py:3009`), `po3_gate` (`:131`), `max_entry_dist_atr` (`:141`), `max_pending_per_symbol` (`:158`), `max_zone_overshoot_atr` (`:168`) | State-machine gates (`engine/safe_orchestrator.py:2121-2125,2697-2781`) |
 | Live | `risk.min_rr` (`:273`) | LuxAlgo TP1 gate (`engine/safe_orchestrator.py:3058`) — despite its "legacy" comment |
 | Live | `risk.recency_bars` (`:293`), `risk.sl_atr_buffer` (`:294`), `safety.min_sl_atr` / `max_sl_atr` (`:412-413`) | Break recency; `calc_sl` buffer and ATR band |
