@@ -9,7 +9,8 @@ the hypothesis has not seen. Reuses position, cost and statistics helpers from
         --cache-dir cache/ohlcv --out out/daily_trend
 
 ``--out PREFIX`` writes PREFIX.json and PREFIX.md. The windows are fixed by the spec; bars
-that open on or after 2026-06-08 (the holdout) are dropped before anything is computed.
+that open on or after 2026-06-08 (the holdout) are dropped before anything is computed,
+unless ``--open-holdout`` is given (docs/research/2026-12-25-daily-trend-holdout-spec.md).
 
 Choices the spec leaves open (fixed before any run):
 - a daily return is booked on the day it is earned (the bar's open day), so window A holds
@@ -45,6 +46,8 @@ WINDOWS = {"A": ("2021-01-01", "2022-01-01"),                         # §0 gate
            "B": ("2025-06-01", "2026-06-08"),                         # §0 gate
            "seen": ("2022-01-01", "2025-06-01")}                      # §0 descriptive only
 GATE_END = WINDOWS["B"][1]
+HOLDOUT = ("2026-06-08", "2026-12-06")   # holdout spec: days 2026-06-08..2026-12-05, read once
+HOLDOUT_SPEC_PATH = "docs/research/2026-12-25-daily-trend-holdout-spec.md"
 NAMES = {"D1": "Time-series momentum 30d", "D2": "EMA 10/50"}         # §2
 VARIANTS_K = len(NAMES)
 STAMPS_PER_DAY = 3               # §1.2
@@ -76,9 +79,12 @@ def daily_net(pos: np.ndarray, closes: pd.DataFrame, costs: ss.Costs) -> dict:
             "per_symbol": pd.DataFrame(net, index=closes.index, columns=short)}
 
 
+def _between(s, lo: str, hi: str):
+    return s[(s.index >= pd.Timestamp(lo)) & (s.index < pd.Timestamp(hi))]
+
+
 def _window(s, name: str):
-    lo, hi = (pd.Timestamp(x) for x in WINDOWS[name])
-    return s[(s.index >= lo) & (s.index < hi)]
+    return _between(s, *WINDOWS[name])
 
 
 def _summary(net: pd.Series, gross: pd.Series) -> dict:
@@ -117,9 +123,34 @@ def pregate(net_a: pd.Series, net_b: pd.Series, entries: int, per_symbol: Dict[s
             "verdict": "PASS" if all(c["passed"] for c in crit.values()) else "FAIL"}
 
 
-def run_study(closes: pd.DataFrame, costs: ss.Costs) -> dict:
+def holdout_read(outs: Dict[str, dict], hold: dict) -> dict:
+    """Holdout spec: a variant STANDS when it nets > 0, beats buy and hold, and is net
+    positive on >= 6 symbols over the holdout days."""
+    bh = _summary(_between(hold["net"], *HOLDOUT), _between(hold["gross"], *HOLDOUT))
+    variants = {}
+    for v, out in outs.items():
+        k = _summary(_between(out["net"], *HOLDOUT), _between(out["gross"], *HOLDOUT))
+        per = {s: float(_between(out["per_symbol"][s], *HOLDOUT).sum()) / out["per_symbol"].shape[1]
+               for s in out["per_symbol"].columns}
+        pos_syms = sum(x > 0 for x in per.values())
+        crit = {"net_positive": ss._crit(k["net_total"], "> 0", k["net_total"] > 0),
+                "beats_buy_and_hold": ss._crit([k["net_total"], bh["net_total"]],
+                                               "variant net > buy-and-hold net",
+                                               k["net_total"] > bh["net_total"]),
+                "positive_symbols": ss._crit(pos_syms, f">= {MIN_POS_SYMBOLS} of {len(per)}",
+                                             pos_syms >= MIN_POS_SYMBOLS)}
+        variants[v] = {"summary": k, "per_symbol_net": per, "criteria": crit,
+                       "verdict": "STANDS" if all(c["passed"] for c in crit.values()) else "FAILS"}
+    stands = [v for v, x in variants.items() if x["verdict"] == "STANDS"]
+    return {"window": list(HOLDOUT), "spec": HOLDOUT_SPEC_PATH, "buy_and_hold": bh,
+            "variants": variants,
+            "verdict": (f"STANDS ({', '.join(stands)}): shadow observation only, not a live "
+                        f"candidate" if stands else "CLOSED (no variant stands in the holdout)")}
+
+
+def run_study(closes: pd.DataFrame, costs: ss.Costs, open_holdout: bool = False) -> dict:
     """``closes``: daily closes, index = bar open day (UTC, naive), one column per symbol."""
-    closes = closes[closes.index < pd.Timestamp(GATE_END)]
+    closes = closes[closes.index < pd.Timestamp(HOLDOUT[1] if open_holdout else GATE_END)]
     c = closes.to_numpy(dtype=float)
     cols = range(c.shape[1])
     rules = {"D1": np.column_stack([tsmom_pos(c[:, i]) for i in cols]),
@@ -128,9 +159,9 @@ def run_study(closes: pd.DataFrame, costs: ss.Costs) -> dict:
     for w in ("A", "B"):
         lo, hi = (pd.Timestamp(x) for x in WINDOWS[w])
         in_gate |= (closes.index >= lo) & (closes.index < hi)
-    variants = {}
+    variants, outs = {}, {}
     for v, pos in rules.items():
-        out = daily_net(pos, closes, costs)
+        out = outs[v] = daily_net(pos, closes, costs)
         prev = np.vstack([np.zeros((1, pos.shape[1])), pos[:-1]])
         new = (pos != 0) & (np.sign(pos) != np.sign(prev))
         per = {s: float(out["per_symbol"][s][in_gate].sum()) / pos.shape[1]
@@ -144,10 +175,13 @@ def run_study(closes: pd.DataFrame, costs: ss.Costs) -> dict:
                             int(new[in_gate].sum()), per)}
     hold = daily_net(np.ones_like(c), closes, ss.Costs(0.0, costs.funding))
     passed = any(x["gate"]["verdict"] == "PASS" for x in variants.values())
-    return {"family_verdict": "PASS" if passed else
-            "CLOSED (no variant passed the gate; spec §3)", "variants": variants,
-            "buy_and_hold": {w: _summary(_window(hold["net"], w), _window(hold["gross"], w))
-                             for w in WINDOWS}}
+    rep = {"family_verdict": "PASS" if passed else
+           "CLOSED (no variant passed the gate; spec §3)", "variants": variants,
+           "buy_and_hold": {w: _summary(_window(hold["net"], w), _window(hold["gross"], w))
+                            for w in WINDOWS}}
+    if open_holdout:
+        rep["holdout"] = holdout_read(outs, hold)
+    return rep
 
 
 def render_markdown(rep: dict) -> str:
@@ -175,6 +209,21 @@ def render_markdown(rep: dict) -> str:
                                                     for q, r in g["quarterly_net"].items()))
         out.append("- per symbol net (A + B): " + ", ".join(
             f"{s} {pct(r)}" for s, r in x["per_symbol_net_gate"].items()))
+    if "holdout" in rep:
+        h = rep["holdout"]
+        out += ["", f"## Holdout {h['window'][0]} .. {h['window'][1]} (exclusive): {h['verdict']}", "",
+                "| id | days | gross | net | Sharpe | max DD | verdict |", "|---|---|---|---|---|---|---|"]
+        for v, x in list(h["variants"].items()) + [("buy and hold", {"summary": h["buy_and_hold"],
+                                                                      "verdict": "-"})]:
+            k = x["summary"]
+            out.append(f"| {v} | {k['days']} | {pct(k['gross_total'])} | {pct(k['net_total'])} | "
+                       f"{k['sharpe']:+.2f} | {pct(k['max_drawdown'])} | {x['verdict']} |")
+        for v, x in h["variants"].items():
+            out += ["", f"- {v}: " + "; ".join(
+                f"{n} {c['value']} -> {'PASS' if c['passed'] else 'FAIL'}"
+                for n, c in x["criteria"].items()),
+                f"- {v} per symbol net: " + ", ".join(f"{s} {pct(r)}"
+                                                       for s, r in x["per_symbol_net"].items())]
     return "\n".join(out) + "\n"
 
 
@@ -198,8 +247,9 @@ def cmd_run(args) -> int:
     closes = pd.concat(cols, axis=1, join="inner").sort_index()
     if closes.index.tz is not None:
         closes.index = closes.index.tz_convert("UTC").tz_localize(None)
-    closes = closes[closes.index < pd.Timestamp(GATE_END)]
-    if closes.index[0] > pd.Timestamp("2020-10-15") or closes.index[-1] < pd.Timestamp("2026-06-07"):
+    end = pd.Timestamp(HOLDOUT[1] if args.open_holdout else GATE_END)
+    closes = closes[closes.index < end]
+    if closes.index[0] > pd.Timestamp("2020-10-15") or closes.index[-1] < end - pd.Timedelta("1D"):
         print(f"refused: 1d cache covers {closes.index[0]}..{closes.index[-1]}", file=sys.stderr)
         return 2
     cm = cost_model_from_config(config)
@@ -211,8 +261,8 @@ def cmd_run(args) -> int:
             "gaps": int((closes.index.to_series().diff() > pd.Timedelta("1D")).sum()),
             "cost": f"{costs.side * 100:.2f}% of traded notional per side, funding "
                     f"{costs.funding * 100:.2f}%/day on gross open notional",
-            "variants_tried": VARIANTS_K, "holdout_opened": False}
-    rep = {"meta": meta, **run_study(closes, costs)}
+            "variants_tried": VARIANTS_K, "holdout_opened": bool(args.open_holdout)}
+    rep = {"meta": meta, **run_study(closes, costs, args.open_holdout)}
     prefix = Path(args.out)
     prefix.parent.mkdir(parents=True, exist_ok=True)
     prefix.with_suffix(".json").write_text(json.dumps(rep, indent=1), encoding="utf-8")
@@ -229,6 +279,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     r.add_argument("--cache-dir", default="cache/ohlcv", help="OHLCVCache root")
     r.add_argument("--symbols", nargs="*", help="default: config engine.smc_v2_symbols")
     r.add_argument("--out", required=True, help="output prefix (writes .json and .md)")
+    r.add_argument("--open-holdout", action="store_true",
+                   help=f"also read the holdout {HOLDOUT[0]}..{HOLDOUT[1]} (once; holdout spec)")
     r.set_defaults(fn=cmd_run)
     args = ap.parse_args(argv)
     return args.fn(args)

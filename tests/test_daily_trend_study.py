@@ -86,3 +86,39 @@ def test_run_study_never_reads_bars_after_the_gate_end():
     spiked = c.copy()
     spiked.loc["2026-06-08":] *= 5
     assert ds.run_study(c, COSTS)["variants"] == ds.run_study(spiked, COSTS)["variants"]
+
+
+# ---- holdout read (docs/research/2026-12-25-daily-trend-holdout-spec.md) -----------
+
+def _long_history(drift):
+    idx = pd.date_range("2020-07-01", "2026-12-31", freq="D")
+    return pd.DataFrame({f"{s}/USDT": 100 * np.exp(drift * np.arange(len(idx)))
+                         for s in "ABCDEFGHIJ"}, index=idx)
+
+
+def test_holdout_is_absent_by_default_and_spans_2026_06_08_to_12_05():
+    c = _long_history(-0.002)
+    assert "holdout" not in ds.run_study(c, COSTS)
+    h = ds.run_study(c, COSTS, open_holdout=True)["holdout"]
+    assert h["buy_and_hold"]["days"] == 181
+    assert h["variants"]["D1"]["summary"]["days"] == 181
+    # a steady downtrend: the short side nets above zero, beats buy and hold, on all symbols
+    assert h["variants"]["D1"]["verdict"] == "STANDS" and h["verdict"].startswith("STANDS")
+
+
+def test_holdout_closes_the_family_when_the_rule_does_not_beat_buy_and_hold():
+    h = ds.run_study(_long_history(0.002), COSTS, open_holdout=True)["holdout"]
+    # steady uptrend: the rule is long like buy and hold but pays turnover, so it cannot beat it
+    d1 = h["variants"]["D1"]
+    assert d1["criteria"]["net_positive"]["passed"]
+    assert not d1["criteria"]["beats_buy_and_hold"]["passed"]
+    assert h["verdict"].startswith("CLOSED")
+
+
+def test_holdout_read_ignores_bars_after_its_end_and_keeps_the_gate_result():
+    c = _long_history(-0.002)
+    spiked = c.copy()
+    spiked.loc["2026-12-06":] *= 5
+    a, b = ds.run_study(c, COSTS, open_holdout=True), ds.run_study(spiked, COSTS, open_holdout=True)
+    assert a == b
+    assert a["variants"] == ds.run_study(c, COSTS)["variants"]
