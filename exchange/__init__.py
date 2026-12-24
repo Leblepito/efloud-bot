@@ -831,7 +831,7 @@ class OrderManager:
         3. The order ID is empty (never successfully placed)
         4. tp2 is not None (for TP2 repair; single-target has no TP2)
 
-        Returns the single-target positions closed at market here (-2021), so
+        Returns the positions closed at market here (-2021), so
         reconcile() reports them and the breaker/lifecycle see the close.
         """
         closed: List[Position] = []
@@ -936,8 +936,7 @@ class OrderManager:
                                "symbol": pos.symbol, "direction": pos.direction},
                     )
                     pos.sl_order_id = ""
-                    if (self._fallback_close(pos, pos.sl, "SL_REPAIR_UNREACHABLE")
-                            and is_single_target):
+                    if self._fallback_close(pos, pos.sl, "SL_REPAIR_UNREACHABLE"):
                         closed.append(pos)
                     continue
 
@@ -1598,7 +1597,8 @@ class OrderManager:
                     if is_filled:
                         pos.tp1_hit = True
                         log.info(f"RECONCILE: TP1 hit confirmed by size reduction for {pos.symbol}: {bn_size:.4f} <= {pos.size:.4f} * 0.7 → SL → break-even @ {pos.entry}")
-                        self._move_sl_to_breakeven(pos)
+                        if self._move_sl_to_breakeven(pos):
+                            closed_now.append(pos)
                         if self._is_real_oid(pos.sl_order_id):
                             bn_order_ids.add(pos.sl_order_id)
                         self._emit("tp1_hit", pos)
@@ -1730,7 +1730,7 @@ class OrderManager:
         )
         return result
 
-    def _move_sl_to_breakeven(self, pos: Position) -> None:
+    def _move_sl_to_breakeven(self, pos: Position) -> bool:
         """TP1 hit sonrası SL'i entry'ye kaydır (server-side cancel + new order).
 
         Single-target branch (SMC v2, PR #S5.5): when pos.tp2 is None, the
@@ -1744,10 +1744,13 @@ class OrderManager:
         Retry: New SL at breakeven uses _retry_tp_order (3 attempts, backoff).
         On exhaustion, sl_order_id is set to '' so reconcile's
         _repair_missing_protection_orders catches it on the next cycle.
+
+        Returns True only when the remainder was closed at market here (-2021),
+        so reconcile() reports the close to the breaker/lifecycle.
         """
         if self.dry_run:
             pos.sl = pos.entry
-            return
+            return False
 
         ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
 
@@ -1755,7 +1758,7 @@ class OrderManager:
             # Single-target mode: full close already done by lifecycle.
             # Cancel orphan SL (TP1 already filled; TP2 was never placed).
             self._cancel_position_siblings(pos, ccxt_sym, reason="TP1_FULL_CLOSE")
-            return
+            return False
 
         # Step 1: Cancel old SL (best-effort — failure means it may already
         # be filled/cancelled server-side; new SL is a separate order).
@@ -1815,8 +1818,7 @@ class OrderManager:
                        "symbol": pos.symbol, "direction": pos.direction},
             )
             pos.sl_order_id = ""
-            self._fallback_close(pos, pos.entry, "SL_BE_UNREACHABLE")
-            return
+            return self._fallback_close(pos, pos.entry, "SL_BE_UNREACHABLE")
         else:
             # All retries exhausted — clear order_id so reconcile repairs
             pos.sl_order_id = ""
@@ -1831,6 +1833,7 @@ class OrderManager:
                     "sl_price": pos.sl,
                 },
             )
+        return False
 
     def _estimate_exit_price(
         self, pos: Position, bn_order_ids: set, fetch_ok: bool = True
