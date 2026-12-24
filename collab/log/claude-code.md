@@ -349,3 +349,8 @@
 - ne yapıldı: `SL_BE_UNREACHABLE` kapanışında `position_closed`, `tp1_hit`'ten önce yayılıyordu. Artık `tp1_hit` kapanış emri kabul edildikten sonra, `position_closed`'dan önce gider; emir Telegram'ı beklemez. Test: `tests/test_two_target_close_reported.py`.
 - VPS: N/A
 - istek: operator → review; önce PR #378 merge edilmeli
+## 2026-12-24 — iki hedefli market kapanışında dolum doğrulaması (kod, deploy yok)
+- task: operatör isteği (PR #379 devamı) | branch/PR: claude/loving-feynman-tpa2b8-partial-fill | commit: PR'da
+- ne yapıldı: iki hedefli pozisyonda kabul edilen market emri tam kapanış sayılıyordu; kısmi dolumda SL/TP iptal edilip takip düşüyordu. Artık #377'deki doğrulama iki hedefte de çalışır: dolum doğrulanmazsa SL/TP ve takip kalır, sonraki deneme borsadaki gerçek kalanı gönderir. Test: `tests/test_two_target_partial_market_fill.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay; önce PR #378, #379 merge edilmeli
