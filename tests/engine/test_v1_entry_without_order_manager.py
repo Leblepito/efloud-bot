@@ -46,10 +46,14 @@ def paper_orch(tmp_path, monkeypatch):
                     tp2=entry + 6, rr1=2.0, rr2=3.0, confluence=80,
                     timestamp="2026-01-03T01:45:00")
     monkeypatch.setattr(so, "generate_signals", lambda *a, **k: [signal])
-    return so.SafeOrchestrator(
+    orch = so.SafeOrchestrator(
         config=CONFIG, state_dir=str(tmp_path), order_manager=None,
         freshness_check=False, persist=False,
         trade_journal=TradeJournal(str(tmp_path / "trade_journal.jsonl")))
+    # The detector fixes <repo>/state/regime_model_weights.json; keep training in tmp.
+    orch.regime.weights_path = tmp_path / "regime_model_weights.json"
+    orch.regime._load_ml_model()
+    return orch
 
 
 def test_v1_entry_without_order_manager_is_journaled_and_cycle_completes(paper_orch):
