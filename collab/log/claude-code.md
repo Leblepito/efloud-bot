@@ -351,3 +351,10 @@
 - ne yapıldı: operatör kararıyla kapatıldı; okunmamış dönemler ve holdout açılmadı.
 - VPS: N/A
 - istek: operator → V1 pause, ADR-0011 revizyonu, PR review
+
+## 2026-12-24 — Doktrin belgeleri karşılaştırıldı, 4h fitil tekrarı FAIL
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: 4 operatör belgesi mevcut doktrinle karşılaştırıldı; kalan tek aday reçete ön kayıtla 2021–2022'de koştu: NET −0.099 R (n=120).
+- not: V1 operatör kararıyla çalışmaya devam ediyor
+- VPS: N/A
+- istek: operator → riski azaltan 3 kuralın (varsayılan kapalı) kodlanması onayı
