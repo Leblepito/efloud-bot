@@ -772,19 +772,22 @@ class OrderManager:
             return float(p.get("contracts", 0))
         return 0.0
 
-    def _single_target_remaining(self, pos: "Position", bn_positions: list) -> float:
-        """Open quantity of a tp2=None position, read from the exchange.
+    def _remaining_size(self, pos: "Position", bn_positions: list) -> float:
+        """Open quantity of `pos`, read from the exchange.
 
-        A partly filled TP can leave any amount, so it cannot be derived from
-        pos.size. Capped at pos.size (contracts added outside the bot are not
-        ours to close); falls back to pos.size when the position is not listed.
+        A partly filled order can leave any amount, so it cannot be derived from
+        pos.size. Capped at the tracked size (half of it once TP1 of a two-target
+        position filled): contracts added outside the bot are not ours to close.
+        Falls back to the tracked size when the position is not listed.
         """
+        half_closed = pos.tp2 is not None and pos.tp1_hit
+        tracked = pos.size / 2 if half_closed else pos.size
         contracts = self._exchange_contracts(pos, bn_positions)
-        return min(contracts, pos.size) if contracts > 0 else pos.size
+        return min(contracts, tracked) if contracts > 0 else tracked
 
     def _unclosed_after_market(self, pos: "Position", order, amount: float,
                                before: Optional[float]) -> Optional[str]:
-        """Why a tp2=None market close is not confirmed complete, or None if it is.
+        """Why a market close is not confirmed complete, or None if it is.
 
         Trusts the order's filled amount; without a full fill there, re-reads the
         position and compares it with what should be left (`before` - `amount`,
@@ -839,7 +842,7 @@ class OrderManager:
             ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
             reverse_side = "sell" if pos.direction == "LONG" else "buy"
             is_single_target = pos.tp2 is None
-            open_size = (self._single_target_remaining(pos, bn_positions or [])
+            open_size = (self._remaining_size(pos, bn_positions or [])
                          if is_single_target else pos.size)
             tp1_size = open_size if is_single_target else pos.size / 2
             tp2_size = 0.0 if is_single_target else pos.size - tp1_size
@@ -2289,24 +2292,21 @@ class OrderManager:
         izlenmez kalıyordu). False döner; çağıran retry/alarm kararını verir.
         F6: TP1 sonrası kalan gerçek miktar gönderilir — full pos.size
         reduceOnly'de Binance -2022 ile reddedilir (yarısı zaten kapalı).
-        Single-target (tp2=None): the remainder is read from the exchange; if
-        that read fails, the full size is sent (a reject keeps SL and tracking).
+        The remainder is read from the exchange; if that read fails, the tracked
+        size is sent (a reject keeps SL and tracking).
         A close that is not confirmed complete also counts as failed.
         """
         if not self.dry_run:
             close_side = "sell" if pos.direction == "LONG" else "buy"
             ccxt_sym = self.client.to_ccxt_symbol(pos.symbol)
             contracts_before = None
-            if pos.tp2 is None:
-                close_amount = pos.size
-                try:
-                    bn_positions = self.client.get_open_positions()
-                    contracts_before = self._exchange_contracts(pos, bn_positions)
-                    close_amount = self._single_target_remaining(pos, bn_positions)
-                except Exception as e:
-                    log.warning(f"Remaining-size read failed for {pos.symbol}: {e} — using full size")
-            else:
-                close_amount = pos.size / 2 if pos.tp1_hit else pos.size
+            close_amount = self._remaining_size(pos, [])
+            try:
+                bn_positions = self.client.get_open_positions()
+                contracts_before = self._exchange_contracts(pos, bn_positions)
+                close_amount = self._remaining_size(pos, bn_positions)
+            except Exception as e:
+                log.warning(f"Remaining-size read failed for {pos.symbol}: {e} — using tracked size")
             try:
                 res = self.client.exchange.amount_to_precision(ccxt_sym, close_amount)
                 if isinstance(res, str):
@@ -2322,11 +2322,10 @@ class OrderManager:
                 order = self.client.exchange.create_order(
                     ccxt_sym, "market", close_side, close_amount,
                     params=close_params)
-                if pos.tp2 is None:
-                    unclosed = self._unclosed_after_market(
-                        pos, order, close_amount, contracts_before)
-                    if unclosed:
-                        raise RuntimeError(unclosed)
+                unclosed = self._unclosed_after_market(
+                    pos, order, close_amount, contracts_before)
+                if unclosed:
+                    raise RuntimeError(unclosed)
             except Exception as e:
                 log.critical(
                     "order_manager.fallback_close_failed: %s %s reason=%s error=%s "
