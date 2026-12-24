@@ -1,0 +1,128 @@
+"""Daily panels from the public Binance archive (offline research, Dilim 2).
+
+    python tools/binance_archive_panel.py --market futures --start 2020-08 --end 2023-08
+
+Writes open/close/quote_volume/funding parquet files under cache/archive_panel/.
+Delisted symbols are included, because the archive keeps them. Each zip is checked
+against its published SHA-256; a missing month stays NaN, any other error stops.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import re
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pandas as pd
+
+HOST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
+KLINES = {"futures": "data/futures/um/monthly/klines/", "spot": "data/spot/monthly/klines/"}
+FUNDING = "data/futures/um/monthly/fundingRate/"
+LEVERAGED = re.compile(r"(UP|DOWN|BULL|BEAR)USDT$")
+
+
+def fetch(url: str) -> bytes | None:
+    """Body, or None when the archive has no such file."""
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if attempt == 3:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+
+
+def read_zip(key: str, get=fetch) -> pd.DataFrame | None:
+    body = get(f"{HOST}/{key}")
+    if body is None:
+        return None
+    published = get(f"{HOST}/{key}.CHECKSUM")
+    if published is None or published.split()[0].decode() != hashlib.sha256(body).hexdigest():
+        raise ValueError(f"checksum mismatch: {key}")
+    with zipfile.ZipFile(io.BytesIO(body)) as z:
+        text = z.read(z.namelist()[0]).decode()
+    header = None if text[:1].isdigit() else 0
+    return pd.read_csv(io.StringIO(text), header=header)
+
+
+def utc_day(stamp: pd.Series) -> pd.DatetimeIndex:
+    """Spot files switched from milliseconds to microseconds in 2025."""
+    stamp = stamp.astype("int64")
+    ms = stamp.where(stamp < 10**14, stamp // 1000)
+    return pd.DatetimeIndex(pd.to_datetime(ms, unit="ms")).normalize()
+
+
+def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFrame | None:
+    """Daily open, close, quote_volume and summed funding of one symbol and month."""
+    k = read_zip(f"{KLINES[market]}{symbol}/1d/{symbol}-1d-{month}.zip", get)
+    if k is None:
+        return None
+    out = pd.DataFrame({"open": k.iloc[:, 1], "close": k.iloc[:, 4],
+                        "quote_volume": k.iloc[:, 7]}).astype(float).set_index(utc_day(k.iloc[:, 0]))
+    out["funding"] = 0.0
+    if market == "futures":
+        f = read_zip(f"{FUNDING}{symbol}/{symbol}-fundingRate-{month}.zip", get)
+        if f is None:
+            raise ValueError(f"no funding file for {symbol} {month}")
+        paid = f.iloc[:, 2].astype(float).groupby(utc_day(f.iloc[:, 0])).sum()
+        out["funding"] = paid.reindex(out.index).fillna(0.0)
+    return out
+
+
+def list_symbols(market: str, excluded: set[str], get=fetch) -> list[str]:
+    root, marker, names = KLINES[market], "", []
+    while True:
+        xml = get(f"{HOST}?delimiter=/&prefix={root}&marker={marker}").decode()
+        names += re.findall(r"<Prefix>" + re.escape(root) + r"([A-Z0-9]+USDT)/<", xml)
+        if "<IsTruncated>true" not in xml:
+            break
+        marker = re.search(r"<NextMarker>([^<]+)", xml).group(1)
+    return sorted(n for n in names if n not in excluded and not LEVERAGED.search(n))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--market", choices=sorted(KLINES), required=True)
+    ap.add_argument("--start", required=True, help="YYYY-MM")
+    ap.add_argument("--end", required=True, help="YYYY-MM, inclusive")
+    ap.add_argument("--exclude", default="docs/research/portfolio_trend_excluded.txt")
+    ap.add_argument("--out", default="cache/archive_panel")
+    a = ap.parse_args(argv)
+    if a.end > "2026-05":
+        print("refused: 2026-06 and later is the sealed holdout", file=sys.stderr)
+        return 3
+    lines = Path(a.exclude).read_text(encoding="utf-8").splitlines()
+    excluded = {x.split("#")[0].strip() for x in lines} - {""}
+    symbols = list_symbols(a.market, excluded)
+    months = [str(m) for m in pd.period_range(a.start, a.end, freq="M")]
+    jobs = [(s, m) for s in symbols for m in months]
+    with ThreadPoolExecutor(24) as pool:
+        parts = list(pool.map(lambda j: symbol_month(a.market, *j), jobs))
+    frames: dict[str, list] = {}
+    for (symbol, _), part in zip(jobs, parts):
+        if part is not None:
+            frames.setdefault(symbol, []).append(part)
+    merged = {s: pd.concat(p).sort_index() for s, p in frames.items()}
+    days = pd.date_range(f"{a.start}-01", pd.Period(a.end, "M").end_time.normalize(), freq="D")
+    out = Path(a.out) / f"{a.market}_{a.start}_{a.end}"
+    out.mkdir(parents=True, exist_ok=True)
+    for field in ("open", "close", "quote_volume", "funding"):
+        pd.DataFrame({s: d[field] for s, d in merged.items()}).reindex(days).to_parquet(
+            out / f"{field}.parquet")
+    print(f"{len(merged)} symbols, {len(days)} days -> {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
