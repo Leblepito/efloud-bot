@@ -339,3 +339,8 @@
 - ne yapıldı: tp2=None pozisyonda kısmi TP dolumu "TP1 hit" sayılıp SL iptal ediliyordu. Artık borsada kontrat varken SL kalır, TP kalan miktar için yeniden konur, fallback borsadaki gerçek kalanı kapatır; tek TP repair'de -2021 alırsa pozisyon market kapatılır ve kapanış breaker'a gider. İki hedefli davranış değişmedi. Test: `tests/test_single_target_partial_fill.py`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay; bu PR canlıya inmeden `smc_v2.luxalgo.single_tp` açılmamalı
+## 2026-12-24 — iki hedefli market kapanışları reconcile dönüşünde (kod, deploy yok)
+- task: operatör isteği (PR #377 devamı) | branch/PR: claude/loving-feynman-tpa2b8 | commit: PR'da
+- ne yapıldı: `SL_REPAIR_UNREACHABLE` ve `SL_BE_UNREACHABLE` kapanışları `reconcile` dönüşüne girmiyordu; mantıksal pozisyon açık kalıyor, breaker kapanışı saymıyordu. Artık başarılı kapanış bir kez döner, başarısız kapanış dönmez. Test: `tests/test_two_target_close_reported.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay
