@@ -302,7 +302,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 46
+Mapped tests: 47
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -353,6 +353,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_rate_limiter_guard.py`
 - `tests/test_runtime_state.py`
 - `tests/test_runtime_state_persistence.py`
+- `tests/test_single_target_partial_fill.py`
 
 </details>
 
@@ -390,7 +391,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 104
+Mapped tests: 105
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -498,6 +499,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_safe_orchestrator_lease.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
+- `tests/test_single_target_partial_fill.py`
 - `tests/tools/test_fvg_offline_replay.py`
 
 </details>
@@ -509,7 +511,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 40
+Mapped tests: 41
 
 <details><summary>test files</summary>
 
@@ -553,6 +555,7 @@ Mapped tests: 40
 - `tests/test_healthz_not_started.py`
 - `tests/test_monthly_statement.py`
 - `tests/test_sentiment_telemetry_only.py`
+- `tests/test_single_target_partial_fill.py`
 
 </details>
 

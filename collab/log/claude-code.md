@@ -339,3 +339,9 @@
 - ne yapıldı: tp2=None pozisyonda kısmi TP dolumu "TP1 hit" sayılıp SL iptal ediliyordu. Artık borsada kontrat varken SL kalır, TP kalan miktar için yeniden konur, fallback borsadaki gerçek kalanı kapatır; tek TP repair'de -2021 alırsa pozisyon market kapatılır ve kapanış breaker'a gider. İki hedefli davranış değişmedi. Test: `tests/test_single_target_partial_fill.py`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay; bu PR canlıya inmeden `smc_v2.luxalgo.single_tp` açılmamalı
+## 2026-12-24 — tp2=None kalan miktar takibi (kod, deploy yok)
+- task: operatör isteği (PR #377 devamı, `single_tp` ön koşulu) | branch/PR: claude/admiring-mccarthy-rjrfv4 | commit: PR'da
+- ne yapıldı: Kısmi kapanıştan sonra canlı SL/TP miktarı gerçek kalana indirilir (önce yeni SL, sonra eskinin iptali; red gelirse eski SL kalır). Kapatma tekrarı yalnız botun kalan payını gönderir (yanıtı kaybolan kapanış dahil). Borsa PnL okuması düşerse tahmin, dolan parçaları kendi fiyatından sayar. İki hedefli davranış değişmedi. Test: `tests/test_single_target_partial_fill.py`.
+- VPS: N/A
+- not: Fazla miktarlı reduceOnly stop'un tetiklenince davranışı Binance dokümanında kesin yazmıyor; -2022 riski nedeniyle resize testnet'te denenmeli.
+- istek: operator → risk-ops review + onay; bu PR canlıya inmeden `smc_v2.luxalgo.single_tp` açılmamalı

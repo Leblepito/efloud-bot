@@ -111,6 +111,7 @@ reproduces the original failure shape named in the report.
 | TEST-BUG-BH11 | covered | unit | Daily-loss window is the calendar day, matching the midnight resume | `backend/tests/test_breaker_daily_window.py::test_daily_loss_uses_calendar_day_not_rolling_24h` |
 | TEST-BUG-BH12 | covered | unit | WEAKNESS-exit dust gate compares notional, not asset units | `backend/tests/test_lifecycle_dust_gate.py::test_weakness_not_suppressed_for_high_priced_asset` |
 | TEST-BUG-BH13 | covered | integration | Single target (`tp2=None`): while the exchange shows contracts the SL stays, the TP is re-placed for the remainder, the fallback closes the real remainder, and a -2021 on the only TP closes at market; two-target unchanged | `tests/test_single_target_partial_fill.py::test_partial_fill_then_sl_repair_2021_leaves_nothing_open` |
+| TEST-BUG-BH14 | covered | integration | Single target (`tp2=None`) after a partial close: live SL/TP are resized to the open quantity (new SL placed before the old one is cancelled, a refused replacement keeps the old one), close retries stop at what the bot still owns (also after a lost response), the fallback PnL prices each filled part at its own leg, and a -2021 close reaches the breaker exactly once | `tests/test_single_target_partial_fill.py::test_new_sl_is_live_before_the_old_one_is_cancelled`, `::test_retry_closes_only_what_the_bot_still_owns`, `::test_fallback_pnl_counts_the_part_filled_at_tp`, `::test_2021_close_reaches_the_breaker_exactly_once` |
 
 ### 4.3 Incidents and operational defects
 
