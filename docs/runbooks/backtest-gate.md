@@ -85,7 +85,7 @@ python -m backtest.cli grid --grid <grid.yaml> --symbols BTC/USDT,… --period-d
   `powercfg /change standby-timeout-ac 0` + kapak açık; koşu bitince eski değere dönülür.
 - **`--balance`:** varsayılan config `safety.starting_balance` (`backtest/cli.py:136-148`,
   `configs/config.phase2_1k.yaml:378`; bt-06). Exposure tavanı bakiyeyle ölçeklenir
-  (`engine/safety/position_guard.py:271-282`); başka bir bakiye (ör. o günkü) verilirse raporda yazılır.
+  (`engine/safety/position_guard.py:289-300`); başka bir bakiye (ör. o günkü) verilirse raporda yazılır.
 - **`compare` alt komutu** v1 ↔ v2 karşılaştırmasıdır, kendi kapı seti var (`backtest/comparison.py:26-32`); ADR-0011
   kapısı için kullanılmaz.
 - **Çıkış kodu:** döngülerin > %1'i hata verdiyse koşu `exit 3` ile düşer (`backtest/cli.py:69-78`); sonuç geçersizdir.

@@ -320,6 +320,11 @@ class PubSubConsumer:
             st = self.orchestrator.breaker.check()
             if not st.can_trade:
                 return f"breaker {st.state.value}: {getattr(st, 'reason', '')}"
+            # This path skips PositionGuard and entry sizing, so it cannot apply these rules.
+            safety = self.orchestrator.config.get("safety", {})
+            on = [k for k in ("max_same_direction", "drawdown_half_size_pct") if safety.get(k)]
+            if on:
+                return f"portfolio risk rules are on ({', '.join(on)}) and not applied on this path"
         except Exception as e:  # breaker okunamadı → fail-closed
             return f"breaker durumu okunamadı ({e}) — fail-closed, emir açılmadı"
         return None

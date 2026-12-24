@@ -358,3 +358,9 @@
 - not: V1 operatör kararıyla çalışmaya devam ediyor
 - VPS: N/A
 - istek: operator → riski azaltan 3 kuralın (varsayılan kapalı) kodlanması onayı
+
+## 2026-12-24 — Yeni bot için risk kuralları kodlandı (varsayılan kapalı)
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: `max_same_direction`, `drawdown_half_size_pct`, `configs/risk_profile.new_bot.yaml`; TDD, risk incelemesi APPROVE. V1 config'i değişmedi.
+- VPS: N/A
+- istek: operator → PR 374 merge kararı

@@ -119,6 +119,7 @@ reproduces the original failure shape named in the report.
 | TEST-INC-20260530-DOUBLE | covered | 2026-05-30: reconcile → breaker double count | A reconciled close is recorded in the breaker exactly once (daemon and CLI) | `backend/tests/test_reconcile_breaker_sync.py::test_reconciled_close_records_pnl_when_logical_open`, `backend/tests/test_cli_reconcile_parity.py::test_main_run_cycle_no_double_count` |
 | TEST-BUG-WIN-STDOUT | covered | T-20261107-14 | Importing `main` leaves `sys.stdout`/`sys.stderr` untouched | `tests/test_main_import_keeps_stdout.py::test_import_main_leaves_std_streams_alone` |
 | TEST-RISK-001 | covered | REGRESSION.md gap (T-20261107-12) | Size = risk ÷ SL distance; the notional cap wins when smaller; zero distance → 0 | `tests/risk/test_position_size.py::test_notional_cap_wins_when_smaller` |
+| TEST-RISK-002 | covered | Spec 2026-12-24 doctrine comparison §4 | With `max_same_direction` / `drawdown_half_size_pct` set, V1 and V2 entries are rejected at the cap and halved below the all-time equity peak (kept across restart, weekly rebase and manual reset); PubSub entries are rejected; both rules are off in the live config | `tests/test_portfolio_risk_rules.py`, `backend/tests/test_pubsub.py::test_dispatch_rejected_when_portfolio_rules_are_on` |
 
 ### 4.4 Telegram protection alerts (T-20261107-03 / -05 / -11)
 

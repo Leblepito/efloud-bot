@@ -1,6 +1,6 @@
 # Doktrin karşılaştırması — operatör belgeleri ile mevcut doktrin
 
-> Durum: karşılaştırma ve ölçüm bitti. §4'teki kod **operatör onayı bekler**; canlı bot değişmez.
+> Durum: karşılaştırma ve ölçüm bitti. §4 operatör onayıyla (2026-12-24) kodlandı, varsayılan kapalı; canlı bot değişmez.
 > Belgeler: ajan ekibi, referans videolar (u2Algo-Trade `docs/reference/` ile birebir aynı), house edge sentezi, "complete trading system".
 
 ## 1. Sonuç
@@ -50,16 +50,21 @@ u2Algo-Trade defteri: reçete × zaman dilimi tekil, search n ≥ 30 ve validati
 Belgelerde düzeltilmesi gerekenler: FVG tanımı ters yazılmış; Po3 yön eşlemesi kendi süpürme kuralıyla çelişiyor;
 Pine v5 geçiyor (repo v6 ister).
 
-## 4. Önerilen kod (onay bekliyor)
+## 4. Kodlanan kurallar
 
 Yeni bot için, `safety:` altında, **varsayılan kapalı** ve yalnız **sıkılaştıran** üç kontrol:
 
-1. `max_same_direction`: tüm semboller genelinde aynı yöndeki açık + bekleyen giriş sınırı. Öneri 2.
+1. `max_same_direction`: tüm semboller genelinde aynı yöndeki açık pozisyon sınırı (girişler piyasa emri). Öneri 2.
 2. `drawdown_half_size_pct`: tepe bakiyeden bu kadar düşünce yeni giriş boyutu yarıya iner. Öneri 15.
-3. Yeni bot profili: risk %0.25, en çok 3 pozisyon, günlük %6. V1 config'i değişmez.
+3. Yeni bot profili `configs/risk_profile.new_bot.yaml`: risk %0.25, en çok 3 pozisyon, günlük %6. V1 config'i değişmez.
 
-Mevcut breaker, position guard ve orphan koruması aynen kalır; veri okunamazsa yeni giriş reddedilir. TDD, risk-ops
-review ve ADR-0003 kapısı gerekir. Bu kontroller zararı küçültür, **avantaj üretmez**: 4h fitil ailesi ve diğerlerinde
+Tepe bakiye haftalık tabanlamadan ve manuel reset'ten etkilenmez. PubSub yolu bu kuralları uygulayamadığı için, kurallar
+açıkken oradan gelen girişler reddedilir. Risk incelemesi: APPROVE. Bilinen sınırlar: tepe yalnız `breaker.json`'da
+tutulur (dosya kaybolursa `starting_balance`'tan başlar); para çekme düşüş sayılır; bot'un tanımadığı borsa pozisyonları
+sayılmaz (`max_open_positions` ile aynı eski boşluk).
+
+Mevcut breaker, position guard ve orphan koruması aynen kalır; bakiye okunamazsa yeni giriş reddedilir. Bir botta
+açmak ayrı operatör kararıdır (ADR-0003). Bu kontroller zararı küçültür, **avantaj üretmez**: 4h fitil ailesi ve diğerlerinde
 yön başına sınırın NET etkisi ortalama +0.01 R'dir (17 eşleşme).
 
 **Yeni bot ne zaman açılır:** ancak bir strateji ADR-0011 kapısını geçince. Bugün böyle bir strateji yok.

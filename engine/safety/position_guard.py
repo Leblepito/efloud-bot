@@ -7,6 +7,7 @@ Check'ler:
   - Total exposure (tüm pozisyonlar < 5x equity)
   - Max holding time (default 48h; <= 0 or null = off)
   - Max pyramid adds (default 2)
+  - Max open positions in one direction, all symbols (default off)
   - Duplicate direction (same sym + same dir = reject)
   - Opposite direction (sym + opposite dir = reject; orchestrator
     re-checks via can_reverse_position to decide reverse-on-profit)
@@ -145,7 +146,8 @@ class PositionGuard:
                  reverse_min_profit_pct: float = 0.2,
                  pause_config: PauseConfig | None = None,
                  hedge_mode: bool = False,
-                 reject_wide_sl: bool = False):
+                 reject_wide_sl: bool = False,
+                 max_same_direction: Optional[int] = None):
         self.max_size_pct = max_notional_pct_of_balance / 100
         self.max_exposure = max_total_exposure_multiplier
         self.max_hold = max_holding_hours
@@ -164,6 +166,12 @@ class PositionGuard:
         # buffer, default 0.2% net). Below threshold the opposite signal is
         # rejected — TP or SL must fire first.
         self.reverse_min_profit_pct = reverse_min_profit_pct
+        # Portfolio cap on open positions in one direction, all symbols together
+        # (majors move as a cluster). None / 0 = off.
+        if max_same_direction is not None and (
+                type(max_same_direction) is not int or max_same_direction < 0):
+            raise ValueError(f"max_same_direction must be a whole number >= 0, got {max_same_direction!r}")
+        self.max_same_direction = max_same_direction
         self.hedge_mode = hedge_mode
         self._pause = pause_config or PauseConfig(
             enabled=False,
@@ -228,6 +236,16 @@ class PositionGuard:
                 f"max_open_positions reached: {open_count}/{self.max_open_positions} "
                 f"already open"
             )
+
+        # 0b. Same-direction cap. Must stay before the opposite-direction check (4b):
+        # that reason makes the caller close the open position before asking again.
+        if self.max_same_direction:
+            same = sum(1 for p in existing_positions if p.is_open and p.direction == direction)
+            if same >= self.max_same_direction:
+                return PositionCheckResult(
+                    False,
+                    f"max_same_direction reached: {same}/{self.max_same_direction} {direction} open"
+                )
 
         # 1. Size > 0
         if size <= 0:

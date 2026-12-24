@@ -13,6 +13,7 @@ burada global trip'lenmez — tek sembolün spike'ı tüm portföyü kilitlemesi
 """
 
 import logging
+import math
 import os
 from dataclasses import dataclass, field
 from typing import List, Optional
@@ -79,11 +80,14 @@ class CircuitBreaker:
                  consecutive_loss_pause_minutes: int = 120,
                  starting_balance: float = None,
                  emergency_balance_threshold: float = None,
-                 reserve_balance: float = 0.0):
+                 reserve_balance: float = 0.0,
+                 drawdown_half_size_pct: float = None):
         """
         emergency_balance_threshold: Mutlak USDT cinsinden — bakiye bunun altına düşerse HALT
                                       (daily/weekly yüzde limitlerine ek olarak)
         reserve_balance: Her zaman dokunulmayacak rezerv (yeni pozisyon açma engelleyici)
+        drawdown_half_size_pct: bakiye tüm zamanların tepesinden bu % kadar düşünce yeni
+                                 giriş boyutu yarıya iner (entry_size_factor). None / 0 = kapalı
         """
         is_dev = os.environ.get("ENV", "dev") == "dev"
         if starting_balance is None:
@@ -92,6 +96,11 @@ class CircuitBreaker:
             starting_balance = 10000.0
         elif starting_balance <= 0:
             raise ValueError("starting_balance must be positive")
+
+        pct = drawdown_half_size_pct
+        if pct is not None and (type(pct) not in (int, float) or not 0 <= pct < 100):
+            raise ValueError(f"drawdown_half_size_pct must be in [0, 100), got {pct!r}")
+        self.drawdown_half_size_pct = pct
 
         self.daily_limit = daily_loss_pct_limit
         self.weekly_limit = weekly_drawdown_pct_limit
@@ -109,6 +118,9 @@ class CircuitBreaker:
         self.peak_balance = starting_balance
         self.peak_set_at = datetime.now(timezone.utc).replace(tzinfo=None)
         self.current_balance = starting_balance
+        # Highest synced equity. Unlike peak_balance it is never rebased (weekly
+        # window, manual_reset) and ignores record_trade estimates.
+        self.equity_peak = starting_balance
 
     def sync_balance(self, live_balance: float, now: Optional[datetime] = None):
         """Sync current_balance from live exchange data (mark-to-market equity).
@@ -127,12 +139,24 @@ class CircuitBreaker:
         None in live keeps the wall clock.
         """
         self.current_balance = float(live_balance)
+        self.equity_peak = max(self.equity_peak, self.current_balance)
         if self.current_balance > self.peak_balance:
             self.peak_balance = self.current_balance
             if now is not None:
                 self.peak_set_at = _naive_utc(now)
             else:
                 self.peak_set_at = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    def entry_size_factor(self) -> float:
+        """Multiplier for a new entry's size: 1, 0.5 in a drawdown, or 0 (no entry)
+        when the balance is unusable. Always 1 when the rule is off."""
+        if not self.drawdown_half_size_pct:
+            return 1.0
+        if not (math.isfinite(self.current_balance) and self.current_balance > 0
+                and math.isfinite(self.equity_peak)):
+            return 0.0
+        floor = self.equity_peak * (1 - self.drawdown_half_size_pct / 100)
+        return 0.5 if self.current_balance <= floor else 1.0
 
     def record_trade(self, pnl: float, timestamp: Optional[datetime] = None,
                      trade_id: Optional[str] = None):
@@ -380,6 +404,7 @@ class CircuitBreaker:
             "current_balance": round(self.current_balance, 2),
             "peak_balance": round(self.peak_balance, 2),
             "peak_set_at": self.peak_set_at.isoformat(),
+            "equity_peak": round(self.equity_peak, 2),
             # tripped_at / resume_at make the HALTED/TRIPPED state recoverable
             # after a restart. Without them, restore_from_dict could not tell a
             # cooldown that already elapsed from one still pending, and a HALT's
@@ -409,6 +434,7 @@ class CircuitBreaker:
         self.current_balance = d.get("current_balance", self.current_balance)
         self.peak_balance = d.get("peak_balance", self.peak_balance)
         self.peak_set_at = _parse_dt(d.get("peak_set_at")) or self.peak_set_at
+        self.equity_peak = d.get("equity_peak", self.peak_balance)  # absent in older files
         self.consecutive_losses = d.get("consecutive_losses", self.consecutive_losses)
 
         state_str = d.get("state")

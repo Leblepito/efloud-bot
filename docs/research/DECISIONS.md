@@ -52,6 +52,7 @@
 | 2026-12-24 | Portföy trend family'si kapatıldı (önceki satırın devamı) | #374 | Yeni ölçüm yok; okunmamış dönemler (spot 2019-07→2021-02, futures 2023-09→2026-05) ve holdout trend için açılmadı | KAPALI (operatör kararı); strateji kodu yazılmaz | `docs/research/2026-12-24-portfolio-trend-is-result.md` |
 | 2026-12-24 | 15m 4h fitil reçetesi (u2Algo-Trade `e3-i10-e2-trade-mgmt-1`), 2021–2022 tekrarı, k=1 | #374 (`46750c6`) | 120 işlem: brüt −0.019 R, NET −0.099 R, %95 alt sınır −0.262 | ÇÜRÜTÜLMÜŞ (FAIL); reçete kapandı | `docs/research/2026-12-24-wick-4h-replication-result.md` |
 | 2026-12-24 | Operatör doktrin belgeleri karşılaştırması | #374 | Belgelerin hiçbir giriş setup'ı NET kanıtlı değil; %2 risk, mevsim çarpanı ve 20 işlemlik kabul ölçütü alınmaz | Giriş stratejisi alınmadı; riski azaltan 3 kural operatör onayı bekliyor | `docs/superpowers/specs/2026-12-24-doctrine-comparison-design.md` |
+| 2026-12-24 | Riski azaltan kurallar kodlandı (önceki satırın devamı): aynı yön sınırı, düşüşte yarım boyut, yeni bot risk profili | #374 | Edge iddiası yok; yalnız girişi reddeder ya da küçültür | Operatör onayladı; varsayılan KAPALI, V1'de kapalı | `docs/superpowers/specs/2026-12-24-doctrine-comparison-design.md` §4 |
 
 **Okuma:** her düğüm bir öncekinin şikâyetine yanıt; BT-23 = 6.0 ve `min_sl_atr` 2.0 dışında hiçbiri NET-cost
 kapısını geçerek canlıya girmedi. Negatiflik motor değiştikçe sürdü → ortak etken maliyet/R oranı ve giriş

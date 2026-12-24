@@ -1,0 +1,15 @@
+# Risk profile of the new bot. Not a runnable config: it has no strategy.
+# Copy these keys into the new bot's config once a strategy has passed ADR-0011.
+# Design: docs/superpowers/specs/2026-12-24-doctrine-comparison-design.md
+risk:
+  position_size_calculation: legacy   # size from stop distance; "fixed" ignores risk_per_trade_pct
+  risk_per_trade_pct: 0.25
+  max_open_positions: 3
+safety:
+  daily_loss_limit_pct: 6.0
+  max_same_direction: 2               # all symbols together; 0 = off
+  # Half size below the all-time equity peak. The peak starts at safety.starting_balance, so set
+  # that to the real deposit. A withdrawal also counts as a drawdown. If in doubt the size stays
+  # small: a manual breaker reset does not lower the peak; to do that, stop the bot and edit
+  # equity_peak in <state_dir>/breaker.json. That file is the only copy (not mirrored to the DB).
+  drawdown_half_size_pct: 15          # 0 = off

@@ -69,7 +69,7 @@ Logging + shared cache helpers
 Paths: `utils/`
 Downstream consumers: backend-api, llm-agents, orchestrator, smc-v1
 Regression acceptance command: `python scripts/regression_ledger.py run utils`
-Mapped tests: 9
+Mapped tests: 10
 
 <details><summary>test files</summary>
 
@@ -81,6 +81,7 @@ Mapped tests: 9
 - `tests/test_logging_json.py`
 - `tests/test_main_logging_flag.py`
 - `tests/test_parallel_sentiment.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_trace_context.py`
 
 </details>
@@ -173,7 +174,7 @@ SMC v1 signal engine + confluence scoring
 Paths: `engine/smc.py`, `engine/signals.py`, `engine/confluence.py`, `engine/levels.py`, `engine/scenarios.py`, `engine/universe.py`, `engine/adaptive.py`, `engine/intent.py`
 Downstream consumers: backend-api, orchestrator, smc-v2, pine (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v1`
-Mapped tests: 31
+Mapped tests: 32
 
 <details><summary>test files</summary>
 
@@ -203,6 +204,7 @@ Mapped tests: 31
 - `tests/test_gemini_advisory_not_blocking.py`
 - `tests/test_ob_bb_entry.py`
 - `tests/test_origin_swing_anchor.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_sentiment_telemetry_only.py`
 - `tests/test_signals.py`
 - `tests/test_signals_injected_levels.py`
@@ -236,7 +238,7 @@ SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`
 Downstream consumers: backtest, orchestrator, pine
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 50
+Mapped tests: 51
 
 <details><summary>test files</summary>
 
@@ -282,6 +284,7 @@ Mapped tests: 50
 - `tests/test_origin_swing_anchor.py`
 - `tests/test_pine_lab_parity.py`
 - `tests/test_pine_lab_visuals.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_real_atr_bt22.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
@@ -300,7 +303,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 46
+Mapped tests: 47
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -348,6 +351,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_hold_age_alert.py`
 - `tests/test_max_hold_disabled.py`
 - `tests/test_persist_crash_safety.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_rate_limiter_guard.py`
 - `tests/test_runtime_state.py`
 - `tests/test_runtime_state_persistence.py`
@@ -388,7 +392,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 103
+Mapped tests: 104
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -490,6 +494,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_max_hold_force_close.py`
 - `tests/test_orchestrator_pullback.py`
 - `tests/test_persist_crash_safety.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_r13_structured_emits.py`
 - `tests/test_real_atr_bt22.py`
 - `tests/test_safe_orchestrator_lease.py`
@@ -926,7 +931,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 60
+Mapped tests: 61
 
 <details><summary>test files</summary>
 
@@ -987,6 +992,7 @@ Mapped tests: 60
 - `tests/test_max_hold_disabled.py`
 - `tests/test_max_hold_force_close.py`
 - `tests/test_pine_lab_parity.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_structure_validation_flag.py`
 - `tests/test_tp_reachability.py`
