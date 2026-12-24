@@ -2483,16 +2483,19 @@ class OrderManager:
         """Tüm açık pozisyonları piyasa fiyatından kapat + tüm pending order'ları iptal et.
 
         Frontend kill switch butonunun çağıracağı endpoint. Returns: kapatılan pozisyon sayısı.
+        A failed or partly filled close is not counted: it keeps its SL and stays tracked.
         """
-        count = 0
+        count = failed = 0
         for pos in self._positions_snapshot():
             try:
                 price = self.client.get_price(pos.symbol)
             except Exception:
                 price = pos.entry  # fallback
-            self._fallback_close(pos, price, "KILL_SWITCH")
-            count += 1
-        log.error(f"⛔ KILL SWITCH activated: closed {count} positions")
+            if self._fallback_close(pos, price, "KILL_SWITCH"):
+                count += 1
+            else:
+                failed += 1
+        log.error(f"⛔ KILL SWITCH activated: closed {count} positions, {failed} still open")
         return count
 
     # ─────────────────────────────────────────────────────────────

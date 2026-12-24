@@ -413,6 +413,9 @@ async def kill_switch() -> dict:
     if not runner.order_mgr:
         raise HTTPException(status_code=503, detail="Bot not running")
     closed = runner.order_mgr.kill_switch()
+    # Whatever is still tracked was not (fully) closed; the operator must see it.
+    still_open = [f"{p.symbol} {p.direction}"
+                  for p in runner.order_mgr._positions_snapshot()]
     # Trip the breaker so bot doesn't open new positions
     halt_persisted = False
     if runner.orch:
@@ -428,16 +431,18 @@ async def kill_switch() -> dict:
             await db.upsert_breaker_state(runner.orch.breaker.to_dict())
             halt_persisted = True
         except Exception as e:
-            # Positions are already closed; a persist failure must not 500 the
+            # The closes were already attempted; a persist failure must not 500 the
             # emergency stop. Surface it loudly for ops AND in the response so the
             # operator knows the HALT is in-memory only (must not restart before
             # investigating disk).
             log.error(f"kill-switch: breaker HALT persist failed: {e}", exc_info=True)
     await db.log_audit(
         "kill_switch_activated",
-        {"closed_positions": closed, "halt_persisted": halt_persisted},
+        {"closed_positions": closed, "still_open": still_open,
+         "halt_persisted": halt_persisted},
     )
-    return {"ok": True, "closed": closed, "persisted": halt_persisted}
+    return {"ok": True, "closed": closed, "still_open": still_open,
+            "persisted": halt_persisted}
 
 
 @router.post("/breaker/reset", dependencies=[Depends(require_auth)])
