@@ -1006,10 +1006,11 @@ Dockerfiles, compose files, deploy scripts
 Paths: `deploy/`, `Dockerfile`, `Dockerfile.*`, `docker-compose*.yml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run deploy`
-Mapped tests: 7
+Mapped tests: 8
 
 <details><summary>test files</summary>
 
+- `tests/ci/test_env_files_ignored.py`
 - `tests/config/test_live_lux_alert_flags.py`
 - `tests/config/test_live_sl_alert_flag.py`
 - `tests/config/test_live_tp_alert_flag.py`
@@ -1063,10 +1064,11 @@ Next.js dashboard
 Paths: `frontend/`, `packages/`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run frontend` + `npm run typecheck --workspace efloud-frontend` + `npm run test --workspace efloud-frontend`
-Mapped tests: 3
+Mapped tests: 4
 
 <details><summary>test files</summary>
 
+- `tests/ci/test_env_files_ignored.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/collab/test_collab_layout.py`
 - `tests/collab/test_skills_incubator.py`
@@ -1080,11 +1082,12 @@ Marketing site + waitlist/webhook server (Railway)
 Paths: `u2algo-site/`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run u2algo-site` + `npm --prefix u2algo-site test`
-Mapped tests: 2
+Mapped tests: 3
 
 <details><summary>test files</summary>
 
 - `backend/tests/test_disclaimer_wiring.py`
+- `tests/ci/test_env_files_ignored.py`
 - `tests/ci/test_regression_ledger.py`
 
 </details>

@@ -149,6 +149,7 @@ private store). Every finding is fixed and has a test.
 | TEST-SEC-04 | covered | The CI reviewer runs base-branch code only; workflow inputs reach the shell only through env | `tests/ci/test_workflow_hardening.py::test_hermes_review_inputs_not_interpolated_into_shell` |
 | TEST-SEC-05 | covered | Test fixtures carry no real-looking credentials | CI `gitleaks (working tree)` job; `backend/tests/test_xurl_client.py` uses a synthetic value |
 | TEST-SEC-06 | covered | `.mcp.json` npx/uvx servers stay pinned to an exact version (no range, no `latest`) | `tests/ci/test_mcp_pins.py::test_every_mcp_package_is_pinned_exactly` |
+| TEST-SEC-07 | covered | Every compose `env_file` and other known secret env file is git-ignored and excluded from the Docker build context; only `.example` templates are tracked | `tests/ci/test_env_files_ignored.py::test_env_file_is_git_ignored`, `tests/ci/test_env_files_ignored.py::test_env_file_is_excluded_from_docker_context` |
 
 ### 4.6 Marketing site SEO / share cards (T-20261107-18)
 

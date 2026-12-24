@@ -365,3 +365,9 @@
 - ne yapıldı: `kill_switch()` başarısız kapanışı da kapandı sayıyordu. Artık yalnız gerçekten kapananlar sayılır, `/api/kill-switch` açık kalanları `still_open` alanında döner, panel kalıcı uyarı gösterir. Otomatik tekrar yok. Test: `tests/test_kill_switch_reports_open.py`, `frontend/components/__tests__/KillSwitch.test.tsx`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay; önce PR #378, #379, #381 merge edilmeli
+## 2026-12-24 — gizli env dosyaları git ve Docker imajı dışında (deploy yok)
+- task: operatör isteği | branch/PR: claude/happy-albattani-yzkcw9 | commit: PR'da
+- ne yapıldı: `.gitignore`'a `.env.demo` eklendi; `.dockerignore` artık her dizindeki gerçek env dosyalarını dışlar, `.example` şablonları hariç. Test: `tests/ci/test_env_files_ignored.py` (TEST-SEC-07).
+- VPS: N/A
+- not: imaj yalnız bir sonraki build'de değişir; mevcut imajlar ve build cache eski env dosyalarını içerebilir
+- istek: operatör → review
