@@ -375,5 +375,5 @@
 - task: operatör isteği | branch/PR: claude/loving-feynman-tpa2b8 | commit: f642473
 - ne yapıldı: V1 `bf6e149` → `f642473` (#377–#382). Image bot çalışırken hazırlandı; geçişten hemen önce takip, Binance pozisyon, açık emir ve algo emir sayıları 0 okundu. Bot ve alerter yeniden oluşturuldu, döngü `/api/bot/start` ile başlatıldı.
 - VPS: DEPLOYED f642473
-- not: ticket EF-20261224-01-d (Risk PASS + operatör onayı 2026-12-24 22:54 UTC). -01, -b ve -c uygulanmadı. İlk kontrol 22:59 UTC: healthz `ok`, breaker OPEN, `effective=True source=env`, `Traceback`/`fallback_close_failed` yok. 30. dakika kontrolü ve canary bu kayıt yazılırken yapılmamıştı. Düzeltmeler canlıda gerçek bir kapanışla henüz sınanmadı (girişler kapalı).
-- istek: operatör → 30. dakika kontrolü + `python scripts/canary.py`
+- not: ticket EF-20261224-01-d (Risk PASS + operatör onayı 2026-12-24 22:54 UTC). -01, -b ve -c uygulanmadı. İlk kontrol 22:59 UTC: healthz `ok`, breaker OPEN, `effective=True source=env`, `Traceback`/`fallback_close_failed` yok. İkinci kontrol 23:39 UTC: bot 43 dakikadır ayakta, son 60 dk'da hata satırı yok, canary ALL GREEN. Açık bulgu: elle kapatılan TRX SHORT borsada ve emir takibinde kapalı, ama `positions.json`'da açık ve breaker'a bildirilmemiş; sebep araştırılıyor. Düzeltmeler canlıda gerçek bir kapanışla henüz sınanmadı (girişler kapalı).
+- istek: operatör → TRX kapanışının log çıktısı
