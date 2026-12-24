@@ -169,6 +169,11 @@ sınırı > 0 (k = denenen varyant sayısı). Bu kapıyı yalnız sıkılaştır
 haliyle hükmü ayrıca verir. Her sonuç 0.05 ve 0.07 %/bacak komisyonla (ve kayıtlı oranıyla) yeniden fiyatlanır;
 GO için her oranda GO gerekir. LONG/SHORT n ve ortalama R bilgi olarak basılır (M13).
 
+Aynı öneri kapsamında iki güvence daha vardır (2026-12-24, u2Algo-Trade'den): `oos_paired_baseline_lb` (aday − baz
+OOS ortalama NET R farkının, iki kol aynı hafta çekilişiyle puanlanarak bulunan 0.05/k alt sınırı > 0) ve
+`not_small_subset_cut` (baz eksi 1–29 IS işlemi olan, en çok %5 yeni işlem içeren aday geçmez). `info.oos_by_month`
+OOS'u aylara böler (yalnız rapor).
+
 **Spec (koşulardan ÖNCE commit'lenir):**
 
 ```yaml
@@ -177,6 +182,16 @@ oos_start: 2026-10-02                       # giriş zamanı kesimi (tarih, oran
 registered_at: 2026-12-05
 variants_tried: 1                           # en az; defterdeki sayı büyükse o geçerli
 ledger: docs/research/variant_ledger.jsonl
+holdout_start: 2026-06-08                   # isteğe bağlı: kilitli dönemin başı
+holdout_ledger: docs/research/holdout_ledger.jsonl   # holdout_start varsa zorunlu
+```
+
+**Holdout defteri:** `holdout_start`'tan sonrasına uzanan bir pencere, defterde bu family'nin satırı yoksa girdi
+hatasıdır (çıkış 3). Satır koşudan ÖNCE commit'lenir; dosya ilk açılışta oluşturulur. Aynı `holdout_start`'ı açan
+farklı family sayısı k'ye alt sınır olur.
+
+```json
+{"family": "<family>", "holdout_start": "2026-06-08", "opened_at": "<YYYY-MM-DD>", "reason": "<neden>"}
 ```
 
 **Varyant defteri (M10):** `docs/research/variant_ledger.jsonl`, satır başına bir JSON; bir pencerede/veri

@@ -59,6 +59,13 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
 4. **Commission sensitivity.** Every result is re-costed at 0.05 and 0.07 %/leg (operator-stated rate 0.07) and at
    its recorded rate; GO only if GO at every rate.
 
+5. **Overfit safeguards from u2Algo-Trade (added 2026-12-24).** Its gate passed two champions on search and
+   validation that then lost on the locked holdout (−0.50 R, −0.85 R). Three stricter-only checks are implemented:
+   the paired weekly-block bootstrap lower bound of candidate − baseline OOS mean NET R > 0 at 0.05 / k; a candidate
+   that is the baseline minus 1–29 in-sample trades (≤ 5 % new) is not promoted; a spec that registers
+   `holdout_start` cannot read that holdout without its opening in `holdout_ledger`, and k is at least the number of
+   families that opened it. Design: `docs/superpowers/specs/2026-12-24-four-repo-synthesis-design.md`.
+
 ## Open questions for the operator
 
 - **Direction / regime (M13):** the script reports LONG/SHORT n and mean NET R. Should GO also require a minimum

@@ -334,3 +334,8 @@
 - ne yapıldı: K1 — V1 yeni girişleri `EFLOUD_PAUSE_NEW_ENTRIES=true` ile durduruldu (12:30 UTC, ADR-0012; operatör komutu). #347 alerter pause farkında (alerter yeniden oluşturuldu 14:19 UTC). #348 FVG gölgesi SL varyant B (OB fitili ∓ %0.2) + kanonik NET maliyet; #350 Ö1 verify algo-okuma hatasında fail-closed (çift SL / yanlış kapatma riski). Yalnız `efloud-bot` yeniden oluşturuldu (15:28 UTC), döngü pause aktifken `/api/bot/start` ile başlatıldı. Doğrulama: running, mainnet, açık pozisyon 0, breaker OPEN, `effective=True source=env`, `fvg_entry_sl_variants=['atr','ob_pct']`, gölge hatası 0. ADR-0011 offline kapısı (#349 aracı): hedef FVG modeli FAIL (#351).
 - VPS: DEPLOYED e7c83de
 - istek: operator → R2 backtest sonucu; hermes → VPS'te commit edilmemiş `collab/log/hermes.md` + `collab/outputs/hermes/T-20261106-01-deploy-diff.md` PR akışına alınmalı (STATUS düzenlemesi yedekte: `/root/collab-wip/`)
+## 2026-12-24 15:05 UTC — Dört repo sentezi + kapı güvenceleri
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: Dört repo incelendi; hiçbirinde holdout geçmiş strateji yok. `scripts/edge_gate.py`'ye u2Algo-Trade'den eşli bootstrap, alt-küme kesimi ve holdout kilidi alındı (yalnız sıkılaştırır). T3'ün aynen tekrarının gücü ~%7 hesaplandı. mattpocock/skills için `docs/agents/`.
+- VPS: N/A
+- istek: operator → spec §8 kararları (V1 pause, Dilim 2, ADR-0011 revizyonu)

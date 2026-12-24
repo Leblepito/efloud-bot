@@ -1,0 +1,108 @@
+# Dört repo sentezi: trade botu için hedef tasarım (2026-12-24)
+
+> **Durum:** Dilim 1 (kapı güvenceleri) bu PR'da kodlandı. Dilim 2 ve sonrası operatör kararı bekler.
+> **Girdi:** `efloud-bot` `bf6e149`, `u2Algo-Trade` `7fb03d9`, `u2Algo` `478ca62`, `smc-engine` `90d1670`.
+> **Canlı etki:** yok. `engine/`, `exchange/`, `configs/` ve canlı emir yolu değişmedi.
+
+## 1. Sonuç
+
+Dört repoda da kendi dışarıda-tutulan testini geçmiş bir strateji yok. Bu yüzden "en iyi stratejiyi taşıma"
+seçeneği bugün yoktur. Taşınmaya değer olan, sahte edge'i yakalayan doğrulama yöntemidir. Hedef tasarım:
+efloud-bot'un motoru ve guard'ları kalır, kapı güçlenir, strateji yuvası bir aday kapıyı geçene kadar boş kabul edilir.
+
+Entegrasyon hedefi `efloud-bot`'tur: dört repo içinde son commit'i en yeni olan (2026-12-07 17:56 +03) ve canlı
+emir yolu ile guard'ları taşıyan repodur.
+
+## 2. Ölçülmüş strateji sonuçları
+
+| Repo | Aday | Sonuç | Kaynak |
+|---|---|---|---|
+| efloud-bot | Canlı SMC v2 + LuxAlgo | OOS NET −0.50 / −0.58 R (n=275), maliyet öncesi −0.23 R | `collab/outputs/claude-code/2026-12-06-baseline-after-backtest-fixes.md` |
+| efloud-bot | CHoCH/OB/FVG, 3 family, 10 varyant | Hepsi ön kapıda kaldı | `docs/research/2026-12-06-*-result.md` |
+| efloud-bot | T3: 4h Donchian 120 | Brüt +0.117 R, NET +0.041 R, alt sınır −0.078 (n=557); ön kapı FAIL | `docs/research/2026-12-06-trend-breakout-result.md` |
+| u2Algo-Trade | e1 5m şampiyonu | Validation +0.125 R → holdout **−0.499 R** (n=51) | `research/holdout/e1-selection.md` |
+| u2Algo-Trade | e3 5m şampiyonu | Search +0.463, validation +0.282 → holdout **−0.847 R** (n=19) | `research/holdout/e3-selection.md` |
+| smc-engine | D1 EMA50 bias | P3 iyileşti, P2 bozuldu; 0/18 kombinasyon iki pencerede geçti; default OFF | commit `90d1670` |
+| u2Algo | EW-SMC, efloud portu | Repoda NET-cost OOS ölçümü bulunamadı | — |
+
+## 3. Her repodan ne alınır
+
+| Repo | Alınan | Alınmayan ve nedeni |
+|---|---|---|
+| efloud-bot | Motor, breaker, position guard, orphan koruması, kanonik maliyet, backtest, varyant defteri: **temel** | — |
+| u2Algo-Trade | Eşli hafta-blok bootstrap; küçük alt-küme kesimi kuralı; holdout açılış defteri: **Dilim 1** | Reçeteler (holdout negatif); reçete motoru (ikinci motor = ikinci parite sorunu); executor (canlı `OrderManager` zaten var) |
+| smc-engine | Pencereler arası tutarlılık okuması: **Dilim 1**, OOS ay kırılımı (yalnız rapor) | 6 dedektör (aynı SMC tezi, edge ölçülmedi); `MainnetGuard` / `KillSwitch` (breaker, HALT ve `dry_run` karşılıyor; ikinci durum makinesi risk ekler) |
+| u2Algo | Şimdilik kod yok | `bot/efloud/*` bu motorun eski portudur; `PortfolioRiskManager` tahsisleri ölçümsüz sabitlerdir. Web/ürün katmanı ayrı bir iştir |
+
+## 4. Seçenekler
+
+| | Yaklaşım | Artı | Eksi |
+|---|---|---|---|
+| **A (seçilen)** | efloud-bot'u koru, doğrulama yöntemini taşı | Küçük diff, canlı risk yok, sahte GO azalır | Tek başına kâr üretmez |
+| B | u2Algo-Trade reçete motorunu efloud'a göm | Hızlı varyant üretimi | İki motor; hızlı varyant üretimi tam da iki holdout'u kaybettiren süreç |
+| C | Sıfırdan yeni birleşik bot | Temiz mimari | Test edilmiş guard ve olay geçmişi kaybolur, edge sorunu aynen kalır |
+
+## 5. Dilim 1: `scripts/edge_gate.py`
+
+Üçü de kapıyı yalnız sıkılaştırır. `verdict_adr_as_written` ve ADR-0011 eşikleri değişmez.
+
+1. **Eşli fark (`oos_paired_baseline_lb`).** Aday ve baz aynı hafta çekilişiyle puanlanır; ortalama NET R farkının
+   tek yönlü 0.05/k alt sınırı > 0 olmalıdır. Eskiden yalnız nokta tahmini karşılaştırılıyordu, yani tek şanslı
+   hafta "bazdan iyi" demeye yetiyordu. Bir kolda OOS işlem yoksa FAIL.
+2. **Alt-küme kesimi (`not_small_subset_cut`).** IS işlemlerinin en çok %5'i yeni ve bazdan 1–29 işlem çıkarılmışsa
+   FAIL. Eşleme (sembol, yön, giriş zamanı) iledir. Çıkış değişikliği (0 çıkarma) ve yeni setup ailesi etkilenmez.
+   Kural tek başına yeterli değildir: u2Algo-Trade'in e3 şampiyonundaki dört kesimden yalnız birini engellerdi.
+3. **Holdout kilidi.** Spec `holdout_start` ve `holdout_ledger` verirse, holdout'a uzanan pencere defterde bu
+   family'nin açılış satırı yoksa girdi hatasıdır (çıkış 3). Aynı holdout'u açan farklı family sayısı k'ye alt sınır
+   olur; family başına varyant defteri bu tekrarı görmüyordu.
+4. **`info.oos_by_month`.** Yalnız rapor; eşik yoktur.
+
+Kanıt: `tests/backtest/test_edge_gate.py`.
+
+**Sınır:** `holdout_start` isteğe bağlıdır; yazmayan spec kilitlenmez. Zorunlu yapmak kayıtlı eski spec'leri
+bozardı; bu, ADR-0011 revizyonuyla birlikte operatör kararıdır. Olay çalışması araçları (`tools/*_event_study.py`)
+kendi pencere kesimini kullanır ve bu kilitten geçmez.
+
+## 6. Sonraki hipotez: T3'ü aynen tekrarlamak önerilmez
+
+Kayıttaki öneri, T3'ü değiştirmeden `[2023-09-01, 2026-06-08)` penceresinde tekrarlamaktı. IS işlemlerinden
+(gün kümeli bootstrap, n=557, sd 1.78 R) hesaplanan standart hata bu pencere için ≈ 0.089 R'dir (işlem sıklığı ve
+oynaklık aynı kalırsa). Normal yaklaşımla geçme olasılıkları:
+
+| Gerçek brüt etki | Mevcut ön kapı koşulu (brüt ≥ +0.25 R) | Yalnız %95 alt sınır > 0 |
+|---|---|---|
+| +0.117 R (ölçülen) | %7 | %37 |
+| +0.15 R | %13 | %52 |
+| +0.25 R | %50 | %88 |
+
+Etki gerçek olsa bile test büyük olasılıkla "hayır" der ve hiç okunmamış pencere harcanır. NET etki (+0.041 R)
+daha da küçüktür: alt sınırın sıfırı geçme olasılığı %12.
+
+**Öneri (Dilim 2):** önce testin gücü artırılır, sonra pencere bir kez açılır.
+
+- Birim işlem yerine **portföyün günlük NET getirisi**; volatiliteye ölçekli pozisyon, sabit 3R hedef yok.
+- 10 yerine ≥ 30 likit sembol; seçim giriş tarihindeki hacimle yapılır (hayatta kalma yanlılığı olmasın,
+  delist olanlar dahil).
+- Tek ön kayıtlı kural (k = 1). Güç hesabı spec'e yazılır; beklenen etkide güç < %80 ise pencere açılmaz.
+- Geliştirme yalnız zaten okunmuş IS penceresinde (`2021-03-01 → 2023-08-31`).
+
+Bu bir hipotezdir; edge vaat etmez. Veri `data.binance.vision` arşivindedir ve bulut ortamından
+`s3-ap-northeast-1.amazonaws.com` üzerinden listelenebildiği 2026-12-24'te doğrulandı.
+
+## 7. Yol haritası
+
+| Dilim | İş | Kapı |
+|---|---|---|
+| 1 | Kapı güvenceleri (bu PR) | Operatör merge |
+| 2 | Portföy-trend ön kaydı + güç hesabı, ardından tek koşu | Operatör onayı; güç ≥ %80 |
+| 3 | Geçerse: ayrı strateji modülü, default OFF, gölge | ADR-0011 offline + ≥ 30 forward kapanış |
+| 4 | Kademeli canlı ($25 → $50) | ADR-0003: risk-ops + operatör |
+
+Dilim 2 kalırsa sonuç "bu sinyalle bot işletilmez"dir; motor ve guard'lar bir sonraki hipotez için hazır bekler.
+
+## 8. Açık operatör kararları
+
+1. **V1 yeni girişleri.** Son kayıt (`collab/STATUS.md`, K1): 2026-12-06 15:22 UTC'de operatör kararıyla "sonraki
+   oturuma kadar" yeniden açıldı. Aynı günün düzeltilmiş ölçümü NO-GO. Öneri: yeniden durdurmak (runbook §6).
+2. **Dilim 2** başlasın mı?
+3. ADR-0011 revizyonu (bu güvenceler dahil) kabul edilsin mi?

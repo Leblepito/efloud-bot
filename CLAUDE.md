@@ -60,6 +60,10 @@ ECC kurallarıyla çatışmada geçerli olan: `docs/engineering-rules.md` (Karpa
 - `hooks/live_write_gate.py` — canlı sisteme yazma kapısı (backstop)
 - `.claude/` — yalnız lokal (gitignore'lu); repoda geçerli mühendislik kuralları `docs/engineering-rules.md`
 
+## Agent skills (mattpocock/skills)
+- Issue tracker: `collab/tasks/`, bkz. `docs/agents/issue-tracker.md`.
+- Domain docs: tek bağlam (`CONTEXT.md` + `docs/adr/`), bkz. `docs/agents/domain.md`.
+
 ## Kalıcı yapı notları
 - **u2algo-site** (Railway root dir `/u2algo-site`) bu repoda **kalmalı**; statik HTML + `server.js`, canlı `https://u2algo.com`.
 - **Sosyal yayın hattı** (chart → video → caption → onaylı yayın): `skills/social-publishing/SKILL.md`, marka sesi `docs/social/BRAND_VOICE.md`.

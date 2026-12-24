@@ -22,6 +22,16 @@ lower bound of pooled OOS mean NET R to be > 0 at one-sided level alpha / k
 (k = variants tried on this window, from the spec and the variant ledger). This
 only makes the gate stricter; ``verdict_adr_as_written`` shows the ADR-only result.
 
+Two more safeguards and the holdout lock come from the u2Algo-Trade gate (spec
+``docs/superpowers/specs/2026-12-24-four-repo-synthesis-design.md``), also stricter-only:
+
+- the paired weekly-block bootstrap lower bound of (candidate - baseline) OOS mean
+  NET R must be > 0 at alpha / k, not only the point estimate;
+- a candidate that is the baseline minus a few in-sample trades is not promoted;
+- when the spec registers ``holdout_start``, a result window that reaches past it is
+  an input error unless this family's opening is in ``holdout_ledger``, and k is at
+  least the number of families that opened that holdout.
+
 Commission sensitivity: every result is re-costed at 0.05 and 0.07 %/leg (and
 its recorded rate); the verdict is GO only if it is GO at every rate.
 
@@ -68,6 +78,9 @@ FAMILY_ALPHA = 0.05
 BOOTSTRAP_SAMPLES = 10_000
 BOOTSTRAP_SEED = 20261205
 SENSITIVITY_COMMISSION_PCT = (0.05, 0.07)
+# Nested subset cut: at most 5 % new in-sample trades and 1-29 baseline trades removed.
+SUBSET_MAX_NEW_SHARE = 0.05
+SUBSET_MIN_REMOVED = 30
 _PF_CAP = 999.0  # same sentinel as backtest.metrics (wins, no losses)
 
 
@@ -102,6 +115,37 @@ def day_bootstrap_lb(opened: pd.DatetimeIndex, r: np.ndarray, level: float,
     idx = np.random.default_rng(seed).integers(0, len(uniq), size=(samples, len(uniq)))
     boot = sum_r[idx].sum(axis=1) / cnt[idx].sum(axis=1)
     return float(np.quantile(boot, level))
+
+
+def paired_week_bootstrap_lb(a: pd.DataFrame, b: pd.DataFrame, level: float,
+                             samples: int, seed: int) -> float | None:
+    """Lower ``level`` quantile of mean R(a) - mean R(b), both scored on the same
+    draw of UTC entry weeks, so noise of trades the arms share cancels.
+
+    A draw that leaves either arm without a trade counts as -inf (fail-closed).
+    """
+    if a.empty or b.empty:
+        return None
+    codes, weeks = pd.factorize(pd.concat([a.opened, b.opened]).dt.to_period("W"))
+    n = len(weeks)
+    idx = np.random.default_rng(seed).integers(0, n, size=(samples, n))
+    means = []
+    for part, r in ((codes[:len(a)], a.r), (codes[len(a):], b.r)):
+        total = np.bincount(part, weights=r, minlength=n)[idx].sum(axis=1)
+        count = np.bincount(part, minlength=n)[idx].sum(axis=1)
+        means.append(np.divide(total, count, out=np.full(samples, np.nan), where=count > 0))
+    diff = means[0] - means[1]
+    diff[np.isnan(diff)] = -np.inf
+    return float(np.quantile(diff, level, method="lower"))
+
+
+def subset_cut(cand: pd.DataFrame, base: pd.DataFrame) -> tuple[int, int, bool]:
+    """(added, removed, is a small nested cut) of the candidate's trades against the
+    baseline's, matched by symbol, direction and entry time."""
+    c, b = (set(zip(f.symbol, f.direction, f.opened)) for f in (cand, base))
+    added, removed = len(c - b), len(b - c)
+    return added, removed, (added <= SUBSET_MAX_NEW_SHARE * len(c)
+                            and 0 < removed < SUBSET_MIN_REMOVED)
 
 
 def _frame(trades: list[dict]) -> pd.DataFrame:
@@ -154,10 +198,18 @@ def evaluate(candidate: list[dict], baseline: list[dict], *, oos_start, k: int,
     }
     level = alpha / max(int(k), 1)
     lb = day_bootstrap_lb(pd.DatetimeIndex(oos.opened), oos.r.to_numpy(), level, samples, seed)
+    paired_lb = paired_week_bootstrap_lb(oos, b_oos, level, samples, seed)
+    added, removed, is_cut = subset_cut(is_, b[b.opened < cut])
     safeguards = {
         "oos_day_bootstrap_lb": _crit(
             lb, f"> 0 (one-sided {level:.4g} = {alpha}/k, k={k}, day clusters)",
             lb is not None and lb > 0),
+        "oos_paired_baseline_lb": _crit(
+            paired_lb, f"> 0 (one-sided {level:.4g}, candidate - baseline, same weeks)",
+            paired_lb is not None and paired_lb > 0),
+        "not_small_subset_cut": _crit(
+            f"+{added}/-{removed}", f"IS trades vs baseline: > {SUBSET_MAX_NEW_SHARE:.0%} new, "
+            f"or 0 or >= {SUBSET_MIN_REMOVED} removed", not is_cut),
     }
     adr_go = all(x["passed"] for x in criteria.values())
     go = adr_go and all(x["passed"] for x in safeguards.values())
@@ -169,6 +221,8 @@ def evaluate(candidate: list[dict], baseline: list[dict], *, oos_start, k: int,
         "mean_net_r": _mean(c.r.to_numpy()),
         "oos_pf_usd": _pf(oos.pnl.to_numpy()),
         "by_direction": by_dir,
+        "oos_by_month": {str(m): {"n": int(len(g)), "mean_net_r": float(g.r.mean())}
+                         for m, g in oos.groupby(oos.opened.dt.to_period("M"))},
         "per_symbol": {s: {"n": int(len(g)), "sum_r": float(g.r.sum()),
                            "mean_r": float(g.r.mean())} for s, g in c.groupby("symbol")},
     }
@@ -193,6 +247,8 @@ def _validate_spec(spec: dict) -> dict:
         cut = cut.tz_convert("UTC").tz_localize(None)
     if int(spec["variants_tried"]) < 1:
         raise GateError("spec variants_tried must be >= 1")
+    if spec.get("holdout_start") and not spec.get("holdout_ledger"):
+        raise GateError("spec holdout_start needs 'holdout_ledger'")
     return {**spec, "oos_start": str(cut)}
 
 
@@ -216,6 +272,26 @@ def variant_count(spec: dict) -> int:
                     names.add(row.get("variant"))
         k = max(k, len(names))
     return k
+
+
+def holdout_openings(spec: dict, windows: list[tuple[str, str]]) -> int:
+    """Families that opened the spec's holdout; 0 when no result window reads it.
+
+    Raises when a window reaches past ``holdout_start`` and this family's opening
+    is not in the ledger: the opening is written before the run, never after it.
+    """
+    if not spec.get("holdout_start"):
+        return 0
+    start = pd.Timestamp(spec["holdout_start"])
+    if all(pd.Timestamp(end) <= start for _, end in windows):
+        return 0
+    lines = Path(spec["holdout_ledger"]).read_text(encoding="utf-8").splitlines()
+    rows = [json.loads(line) for line in lines if line.strip()]
+    families = {row["family"] for row in rows if pd.Timestamp(row["holdout_start"]) == start}
+    if spec["family"] not in families:
+        raise GateError(f"window reads the holdout from {start.date()} but family "
+                        f"{spec['family']!r} has no opening in {spec['holdout_ledger']}")
+    return len(families)
 
 
 def _window(res: dict) -> tuple[str, str]:
@@ -281,7 +357,8 @@ def run_gate(spec: dict, candidate: list[dict], baseline: list[dict], *,
     windows = [_window(r) for r in results]
     cand_windows = windows[:len(candidate)]
     window_days = min((pd.Timestamp(e) - pd.Timestamp(s)).days for s, e in cand_windows)
-    k = variant_count(spec)
+    openings = holdout_openings(spec, windows)
+    k = max(variant_count(spec), openings)
     c_trades = [t for r in candidate for t in r.get("trades", [])]
     b_trades = [t for r in baseline for t in r.get("trades", [])]
     by_rate = []
@@ -298,6 +375,7 @@ def run_gate(spec: dict, candidate: list[dict], baseline: list[dict], *,
                                                for x in by_rate) else "NO-GO"),
         "family": spec["family"], "oos_start": str(pd.Timestamp(spec["oos_start"])),
         "registered_at": spec.get("registered_at"), "k": k,
+        "holdout_openings": openings,
         "windows": sorted(set(windows)), "git_sha": shas,
         "cost": {"recorded_commission_pct": recorded,
                  "funding_pct_per_8h": sorted({r.get("funding_pct_per_8h") for r in results},

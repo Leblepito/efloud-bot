@@ -1,0 +1,32 @@
+---
+id: T-20261224-01
+title: Dört repo sentezi ve kapı güvenceleri (Dilim 1)
+from: operator
+to: claude-code
+status: in-review
+claimed_by: claude-code
+reviewer: null
+parent: null
+created: 2026-12-24
+touches_live: false
+---
+
+## Amaç
+efloud-bot, u2Algo-Trade, u2Algo ve smc-engine incelenir; her birinin iyi yanı en güncel repoya (efloud-bot) alınır.
+
+## Girdi
+- `docs/superpowers/specs/2026-12-24-four-repo-synthesis-design.md`
+
+## Beklenen çıktı (Definition of Done)
+- [x] Karşılaştırma ve hedef tasarım (spec)
+- [x] `scripts/edge_gate.py` güvenceleri + testler
+- [ ] Operatör: spec §8 kararları
+
+## Kısıtlar
+- `engine/`, `exchange/`, `configs/` ve canlı emir yolu değişmez.
+
+## Log
+- 2026-12-24 claude-code: spec + Dilim 1 hazır, operatör review bekliyor.
+
+## Review
+<!-- reviewer buraya yazar: VERDICT: APPROVE | CHANGES | REJECT + gerekçe -->
