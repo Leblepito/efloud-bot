@@ -102,7 +102,7 @@ def _stamp_new_exits(pos, ts, sim_exit_ts: dict) -> None:
     stamped.extend([ts] * (len(pos.exits) - len(stamped)))
 
 
-def _no_bar_close_exits(price_map, intent_checker=None) -> None:
+def _no_bar_close_exits(price_map, intent_checker=None, closed_elsewhere=None) -> None:
     """Backtest stand-in for ``PositionLifecycle.on_tick`` (run_cycle STEP 5).
 
     bt-02 (audit 2026-12-05 M1 / M3 / L1): in the backtest the intrabar

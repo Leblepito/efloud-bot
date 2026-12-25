@@ -406,7 +406,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 110
+Mapped tests: 111
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -516,6 +516,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_r13_structured_emits.py`
 - `tests/test_real_atr_bt22.py`
 - `tests/test_safe_orchestrator_lease.py`
+- `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
 - `tests/test_single_target_partial_fill.py`
@@ -531,7 +532,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 52
+Mapped tests: 53
 
 <details><summary>test files</summary>
 
@@ -584,6 +585,7 @@ Mapped tests: 52
 - `tests/test_healthz_not_started.py`
 - `tests/test_kill_switch_reports_open.py`
 - `tests/test_monthly_statement.py`
+- `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_sentiment_telemetry_only.py`
 - `tests/test_single_target_partial_fill.py`
 - `tests/test_two_target_close_reported.py`
@@ -960,7 +962,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 64
+Mapped tests: 65
 
 <details><summary>test files</summary>
 
@@ -1025,6 +1027,7 @@ Mapped tests: 64
 - `tests/test_max_hold_disabled.py`
 - `tests/test_max_hold_force_close.py`
 - `tests/test_pine_lab_parity.py`
+- `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_structure_validation_flag.py`
 - `tests/test_tp_reachability.py`
