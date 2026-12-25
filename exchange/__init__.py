@@ -2217,7 +2217,7 @@ class OrderManager:
         pos.exit_reason = reason
         pos.exit_price = exit_price
         pos.pnl_usdt = pnl_usdt
-        # Last: the entry thread reads the fields above once this is set.
+        # Last: the kill switch and the entry thread read it as "fields are final".
         pos.closed_at = pd.Timestamp.now(tz="UTC").isoformat()
 
         log.info(

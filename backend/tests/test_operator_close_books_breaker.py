@@ -143,6 +143,55 @@ def test_close_that_reconcile_also_returns_is_booked_once(bot, monkeypatch):
     assert len(bot.orch.lifecycle.open_positions()) == 1
 
 
+def test_kill_switch_does_not_book_a_close_another_thread_is_still_finishing(bot):
+    """tp2=None: tracking is dropped before the exit price and PnL are known."""
+    bot.pos.tp2 = None
+    dropped, go_on = threading.Event(), threading.Event()
+    cancel, close_all = bot.om._cancel_position_siblings, bot.om.kill_switch
+
+    def slow_cancel(*args, **kw):
+        dropped.set()
+        assert go_on.wait(10)
+        return cancel(*args, **kw)
+
+    other = threading.Thread(target=bot.om._fallback_close,
+                             args=(bot.pos, 98.0, "SL_REPAIR_UNREACHABLE"))
+
+    def close_all_during_the_other_close():
+        other.start()
+        assert dropped.wait(10)
+        return close_all()
+
+    bot.om._cancel_position_siblings = slow_cancel
+    bot.om.kill_switch = close_all_during_the_other_close
+    try:
+        asyncio.run(api.kill_switch())
+        booked_too_early = _pnls(bot.orch)
+    finally:
+        go_on.set()
+        other.join(10)
+
+    assert booked_too_early == []
+    assert _pnls(bot.orch) == [LOSS]
+    assert bot.orch.lifecycle.positions[0].exits[0].price == 98.0
+
+
+def test_closed_at_is_set_after_the_exit_fields(bot):
+    """The kill switch reads closed_at as "price, reason and PnL are final"."""
+    seen = []
+
+    class Watched(type(bot.pos)):
+        def __setattr__(self, name, value):
+            if name == "closed_at":
+                seen.append((self.exit_price, self.exit_reason, self.pnl_usdt))
+            super().__setattr__(name, value)
+
+    bot.pos.__class__ = Watched
+    bot.om._record_close(bot.pos, 98.0, "manual")
+
+    assert seen == [(98.0, "manual", LOSS)]
+
+
 @pytest.mark.parametrize("reason", ["MAX_HOLD", "REVERSE"])
 def test_event_does_not_book_a_close_the_orchestrator_books_itself(bot, reason):
     assert bot.om._fallback_close(bot.pos, 98.0, reason) is True
