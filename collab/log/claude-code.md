@@ -472,3 +472,10 @@
 - ne yapıldı: tarama fiyatı SL/TP ötesinde görünce mantıksal pozisyonu kendi fiyatıyla kapatıp tahmini breaker'a kesin sonuç olarak yazıyordu; reconcile gerçek PnL'i artık işleyemiyordu. OrderManager pozisyonu canlı izlediği sürece kapanışı yalnız reconcile yapar. Borsada olmayan artık kayıtta tahmini zarar sayılır, tahmini kâr sayılmaz ve seriyi sıfırlamaz. CLI'ın yedek kapanışı da breaker'a yazılır. Dry-run ve backtest aynı. Emir ve limitler değişmedi.
 - VPS: N/A
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 20:57 UTC — V1 deploy: `135f87a` (EF-20261225-02)
+- task: EF-20261225-02 (operatör onayı 19:50 UTC) | branch/PR: claude/loving-feynman-tpa2b8-status2 | commit: PR'da
+- ne yapıldı: V1 `04d6a76` → `135f87a` (#396–#398), yalnız `efloud-bot`. Config farkı: `breaker_backcorrect_consecutive: true`. Geçişte borsada 0 pozisyon / 0 emir; 20:26 ve 20:56 kontrolleri temiz, canary ALL GREEN. Girişler kapalı (K1). STATUS güncellendi.
+- VPS: DEPLOYED 135f87a
+- not: Yeni PnL kaydı canlıda henüz sınanmadı (deploy'dan beri kapanan işlem yok).
+- istek: yok
