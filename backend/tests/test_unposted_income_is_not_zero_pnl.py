@@ -120,6 +120,13 @@ def test_close_during_entry_with_no_rows_keeps_the_loss_streak(bot, income):  # 
     assert bot.orch.breaker.consecutive_losses == 2
 
 
+def test_a_funding_credit_does_not_turn_a_guessed_loss_into_a_win(bot, income):  # noqa: F811
+    bot.om.client.get_price.return_value = 99.99
+    income.append({"incomeType": "FUNDING_FEE", "income": "0.2"})
+    assert _gone_from_exchange(bot) == [pytest.approx(0.15)]
+    assert bot.orch.breaker.consecutive_losses == 2
+
+
 def test_a_confirmed_win_still_resets_the_loss_streak(bot, income):  # noqa: F811
     income.append({"incomeType": "REALIZED_PNL", "income": "100"})
     assert _gone_from_exchange(bot, "SL-1") == [100.0]

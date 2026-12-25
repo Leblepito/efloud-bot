@@ -403,7 +403,7 @@ class Position:
     commission_paid: float = 0.0         # summed COMMISSION income for this position's fills
     funding_paid: float = 0.0            # summed FUNDING_FEE income over the position lifetime
     pnl_source: str = "estimated"        # "estimated" until reconciled, then "exchange"
-    pnl_unconfirmed: bool = False        # looked like no loss, but Binance had no PnL row yet
+    pnl_unconfirmed: bool = False        # Binance had no PnL row at the close
     trace_id: Optional[str] = None       # log correlation across orchestrator → DB
     bar_ts_ms: Optional[int] = None      # bar-aligned timestamp (UTC ms epoch)
 
@@ -2239,7 +2239,7 @@ class OrderManager:
             # The exit is a guess. A guessed loss counts; a guessed win waits for
             # the audit, or it could reset the loss streak and hide a daily trip.
             pnl_usdt = min(0.0, est_pnl_usdt) + res["net"]
-            pos.pnl_unconfirmed = est_pnl_usdt >= 0
+            pos.pnl_unconfirmed = True
 
         pos.exit_reason = reason
         pos.exit_price = exit_price
