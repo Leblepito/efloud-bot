@@ -460,10 +460,12 @@ def _marks_entry(method):
     def wrapper(self, *args, **kwargs):
         me = threading.get_ident()
         self._entering.add(me)
+        self._opening.add(me)
         try:
             return method(self, *args, **kwargs)
         finally:
             self._entering.discard(me)
+            self._opening.discard(me)
     return wrapper
 
 
@@ -526,7 +528,10 @@ class OrderManager:
         self._positions_lock = threading.RLock()
         # Threads between the start of open_position() and tracking the position.
         self._entering: set = set()
-        # () -> bool, set by SafeOrchestrator; asked right before an entry order.
+        # Threads anywhere in open_position(), the SL/TP verify included.
+        self._opening: set = set()
+        # () -> bool, asked right before an entry order. Set by SafeOrchestrator;
+        # BotRunner.stop() replaces it.
         self.entry_halted = None
         self.kill_entry_wait_sec = 10.0
         self.closed_positions: List[Position] = []  # son kapanan pozisyon history (DB'ye yazılır)
@@ -1506,7 +1511,7 @@ class OrderManager:
 
         # Last look: the caller's breaker check can be many seconds old.
         if self._entry_is_halted():
-            log.warning(f"🚫 [{symbol}] Entry rejected — breaker is HALTED")
+            log.warning(f"🚫 [{symbol}] Entry rejected — breaker is HALTED or the bot is stopping")
             return None
 
         # 1) Market entry order. If this fails, nothing was opened and no
@@ -1688,6 +1693,10 @@ class OrderManager:
     @property
     def entry_in_flight(self) -> bool:
         return bool(self._entering)
+
+    @property
+    def entry_running(self) -> bool:
+        return bool(self._opening)
 
     # ─────────────────────────────────────────────────────────────
     # Reconciliation — primary source of truth for closes

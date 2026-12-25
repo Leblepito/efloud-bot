@@ -11,6 +11,7 @@ import asyncio
 import concurrent.futures
 import logging
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -113,6 +114,11 @@ class BotRunner:
         self.last_cycle_duration_ms: int = 0
         self.running = False
         self.stopped = False
+        # stop() cannot end a scan that is running in a pool thread; start() waits
+        # for it, so that two runs never share the exchange and the state files.
+        self._run_id = 0                    # stop() moves it on
+        self._working: set = set()          # threads running _run_tracked()
+        self.old_work_wait_sec = 60.0
         self.last_error: Optional[str] = None
         self.pubsub_task: Optional[asyncio.Task] = None  # Phase 3.1 Pub/Sub consumer
 
@@ -185,9 +191,19 @@ class BotRunner:
             log.info("start() ignored — runner already running")
             return
 
-        # Yeni başlatma denemesi → stop flag ve eski hatayı temizle
-        self.stopped = False
         self.last_error = None
+        run_id = self._run_id
+        if not await self._old_work_done():
+            self.last_error = ("Previous run is still running (scan or entry) — "
+                               "bot not started, press Start again")
+            log.error(self.last_error)
+            return
+        if self._run_id != run_id:
+            log.info("start() cancelled — stop() was called while it was waiting")
+            return
+
+        # Yeni başlatma denemesi → stop flag temizle
+        self.stopped = False
 
         cfg_path = os.environ.get("EFLOUD_CONFIG_PATH", CONFIG_PATH_DEFAULT)
         log.info(f"Loading config: {cfg_path}")
@@ -420,8 +436,38 @@ class BotRunner:
         except Exception as e:
             log.warning(f"Pub/Sub consumer failed to start (non-critical): {e}")
 
+    async def _old_work_done(self) -> bool:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.old_work_wait_sec
+        while self._working or (
+                self.order_mgr is not None and self.order_mgr.entry_running is True):
+            if loop.time() >= deadline:
+                return False
+            await asyncio.sleep(0.05)
+        return True
+
+    async def _in_thread(self, fn, *args):
+        """run_in_executor for trading work, visible to _old_work_done()."""
+        return await asyncio.get_running_loop().run_in_executor(
+            None, self._run_tracked, self._run_id, fn, args)
+
+    def _run_tracked(self, run_id: int, fn, args: tuple):
+        me = threading.get_ident()
+        self._working.add(me)
+        try:
+            # After add(): start() either sees this thread or it stops here.
+            if run_id != self._run_id:
+                return None
+            return fn(*args)
+        finally:
+            self._working.discard(me)
+
     async def stop(self) -> None:
         self.stopped = True
+        self._run_id += 1
+        if self.order_mgr is not None:
+            # The old thread keeps this manager; start() builds a new one.
+            self.order_mgr.entry_halted = lambda: True
         # Phase 3.1: stop Pub/Sub consumer
         if self.pubsub_task and not self.pubsub_task.done():
             try:
@@ -494,9 +540,9 @@ class BotRunner:
 
                 # Reconcile first (sync ccxt — run in thread)
                 if self.order_mgr and not self.cfg["operation"]["dry_run"]:
-                    closed = await loop.run_in_executor(None, self.order_mgr.reconcile)
+                    closed = await self._in_thread(self.order_mgr.reconcile)
                     self.runtime_state.update_exchange_ping()    # NEW — exchange is reachable
-                    await self._persist_closes(closed)
+                    await self._persist_closes(closed or [])
 
                     # Update database for any audited P&L corrections
                     detailed_corrections = getattr(self.order_mgr, "_detailed_pnl_corrections", None)
@@ -525,7 +571,7 @@ class BotRunner:
                     log.info(f"Reaped {reaped} dead instances")
 
                 # Run scan cycle
-                await loop.run_in_executor(None, self._scan_universe)
+                await self._in_thread(self._scan_universe)
 
                 duration_ms = int((loop.time() - t0) * 1000)
                 self.last_cycle_duration_ms = duration_ms
@@ -584,10 +630,9 @@ class BotRunner:
         interval = max(0.2, float(ws_cfg.get("touch_interval_sec", 1.0)))
         max_age_ms = int(ws_cfg.get("touch_max_age_ms", 5000))
         tf_entry = self.cfg["timeframes"]["entry"]
-        loop = asyncio.get_running_loop()
         while not self.stopped:
             try:
-                await loop.run_in_executor(None, self._touch_scan, tf_entry, max_age_ms)
+                await self._in_thread(self._touch_scan, tf_entry, max_age_ms)
             except asyncio.CancelledError:
                 raise
             except Exception as e:
@@ -697,6 +742,9 @@ class BotRunner:
         log.info(f"⏳ New entry candle closed (boundary: {current_candle_ts} ms). Scanning symbol universe...")
 
         for sym in symbols:
+            if self.stopped:
+                self.last_scan_candle_ts = 0    # the next run scans this candle in full
+                return
             try:
                 df_htf = self.client.fetch_ohlcv(sym, tf["htf"], limit)
                 df_mtf = self.client.fetch_ohlcv(sym, tf["mtf"], limit)
