@@ -436,7 +436,9 @@ async def kill_switch() -> dict:
     remaining = runner.order_mgr._positions_snapshot()
     still_open = [f"{p.symbol} {p.direction}" for p in remaining]
     for p in tracked:
-        if p not in remaining:
+        # Without closed_at another thread is still finishing this close, with no
+        # price or PnL yet; its own event books it.
+        if p not in remaining and p.closed_at:
             # No-op if the close event booked it. That event skips a close that
             # settled a pending MAX_HOLD/REVERSE order under its old reason.
             runner._sync_reconciled_close_to_logical(p)
