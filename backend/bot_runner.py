@@ -11,6 +11,7 @@ import asyncio
 import concurrent.futures
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -178,8 +179,25 @@ class BotRunner:
                     self.last_error = "Start cancelled — Stop was pressed during startup"
                     log.warning(self.last_error)
                     break
+        except Exception as e:
+            # Type only: exchange errors can carry the signed request.
+            self.last_error = f"Start failed: {type(e).__name__} (details in the log)"
+            if self._start_wanted:
+                self._alert_not_started()
+            raise
+        else:
+            if self.last_error and self._start_wanted and not (self.running and not self.stopped):
+                self._alert_not_started()
         finally:
             self._starting = False
+
+    def _alert_not_started(self) -> None:
+        """healthz counts a failed start as a deliberate stop, so nothing else alerts."""
+        # Markdown characters: an unpaired one makes Telegram reject the message.
+        reason = re.sub(r"[_*`\[]", " ", str(self.last_error))
+        # Not awaited: Telegram can take seconds.
+        asyncio.get_running_loop().run_in_executor(
+            None, self.notifier.send, f"⛔ Bot not started: {reason}")
 
     async def _start_impl(self) -> bool:
         """Returns True only if a stop() interrupted it after its first await."""
@@ -196,6 +214,7 @@ class BotRunner:
                 self.runtime_state.snapshot()["crash_count"],
                 30,
             )
+            self.last_error = None  # the alerter reports it from healthz
             return False  # Bot stays alive (FastAPI + healthz); no trading task created.
 
         # Idempotent: zaten running iken tekrar çağrılırsa hiçbir şey yapma
@@ -208,10 +227,6 @@ class BotRunner:
             self.last_error = ("Previous run is still running (scan or entry) — "
                                "bot not started, press Start again")
             log.error(self.last_error)
-            # healthz counts this as a deliberate stop, so nothing else alerts.
-            # Not awaited: Telegram can take seconds.
-            asyncio.get_running_loop().run_in_executor(
-                None, self.notifier.send, f"⛔ {self.last_error}")
             return False
         if not self._start_wanted:
             self.last_error = "Start cancelled — Stop was pressed while it was waiting"

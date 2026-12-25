@@ -460,4 +460,9 @@
 - ne yapıldı: kapanış ancak hesap işlemleri (`userTrades`) tüm miktarı kapsıyor ve gelir satırlarıyla tutuyorsa kesin sayılır; TP1 satırı son parçanın zararını gizleyemez. Gelir okuması hata verirse tahmini kâr yazılmaz, tahmini zarar yazılır. Audit düzeltmeleri reconcile'dan hemen sonra breaker'a işlenir ve diske yazılır; önceden duraklatma veya elle reset ile kapanmış kayıp serisi tekrar sayılmaz. REVERSE/MAX_HOLD kapanışı da borsa PnL'i ile yazılır. `safety.breaker_backcorrect_consecutive: true` (V1 ve demo). Limitler değişmedi.
 - VPS: N/A
 - not: restart'tan önce kapanıp doğrulanmamış pozisyonun düzeltmesi gelmez (temkinli tahmin kalır). Scan, reconcile'dan önce mantıksal pozisyonu fiyatla kapatırsa hâlâ tahmin yazılır (ayrı iş).
+
+## 2026-12-25 — Başlatma hatası Telegram'a bildiriliyor
+- task: operatör isteği ("Dört sorunu düzelt", 3) | branch/PR: claude/loving-feynman-tpa2b8-start-alert | commit: PR'da
+- ne yapıldı: config, anahtar, marjin veya beklenmeyen hata yüzünden başlamayan bot bir Telegram mesajı gönderir. Operatörün durdurduğu başlatma mesaj göndermez; crash-loop'u alerter zaten bildirir. İstek ayrıntısı mesaja girmez, log'da kalır.
+- VPS: N/A
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı

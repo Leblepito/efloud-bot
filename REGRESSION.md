@@ -531,7 +531,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 51
+Mapped tests: 52
 
 <details><summary>test files</summary>
 
@@ -555,6 +555,7 @@ Mapped tests: 51
 - `backend/tests/test_equity_contract.py`
 - `backend/tests/test_evaluate_backtest_gates.py`
 - `backend/tests/test_events_threadsafe.py`
+- `backend/tests/test_failed_start_alerts.py`
 - `backend/tests/test_healthz.py`
 - `backend/tests/test_kill_switch_persist.py`
 - `backend/tests/test_kronos_integration.py`
@@ -959,7 +960,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 63
+Mapped tests: 64
 
 <details><summary>test files</summary>
 
@@ -983,6 +984,7 @@ Mapped tests: 63
 - `backend/tests/test_config_smc_v2_defaults.py`
 - `backend/tests/test_default_config_path.py`
 - `backend/tests/test_engine_purity.py`
+- `backend/tests/test_failed_start_alerts.py`
 - `backend/tests/test_main_om_wiring.py`
 - `backend/tests/test_migrate.py`
 - `backend/tests/test_position_excursion.py`
