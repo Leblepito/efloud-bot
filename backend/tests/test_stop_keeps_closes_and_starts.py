@@ -148,3 +148,25 @@ async def test_operator_is_told_when_start_gives_up(runner):  # noqa: F811
 
     runner.notifier.send.assert_called_once()
     assert "still running" in runner.notifier.send.call_args.args[0]
+
+
+async def test_reconcile_created_just_before_a_stop_does_not_run_after_it(tmp_path, monkeypatch):
+    """stop() can land after the loop created the task and before the task ran."""
+    monkeypatch.setattr(mod, "db", MagicMock(log_audit=AsyncMock()))
+    r = _runner_with_open_short(tmp_path)
+    r.cfg = {"operation": {"check_interval_sec": 60, "dry_run": False}}
+    r.order_mgr = MagicMock()
+    create_task = asyncio.create_task
+
+    def stop_lands_here(coro, **kw):
+        task = create_task(coro, **kw)
+        r.stopped, r._run_id = True, r._run_id + 1      # first lines of stop()
+        return task
+
+    loop_task = create_task(r._run_loop())
+    monkeypatch.setattr(mod.asyncio, "create_task", stop_lands_here)
+    await asyncio.sleep(0.3)
+    loop_task.cancel()
+
+    assert r._reconcile_task.done()
+    r.order_mgr.reconcile.assert_not_called()

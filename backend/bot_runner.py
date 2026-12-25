@@ -467,10 +467,10 @@ class BotRunner:
             await asyncio.sleep(0.05)
         return True
 
-    async def _in_thread(self, fn, *args):
+    async def _in_thread(self, fn, *args, run_id: Optional[int] = None):
         """run_in_executor for trading work, visible to _old_work_done()."""
         return await asyncio.get_running_loop().run_in_executor(
-            None, self._run_tracked, self._run_id, fn, args)
+            None, self._run_tracked, self._run_id if run_id is None else run_id, fn, args)
 
     def _run_tracked(self, run_id: int, fn, args: tuple):
         me = threading.get_ident()
@@ -573,7 +573,7 @@ class BotRunner:
                 # Reconcile first (sync ccxt — run in thread)
                 if self.order_mgr and not self.cfg["operation"]["dry_run"]:
                     # Shielded: stop() cancels this loop, not the reconcile.
-                    self._reconcile_task = asyncio.create_task(self._reconcile())
+                    self._reconcile_task = asyncio.create_task(self._reconcile(self._run_id))
                     await asyncio.shield(self._reconcile_task)
 
                     # Update database for any audited P&L corrections
@@ -631,8 +631,9 @@ class BotRunner:
             except asyncio.CancelledError:
                 raise
 
-    async def _reconcile(self) -> None:
-        closed = await self._in_thread(self._reconcile_and_book)
+    async def _reconcile(self, run_id: int) -> None:
+        """run_id comes from the loop: a stop() can land before this task first runs."""
+        closed = await self._in_thread(self._reconcile_and_book, run_id=run_id)
         self.runtime_state.update_exchange_ping()    # exchange is reachable
         await self._persist_closes(closed or [])
 
