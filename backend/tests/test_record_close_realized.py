@@ -52,10 +52,9 @@ def test_record_close_uses_exchange_net_when_available():
     assert pos.realized_pnl_exchange == 9.2   # net + 0.5 per fake
 
 
-def test_record_close_falls_back_to_estimate_on_soft_fail():
-    m = _mgr(_FakeClient(net=None))   # ok=False
-    pos = _pos()
-    m._record_close(pos, exit_price=109.0, reason="TP1")
-    assert pos.pnl_source == "estimated"
-    # gross estimate = (109 - 100) * 1.0 = 9.0
-    assert pos.pnl_usdt == 9.0
+def test_record_close_soft_fail_books_only_an_estimated_loss():
+    for exit_price, booked in ((91.0, -9.0), (109.0, 0.0)):
+        m = _mgr(_FakeClient(net=None))   # ok=False
+        pos = _pos()
+        m._record_close(pos, exit_price=exit_price, reason="SL")
+        assert (pos.pnl_source, pos.pnl_usdt) == ("estimated", booked)

@@ -931,7 +931,11 @@ class SafeOrchestrator:
                         pass
                 return False
 
-        self.lifecycle.close_position(opposite_pos, current_price, "REVERSE")
+        # One step: the kill switch may book this close from its own thread.
+        with self.breaker.lock:
+            self.lifecycle.close_position(opposite_pos, current_price, "REVERSE")
+            if exchange_close_ran and isinstance(exchange_pos.closed_at, str):
+                self._book_exchange_close(exchange_pos, opposite_pos)
         # Journal-write avoidance: when exchange_close_ran is True, the
         # OrderManager path already wrote a TradeSnapshot via its own
         # _journal_record_close (keyed on exchange_pos.order_id). The
@@ -1001,7 +1005,11 @@ class SafeOrchestrator:
                             pass
                     return False
 
-        self.lifecycle.close_position(pos, current_price, "MANUAL")
+        # One step: the kill switch may book this close from its own thread.
+        with self.breaker.lock:
+            self.lifecycle.close_position(pos, current_price, "MANUAL")
+            if exchange_close_ran and isinstance(exchange_pos.closed_at, str):
+                self._book_exchange_close(exchange_pos, pos)
         # When the exchange path ran, OrderManager._fallback_close already wrote a
         # close TradeSnapshot; avoid a duplicate orchestrator-side row (mirror
         # _handle_reverse).
@@ -1423,37 +1431,17 @@ class SafeOrchestrator:
             
             # Trade öncesi mevcut pozisyonları güncelle (SL/TP/weakness)
             prev_open_count = len(self.lifecycle.open_positions())
-            self.lifecycle.on_tick(price_map, intent_checker=weakness_check)
+            self.lifecycle.on_tick(price_map, intent_checker=weakness_check,
+                                   closed_elsewhere=self._live_on_exchange)
             new_open_count = len(self.lifecycle.open_positions())
             
             # Kapanan trade'ler varsa breaker'a bildir
             self._report_closed_to_breaker(actions, now=now)
             
-            # M4: re-apply exchange-truth PnL corrections to the breaker's consecutive
-            # -loss counter. A sign-flipped local estimate can wrongly RESET the
-            # counter; audit_realized_pnl corrects pnl_usdt and collects the deltas.
-            # We always drain the list (no leak) but only apply sign-flipped
-            # corrections when breaker_backcorrect_consecutive is enabled (default OFF).
-            # Over-counting is fail-CLOSED (breaker trips earlier, never later).
-            corrections = getattr(self.order_manager, "_last_pnl_corrections", None) if self.order_manager else None
-            if corrections:
-                # E-5 hardening (2026-07-17): drain her koşulda finally'de —
-                # record_trade_correction ortada raise ederse clear() atlanıp
-                # uygulanmış düzeltmeler sonraki cycle'da İKİNCİ kez
-                # uygulanıyordu (çift balance deltası + yanlış ledger eşleşmesi).
-                try:
-                    if self.config.get("safety", {}).get("breaker_backcorrect_consecutive", False):
-                        # E-5 (2026-07-18): audit'in ürettiği trade_id artık
-                        # breaker'a threadlenir — ledger eşleşmesi id-first
-                        # (değer-ikizi kayıtlarda yanlış-kayıt mutasyonu biter).
-                        for trade_id, old_pnl, new_pnl in corrections:
-                            if (old_pnl >= 0) != (new_pnl >= 0):  # sign flip only
-                                self.breaker.record_trade_correction(
-                                    old_pnl, new_pnl, trade_id=trade_id)
-                                actions.append(f"Breaker corrected PnL ${old_pnl:.2f}→${new_pnl:.2f}")
-                finally:
-                    corrections.clear()
-            
+            # M4: exchange-truth PnL corrections. The FastAPI daemon applies them
+            # right after its reconcile(); the CLI loop gets them only here.
+            self.apply_pnl_corrections(actions)
+
             # Orphan hedge cleanup
             orphans = cleanup_orphan_hedges(self.lifecycle.positions, log)
             for o in orphans:
@@ -2791,6 +2779,13 @@ class SafeOrchestrator:
                     f"sl_anchor={cand.htf_swing_anchor:.8g} | {cand.reasons[0]}"
                 )
 
+    def _live_on_exchange(self, pos) -> bool:
+        """True while OrderManager tracks this side live: reconcile() closes it."""
+        om = self.order_manager
+        return om is not None and om.dry_run is False and any(
+            p.symbol == pos.symbol and p.direction == pos.direction
+            for p in om._positions_snapshot())
+
     def _report_closed_to_breaker(self, actions: list, now: Optional[datetime] = None) -> None:
         """Record newly closed positions to the breaker once, at cycle time.
 
@@ -2798,14 +2793,52 @@ class SafeOrchestrator:
         A wall-clock timestamp in backtest made every simulated trade count as
         "today", so the daily-loss limit tripped on the whole run's losses.
         """
+        # Live, only a leftover the exchange no longer has gets here (every other
+        # close is booked with its exchange PnL), so its result is a guess: a loss
+        # counts, a win does not and leaves the loss streak alone.
+        guess = getattr(getattr(self, "order_manager", None), "dry_run", None) is False
         # Not while an operator close is between closing and recording a position.
         with self.breaker.lock:
             for p in self.lifecycle.positions:
                 if not p.is_open and p.closed_at and \
                    not getattr(p, "_reported_to_breaker", False):
-                    self.breaker.record_trade(p.realized_pnl, timestamp=now)
+                    pnl = min(0.0, p.realized_pnl) if guess else p.realized_pnl
+                    self.breaker.record_trade(pnl, timestamp=now, confirmed=not guess)
                     p._reported_to_breaker = True
-                    actions.append(f"Recorded PnL ${p.realized_pnl:.2f} to breaker")
+                    actions.append(f"Recorded PnL ${pnl:.2f} to breaker")
+
+    def apply_pnl_corrections(self, actions: Optional[list] = None) -> None:
+        """Pass the PnL audit's corrections to the breaker, each exactly once.
+
+        Every one, not only a changed sign: a larger loss also counts towards the
+        daily limit. Off: `safety.breaker_backcorrect_consecutive`.
+        """
+        corrections = getattr(self.order_manager, "_last_pnl_corrections", None)
+        if not isinstance(corrections, list) or not corrections:
+            return
+        apply = self.config.get("safety", {}).get("breaker_backcorrect_consecutive", False)
+        with self.breaker.lock:
+            while corrections:
+                # Removed first: a correction that raises must not be applied twice.
+                trade_id, old_pnl, new_pnl = corrections.pop(0)
+                if apply:
+                    self.breaker.record_trade_correction(old_pnl, new_pnl, trade_id=trade_id)
+                    if actions is not None:
+                        actions.append(f"Breaker corrected PnL ${old_pnl:.2f}→${new_pnl:.2f}")
+            if apply:
+                self._persist_state()
+
+    def _book_exchange_close(self, exchange_pos, logical) -> None:
+        """Book a closed logical position with the PnL of its exchange close, once."""
+        with self.breaker.lock:
+            if getattr(exchange_pos, "_reported_to_breaker", False) is not True:
+                self.breaker.record_trade(
+                    exchange_pos.pnl_usdt,
+                    trade_id=exchange_pos.order_id
+                    or f"{exchange_pos.symbol}-{exchange_pos.opened_at}",
+                    confirmed=getattr(exchange_pos, "pnl_unconfirmed", False) is not True)
+            logical._reported_to_breaker = exchange_pos._reported_to_breaker = True
+            self._persist_state()
 
     def _book_close_during_entry(self, exchange_pos, logical) -> None:
         """Book an operator close that came before the logical position existed.
@@ -2823,12 +2856,7 @@ class SafeOrchestrator:
                 logical, exchange_pos.exit_price, exchange_pos.exit_reason)
             self._journal_record_exit(
                 logical, exchange_pos.exit_price, exchange_pos.exit_reason)
-            self.breaker.record_trade(
-                exchange_pos.pnl_usdt,
-                trade_id=exchange_pos.order_id or f"{exchange_pos.symbol}-{exchange_pos.opened_at}",
-                confirmed=getattr(exchange_pos, "pnl_unconfirmed", False) is not True)
-            logical._reported_to_breaker = exchange_pos._reported_to_breaker = True
-            self._persist_state()
+            self._book_exchange_close(exchange_pos, logical)
 
     def _maybe_alert_hold_age(self, pos) -> None:
         """Log one HOLD_AGE warning per `safety.hold_alert_hours` a position stays

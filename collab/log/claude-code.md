@@ -477,3 +477,36 @@
 - VPS: N/A
 - not: satırı geç gelen gerçek bir kâr da seriyi sıfırlamaz; bot erken duraklayabilir. TP1 satırının son parçayı gizlemesi ve gelir okuması hatasında tahmini kâr yazılması hâlâ açık.
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 16:34 UTC — V1 deploy: 04d6a76 (EF-20261225-01-b)
+- task: operatör isteği ("Deploy ticket hazırla") | branch/PR: claude/loving-feynman-tpa2b8 | commit: PR'da
+- ne yapıldı: V1 `f642473` → `04d6a76`. İlk ticket (EF-20261225-01) Risk FAIL aldı: VPS'teki commit'siz bir değişiklik image'a fark edilmeden girebilirdi; `-b` buna durma kontrolü ekledi, Risk PASS. Operatör `approve EF-20261225-01-b` yazdı (14:08 UTC) ve komutları kendisi çalıştırdı.
+- VPS: DEPLOYED 04d6a76
+- geçiş (14:39 UTC): `efloud-bot` + `alerter` + `autoheal` yeniden oluşturuldu. 14:48 ve 16:33 UTC kontrolleri: healthz `ok`, breaker OPEN, PID 1 uvicorn, `grace=30 init=false`, `Traceback` / `fallback_close_failed` yok, canary ALL GREEN. Yeni girişler kapalı.
+- not: gerçek bir kapanış henüz yeni kodla gözlenmedi. Girişleri açmadan önce kalanlar: (1) TP1 satırı son bacağın zararını gizleyebilir; (2) gelir okuması hatasında tahmini kâr tam yazılır; (3) 60 sn bekleme dışındaki start hataları botu uyarısız kapalı bırakır; (4) `breaker_backcorrect_consecutive: false` iken sonradan gelen PnL düzeltmesi breaker'a ulaşmaz.
+- istek: operator → merge; girişleri açmak ayrı ticket
+
+## 2026-12-25 — Kapanış PnL'i Binance işlemleriyle doğrulanıyor, düzeltmeler breaker'a işleniyor
+- task: operatör isteği ("Dört sorunu düzelt", 1-2-4) | branch/PR: claude/loving-feynman-tpa2b8-confirmed-pnl | commit: PR'da
+- ne yapıldı: kapanış ancak hesap işlemleri (`userTrades`) tüm miktarı kapsıyor ve gelir satırlarıyla tutuyorsa kesin sayılır; TP1 satırı son parçanın zararını gizleyemez. Gelir okuması hata verirse tahmini kâr yazılmaz, tahmini zarar yazılır. Audit düzeltmeleri reconcile'dan hemen sonra breaker'a işlenir ve diske yazılır; önceden duraklatma veya elle reset ile kapanmış kayıp serisi tekrar sayılmaz. REVERSE/MAX_HOLD kapanışı da borsa PnL'i ile yazılır. `safety.breaker_backcorrect_consecutive: true` (V1 ve demo). Limitler değişmedi.
+- VPS: N/A
+- not: restart'tan önce kapanıp doğrulanmamış pozisyonun düzeltmesi gelmez (temkinli tahmin kalır). Scan, reconcile'dan önce mantıksal pozisyonu fiyatla kapatırsa hâlâ tahmin yazılır (ayrı iş).
+
+## 2026-12-25 — Başlatma hatası Telegram'a bildiriliyor
+- task: operatör isteği ("Dört sorunu düzelt", 3) | branch/PR: claude/loving-feynman-tpa2b8-start-alert | commit: PR'da
+- ne yapıldı: config, anahtar, marjin veya beklenmeyen hata yüzünden başlamayan bot bir Telegram mesajı gönderir. Operatörün durdurduğu başlatma mesaj göndermez; crash-loop'u alerter zaten bildirir. İstek ayrıntısı mesaja girmez, log'da kalır.
+- VPS: N/A
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 — Tarama, borsada açık pozisyonu kapatmıyor
+- task: operatör isteği ("Tahmini sonucu düzelt", PR 396 risk review bulgusu A2) | branch/PR: claude/loving-feynman-tpa2b8-scan-close | commit: PR'da
+- ne yapıldı: tarama fiyatı SL/TP ötesinde görünce mantıksal pozisyonu kendi fiyatıyla kapatıp tahmini breaker'a kesin sonuç olarak yazıyordu; reconcile gerçek PnL'i artık işleyemiyordu. OrderManager pozisyonu canlı izlediği sürece kapanışı yalnız reconcile yapar. Borsada olmayan artık kayıtta tahmini zarar sayılır, tahmini kâr sayılmaz ve seriyi sıfırlamaz. CLI'ın yedek kapanışı da breaker'a yazılır. Dry-run ve backtest aynı. Emir ve limitler değişmedi.
+- VPS: N/A
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 20:57 UTC — V1 deploy: `135f87a` (EF-20261225-02)
+- task: EF-20261225-02 (operatör onayı 19:50 UTC) | branch/PR: claude/loving-feynman-tpa2b8-status2 | commit: PR'da
+- ne yapıldı: V1 `04d6a76` → `135f87a` (#396–#398), yalnız `efloud-bot`. Config farkı: `breaker_backcorrect_consecutive: true`. Geçişte borsada 0 pozisyon / 0 emir; 20:26 ve 20:56 kontrolleri temiz, canary ALL GREEN. Girişler kapalı (K1). STATUS güncellendi.
+- VPS: DEPLOYED 135f87a
+- not: Yeni PnL kaydı canlıda henüz sınanmadı (deploy'dan beri kapanan işlem yok).
+- istek: yok

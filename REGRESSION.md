@@ -108,7 +108,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 55
+Mapped tests: 56
 
 <details><summary>test files</summary>
 
@@ -120,6 +120,7 @@ Mapped tests: 55
 - `backend/tests/test_balance_methods.py`
 - `backend/tests/test_binance_client_default_type.py`
 - `backend/tests/test_binance_client_url_routing.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_entry_drift_guard.py`
 - `backend/tests/test_exchange_adapters.py`
 - `backend/tests/test_exchange_futures_methods.py`
@@ -313,7 +314,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 53
+Mapped tests: 54
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -327,6 +328,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_breaker_sim_time.py`
 - `backend/tests/test_breaker_sim_time_gate_gap.py`
 - `backend/tests/test_breaker_state_roundtrip.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_correlation_sizing.py`
 - `backend/tests/test_custom_calculator_sizing.py`
 - `backend/tests/test_db_bot_id_isolation.py`
@@ -408,7 +410,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 111
+Mapped tests: 112
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -519,6 +521,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_r13_structured_emits.py`
 - `tests/test_real_atr_bt22.py`
 - `tests/test_safe_orchestrator_lease.py`
+- `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
 - `tests/test_single_target_partial_fill.py`
@@ -534,7 +537,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 50
+Mapped tests: 53
 
 <details><summary>test files</summary>
 
@@ -553,10 +556,12 @@ Mapped tests: 50
 - `backend/tests/test_bot_runner_margin_enforce.py`
 - `backend/tests/test_bot_runner_smc_v2_wiring.py`
 - `backend/tests/test_candle_close_sync.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_default_config_path.py`
 - `backend/tests/test_equity_contract.py`
 - `backend/tests/test_evaluate_backtest_gates.py`
 - `backend/tests/test_events_threadsafe.py`
+- `backend/tests/test_failed_start_alerts.py`
 - `backend/tests/test_healthz.py`
 - `backend/tests/test_kill_switch_persist.py`
 - `backend/tests/test_kronos_integration.py`
@@ -585,6 +590,7 @@ Mapped tests: 50
 - `tests/test_healthz_not_started.py`
 - `tests/test_kill_switch_reports_open.py`
 - `tests/test_monthly_statement.py`
+- `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_sentiment_telemetry_only.py`
 - `tests/test_single_target_partial_fill.py`
 - `tests/test_two_target_close_reported.py`
@@ -965,7 +971,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 63
+Mapped tests: 66
 
 <details><summary>test files</summary>
 
@@ -984,10 +990,12 @@ Mapped tests: 63
 - `backend/tests/test_balance_unavailable_skip.py`
 - `backend/tests/test_bot_runner_lifecycle.py`
 - `backend/tests/test_bot_runner_smc_v2_wiring.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_collect_social_doctrine.py`
 - `backend/tests/test_config_smc_v2_defaults.py`
 - `backend/tests/test_default_config_path.py`
 - `backend/tests/test_engine_purity.py`
+- `backend/tests/test_failed_start_alerts.py`
 - `backend/tests/test_main_om_wiring.py`
 - `backend/tests/test_migrate.py`
 - `backend/tests/test_position_excursion.py`
@@ -1029,6 +1037,7 @@ Mapped tests: 63
 - `tests/test_max_hold_force_close.py`
 - `tests/test_pine_lab_parity.py`
 - `tests/test_portfolio_risk_rules.py`
+- `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_structure_validation_flag.py`
 - `tests/test_tp_reachability.py`

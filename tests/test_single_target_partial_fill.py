@@ -137,7 +137,8 @@ def make(ex, *, hedge=False, **kw):
     client.get_open_positions.side_effect = lambda *_a: [
         p for p in ex.fetch_positions() if p["contracts"] > 0]
     client.get_price.return_value = 105.0
-    client.fetch_realized_pnl.return_value = {"ok": False}
+    # No exchange PnL on this market, so the tests can check the estimate itself.
+    client.fetch_realized_pnl.return_value = {"ok": False, "unsupported": True}
     events = []
     om = OrderManager(client, dry_run=False, hedge_mode=hedge,
                       on_position_change=lambda e, _p: events.append(e))

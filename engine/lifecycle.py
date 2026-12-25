@@ -484,13 +484,15 @@ class PositionLifecycle:
 
     # ── Tick / bar güncellemesi ──
 
-    def on_tick(self, price_map: dict, intent_checker=None):
+    def on_tick(self, price_map: dict, intent_checker=None, closed_elsewhere=None):
         """
         Her fiyat güncellemesinde pozisyonları değerlendir.
 
         Args:
             price_map: {"BTC/USDT": 43521.0, ...}
             intent_checker: callable(pos) -> bool, True = momentum zayıf
+            closed_elsewhere: callable(pos) -> bool, True = the exchange closes it;
+                a price past SL/TP here is not a fill
         """
         for pos in list(self.positions):
             if not pos.is_open:
@@ -501,26 +503,30 @@ class PositionLifecycle:
                 continue
 
             is_long = pos.direction == "LONG"
+            may_close = closed_elsewhere is None or not closed_elsewhere(pos)
 
             # SL check
             if (is_long and price <= pos.sl) or (not is_long and price >= pos.sl):
-                self.close_position(pos, price, "SL")
+                if may_close:
+                    self.close_position(pos, price, "SL")
                 continue
 
             # TP2 check (full close) — skip in single-target mode (SMC v2)
             if pos.tp2 is not None:
                 if (is_long and price >= pos.tp2) or (not is_long and price <= pos.tp2):
-                    self.close_position(pos, price, "TP2")
+                    if may_close:
+                        self.close_position(pos, price, "TP2")
                     continue
 
             # TP1 check (%50 close + BE)
             if not pos.tp1_hit:
                 if (is_long and price >= pos.tp1) or (not is_long and price <= pos.tp1):
-                    self.partial_close(pos, price, 0.5, "TP1")
+                    if may_close or pos.tp2 is not None:    # single target: full close
+                        self.partial_close(pos, price, 0.5, "TP1")
                     continue
 
             # Hedge break-even check
-            if pos.scenario_id and "hedge_of_" in pos.scenario_id:
+            if may_close and pos.scenario_id and "hedge_of_" in pos.scenario_id:
                 if self.close_hedge_breakeven(pos, price):
                     continue
 

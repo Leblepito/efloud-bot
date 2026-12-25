@@ -58,6 +58,6 @@ Alternatif: dashboard UI'daki breaker reset butonu (aynı endpoint'i çağırır
 
 ## İlgili
 
-- `engine/safety/breaker.py:276` — `manual_reset()` (state OPEN, sayaçlar sıfır)
+- `engine/safety/breaker.py:282` — `manual_reset()` (state OPEN, sayaçlar sıfır)
 - `docs/runbooks/healthz-contract.md` — suspended semantiği
 - `docs/runbooks/crash-loop-recovery.md` — diğer `suspended` nedeni (crash_loop)
