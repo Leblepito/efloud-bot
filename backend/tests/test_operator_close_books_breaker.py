@@ -36,6 +36,7 @@ def bot(tmp_path, monkeypatch):
     runner.notifier, runner.community = MagicMock(), MagicMock()
     runner.order_mgr, runner.client = om, om.client
     runner.orch = _orch(tmp_path)
+    runner.orch.order_manager = om
     runner.orch.lifecycle.open_position(SYM, "LONG", 100.0, 5.0, 95.0, 110.0, 120.0)
     runner.orch._persist_state()
     om.on_position_change = runner._on_position_change

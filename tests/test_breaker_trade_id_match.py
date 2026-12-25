@@ -76,10 +76,11 @@ def test_value_fallback_when_no_id_given():
 
 
 def test_unknown_id_falls_back_to_value_match():
-    """id verildi ama ledger'da yok (karışık-sürüm kayıt / restart sonrası) →
-    değer-eşleşmesine düş; balance deltası TEK kez uygulanır."""
+    """id verildi ama ledger'da yok (id'siz yazılmış kayıt: CLI / eski sürüm) →
+    değer-eşleşmesine düş; balance deltası TEK kez uygulanır. Başka bir id taşıyan
+    kayıt eşleşmez: test_close_pnl_is_confirmed::test_an_unknown_id_…"""
     b = _breaker()
-    b.record_trade(-5.0, trade_id="X")
+    b.record_trade(-5.0)
     bal = b.current_balance
     b.record_trade_correction(old_pnl=-5.0, new_pnl=-6.5, trade_id="UNKNOWN")
     assert b.trades_this_week[0]["pnl"] == -6.5
