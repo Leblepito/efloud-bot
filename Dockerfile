@@ -60,4 +60,5 @@ EXPOSE 8080
 # biri 5 yanlış şifreyle 15 dk boyunca OPERATÖRÜN dashboard girişini de
 # kilitleyebiliyordu (kill-switch erişimi dahil). Trusted proxy = compose-içi
 # Caddy; container ağı dışından doğrudan erişim yok, bu yüzden '*' güvenli.
-CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips '*'"]
+# exec: without it SIGTERM stays in the shell and the shutdown code never runs.
+CMD ["sh", "-c", "exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips '*'"]

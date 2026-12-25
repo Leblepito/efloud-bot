@@ -6,8 +6,10 @@ services:
     image: efloud-bot:latest
     container_name: efloud-bot
     restart: unless-stopped
+    stop_grace_period: 30s          # BotRunner.stop() can take ~10 s (Docker default: 10)
     labels:
       - autoheal=true
+      - autoheal.stop.timeout=30
     env_file:
       - .env.production
     environment:
@@ -47,8 +49,10 @@ services:
     image: efloud-bot:latest        # V1'in build ettiği image (ayrı build yok)
     container_name: efloud-bot-long
     restart: unless-stopped
+    stop_grace_period: 30s
     labels:
       - autoheal=true
+      - autoheal.stop.timeout=30
     env_file:
       - .env.production.long
     expose:
@@ -77,8 +81,10 @@ services:
     image: efloud-bot:latest        # V1'in build ettiği image (ayrı build yok)
     container_name: efloud-bot-scalp
     restart: unless-stopped
+    stop_grace_period: 30s
     labels:
       - autoheal=true
+      - autoheal.stop.timeout=30
     env_file:
       - .env.production.scalp
     expose:
@@ -113,8 +119,10 @@ services:
     image: efloud-bot:demo
     container_name: efloud-bot-demo
     restart: unless-stopped
+    stop_grace_period: 30s
     labels:
       - autoheal=true
+      - autoheal.stop.timeout=30
     env_file:
       - .env.demo
     expose:
@@ -168,6 +176,7 @@ services:
       - AUTOHEAL_INTERVAL=60        # check unhealthy containers every 60s
       - AUTOHEAL_START_PERIOD=600   # matches efloud-bot start_period (10-min warmup)
       - AUTOHEAL_CONTAINER_LABEL=autoheal  # only restart containers tagged autoheal=true
+      - CURL_TIMEOUT=60             # must outlast autoheal.stop.timeout=30
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     logging:
