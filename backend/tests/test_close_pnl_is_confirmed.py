@@ -296,3 +296,51 @@ def test_orchestrator_closes_book_the_exchange_result(bot, ex, how):  # noqa: F8
     bot.orch._report_closed_to_breaker([])
     assert _booked(bot) == [-20.0]
     assert bot.orch.breaker.consecutive_losses == 3
+
+
+@pytest.mark.parametrize("how", ["REVERSE", "MAX_HOLD"])
+def test_a_kill_switch_during_an_orchestrator_close_books_once(bot, ex, how):  # noqa: F811
+    """The kill switch books any close that finished while it ran, on another thread."""
+    bot.orch.order_manager = bot.om
+    logical = bot.orch.lifecycle.positions[0]
+    ex.fill(5, 20.0)
+    close = bot.om._fallback_close
+
+    def close_then_kill_switch_books(*a):
+        done = close(*a)
+        bot.runner._sync_reconciled_close_to_logical(bot.pos)
+        return done
+
+    bot.om._fallback_close = close_then_kill_switch_books
+    if how == "REVERSE":
+        assert bot.orch._handle_reverse(logical, bot.pos.symbol, 103.0)
+    else:
+        assert bot.orch._force_close_max_hold(logical, 103.0)
+    bot.orch._report_closed_to_breaker([])
+    assert _booked(bot) == [20.0]
+
+
+def test_a_failed_save_of_a_correction_does_not_lose_the_close(bot, ex):  # noqa: F811
+    def disk_full():
+        raise OSError("no space left on device")
+
+    bot.ex.contracts = 0.0
+    bot.ex.orders = {"SL-1": None}
+    bot.orch.apply_pnl_corrections = disk_full
+    assert bot.runner._reconcile_and_book() == [bot.pos]
+
+
+def test_a_zero_saved_by_an_older_version_does_not_end_the_streak():
+    """That version did not save whether the PnL was confirmed."""
+    b = _breaker()
+    b.record_trade(-1.0, trade_id="A")
+    b.record_trade(-1.0, trade_id="B")
+    b.record_trade(0.0, trade_id="C", confirmed=False)
+    b.record_trade(-1.0, trade_id="D")
+    saved = b.to_dict()
+    for t in saved["trades_this_week"]:
+        del t["confirmed"], t["streak_done"]
+    b = _breaker()
+    b.restore_from_dict(saved)
+    b.record_trade_correction(-1.0, -2.0, trade_id="D")
+    assert b.consecutive_losses == 3

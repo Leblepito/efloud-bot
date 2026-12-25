@@ -929,9 +929,11 @@ class SafeOrchestrator:
                         pass
                 return False
 
-        self.lifecycle.close_position(opposite_pos, current_price, "REVERSE")
-        if exchange_close_ran and isinstance(exchange_pos.closed_at, str):
-            self._book_exchange_close(exchange_pos, opposite_pos)
+        # One step: the kill switch may book this close from its own thread.
+        with self.breaker.lock:
+            self.lifecycle.close_position(opposite_pos, current_price, "REVERSE")
+            if exchange_close_ran and isinstance(exchange_pos.closed_at, str):
+                self._book_exchange_close(exchange_pos, opposite_pos)
         # Journal-write avoidance: when exchange_close_ran is True, the
         # OrderManager path already wrote a TradeSnapshot via its own
         # _journal_record_close (keyed on exchange_pos.order_id). The
@@ -1001,9 +1003,11 @@ class SafeOrchestrator:
                             pass
                     return False
 
-        self.lifecycle.close_position(pos, current_price, "MANUAL")
-        if exchange_close_ran and isinstance(exchange_pos.closed_at, str):
-            self._book_exchange_close(exchange_pos, pos)
+        # One step: the kill switch may book this close from its own thread.
+        with self.breaker.lock:
+            self.lifecycle.close_position(pos, current_price, "MANUAL")
+            if exchange_close_ran and isinstance(exchange_pos.closed_at, str):
+                self._book_exchange_close(exchange_pos, pos)
         # When the exchange path ran, OrderManager._fallback_close already wrote a
         # close TradeSnapshot; avoid a duplicate orchestrator-side row (mirror
         # _handle_reverse).
@@ -1425,7 +1429,7 @@ class SafeOrchestrator:
             self._report_closed_to_breaker(actions, now=now)
             
             # M4: exchange-truth PnL corrections. The FastAPI daemon applies them
-            # right after its reconcile(); this covers the CLI loop.
+            # right after its reconcile(); the CLI loop gets them only here.
             self.apply_pnl_corrections(actions)
 
             # Orphan hedge cleanup
@@ -2800,12 +2804,14 @@ class SafeOrchestrator:
                 self._persist_state()
 
     def _book_exchange_close(self, exchange_pos, logical) -> None:
-        """Book a closed logical position with the PnL of its exchange close."""
+        """Book a closed logical position with the PnL of its exchange close, once."""
         with self.breaker.lock:
-            self.breaker.record_trade(
-                exchange_pos.pnl_usdt,
-                trade_id=exchange_pos.order_id or f"{exchange_pos.symbol}-{exchange_pos.opened_at}",
-                confirmed=getattr(exchange_pos, "pnl_unconfirmed", False) is not True)
+            if getattr(exchange_pos, "_reported_to_breaker", False) is not True:
+                self.breaker.record_trade(
+                    exchange_pos.pnl_usdt,
+                    trade_id=exchange_pos.order_id
+                    or f"{exchange_pos.symbol}-{exchange_pos.opened_at}",
+                    confirmed=getattr(exchange_pos, "pnl_unconfirmed", False) is not True)
             logical._reported_to_breaker = exchange_pos._reported_to_breaker = True
             self._persist_state()
 

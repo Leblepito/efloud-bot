@@ -500,7 +500,8 @@ class CircuitBreaker:
                 trades.append({"pnl": pnl,
                                "ts": _naive_utc(datetime.fromisoformat(t["ts"])),
                                "trade_id": t.get("trade_id"),
-                               "confirmed": t.get("confirmed", True) is not False,
+                               # Older files lack it: a saved 0 may be an unposted PnL.
+                               "confirmed": t.get("confirmed", pnl != 0) is not False,
                                "streak_done": t.get("streak_done", False) is True})
             except Exception as e:  # any type: see "Must not raise" above
                 log.warning(f"Skipped unreadable breaker trade in persisted state: {e!r}")
