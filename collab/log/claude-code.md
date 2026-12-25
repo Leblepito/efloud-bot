@@ -394,3 +394,10 @@
 - VPS: N/A
 - not: işlem listesinin diske yazılması #386'dan gelir. Düzeltilmeyen yollar (CLI yedek yoklaması, MAX_HOLD/REVERSE, doğrulama geri alması, takipsiz kapanış) PR'da listeli.
 - istek: operator → risk-ops review + onay
+
+## 2026-12-25 11:45 UTC — Kapanış PnL'i Binance'te yokken $0 yazılmıyor
+- task: (operatör isteği; PR 388 risk review bulgusu M1) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: `fetch_realized_pnl` hiç `REALIZED_PNL` satırı yokken `ok=True, net=0` dönüyordu; zararlı kapanış breaker'a $0 yazılıp ardışık kayıp sayacını sıfırlıyor, audit de düzeltmiyordu. Artık `ok=False`: tahmin + bilinen komisyon/funding yazılır, `estimated` kalır, audit gerçek satır gelince düzeltir. Limit, resume kuralı ve config değişmedi.
+- VPS: N/A
+- not: Binance'in bu satırı gerçekten geç yazdığı canlıda doğrulanmadı. TP1 sonrası kapanışta TP1'in satırı eksik kapanış satırını hâlâ gizleyebilir (ayrı iş).
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı

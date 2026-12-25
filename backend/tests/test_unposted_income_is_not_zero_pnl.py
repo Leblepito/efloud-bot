@@ -1,0 +1,60 @@
+"""A close whose realized PnL Binance has not posted yet must not be booked as $0.
+
+Bug (risk review of PR 388): the income read ran right after the close order. No
+REALIZED_PNL row gave ok=True, net=0. The breaker counts 0 as "not a loss", so a
+losing close erased the consecutive-loss count, and the "exchange" tag kept the
+PnL audit from ever correcting it.
+"""
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from backend.tests.test_operator_close_books_breaker import PATHS, bot  # noqa: F401
+from exchange import BinanceClient
+
+
+@pytest.fixture
+def income(bot, monkeypatch):  # noqa: F811
+    """Real fetch_realized_pnl on fake income rows; mark price 90, entry 100, size 5."""
+    rows = []
+    client = BinanceClient.__new__(BinanceClient)
+    client.market_type = "futures"
+    client.exchange = SimpleNamespace(
+        market=lambda s: {"id": "ETHUSDT"},
+        fapiPrivateGetIncome=lambda p: [
+            r for r in rows if r["incomeType"] == p["incomeType"]])
+    bot.om.client.fetch_realized_pnl = client.fetch_realized_pnl
+    bot.om.client.get_price.side_effect = None
+    bot.om.client.get_price.return_value = 90.0
+    return rows
+
+
+@pytest.mark.parametrize("close", PATHS)
+def test_losing_close_extends_the_loss_streak(bot, income, close):  # noqa: F811
+    bot.orch.breaker.consecutive_losses = 2
+    asyncio.run(close())
+    assert [t["pnl"] for t in bot.orch.breaker.trades_today] == [-50.0]
+    assert bot.orch.breaker.consecutive_losses == 3
+
+
+def test_audit_corrects_the_estimate_once_binance_posts_the_row(bot, income):  # noqa: F811
+    asyncio.run(PATHS[1].values[0]())
+    assert bot.pos.pnl_source == "estimated"
+    assert bot.om.audit_realized_pnl() == 0  # still nothing: keep waiting
+    assert bot.pos.pnl_usdt == -50.0
+
+    income += [{"incomeType": "REALIZED_PNL", "income": "-49"},
+               {"incomeType": "COMMISSION", "income": "-0.5"}]
+    assert bot.om.audit_realized_pnl() == 1
+    assert (bot.pos.pnl_source, bot.pos.pnl_usdt) == ("exchange", -49.5)
+
+
+def test_flat_close_with_a_fee_still_counts_as_a_loss(bot, income):  # noqa: F811
+    """Unchanged: a break-even exit with only a commission row is a small loss."""
+    bot.om.client.get_price.return_value = 100.0
+    income.append({"incomeType": "COMMISSION", "income": "-0.4"})
+    bot.orch.breaker.consecutive_losses = 2
+    asyncio.run(PATHS[1].values[0]())
+    assert bot.orch.breaker.consecutive_losses == 3
+    assert bot.orch.breaker.trades_today[-1]["pnl"] == pytest.approx(-0.4)

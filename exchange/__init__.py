@@ -334,6 +334,9 @@ class BinanceClient:
         Reads the USD-M income endpoint (fapiPrivateGetIncome). Soft-fails:
         any transport/API error returns ok=False with zeroed sums so the
         caller can fall back to its estimate — never raises into reconcile.
+
+        ok=False with the costs in "net" when no REALIZED_PNL row is there: right
+        after a close it may not be posted yet, so that is "unknown", not 0.
         """
         if self.market_type != "futures":
             return {"realized_pnl": 0.0, "commission": 0.0, "funding": 0.0,
@@ -344,6 +347,7 @@ class BinanceClient:
             bn_sym = symbol.replace("/", "")
 
         totals = {"REALIZED_PNL": 0.0, "COMMISSION": 0.0, "FUNDING_FEE": 0.0}
+        pnl_posted = False
         for income_type in totals:
             params = {"symbol": bn_sym, "incomeType": income_type,
                       "startTime": int(since_ms), "limit": 1000}
@@ -360,12 +364,14 @@ class BinanceClient:
                     totals[income_type] += float(r.get("income", 0) or 0)
                 except (TypeError, ValueError):
                     continue
+                if income_type == "REALIZED_PNL":
+                    pnl_posted = True
 
         net = totals["REALIZED_PNL"] + totals["COMMISSION"] + totals["FUNDING_FEE"]
         return {"realized_pnl": totals["REALIZED_PNL"],
                 "commission": totals["COMMISSION"],
                 "funding": totals["FUNDING_FEE"],
-                "net": net, "ok": True}
+                "net": net, "ok": pnl_posted}
 
 
 @dataclass
@@ -2154,6 +2160,9 @@ class OrderManager:
             pos.commission_paid = res.get("commission", 0.0)
             pos.funding_paid = res.get("funding", 0.0)
             pos.pnl_source = "exchange"
+        elif isinstance(res, dict):
+            # Costs posted before the PnL: a flat close still lost its fee.
+            pnl_usdt += res.get("net", 0.0)
 
         pos.exit_reason = reason
         pos.exit_price = exit_price
