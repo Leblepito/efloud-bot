@@ -432,3 +432,10 @@
 - VPS: N/A
 - not: piyasa fiyatı da tahmindir; audit gerçek PnL satırı gelince pozisyonu ve journal'ı düzeltir.
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 13:01 UTC — Onaylanmamış kâr breaker'a yazılmıyor
+- task: operatör isteği (PR 391 ikinci risk review bulguları M1/M2) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: `REALIZED_PNL` satırı yokken çıkış fiyatı tahmindir; fiyat dönmüşse ya da TP2 elle iptal edilmişse gerçek kayıp kâr yazılıp kayıp serisini sıfırlayabiliyordu. Artık tahmini kayıp sayılır, tahmini kâr yerine yalnız bilinen komisyon/funding yazılır; audit gerçek satır gelince pozisyonu ve journal'ı düzeltir.
+- VPS: N/A
+- not: gelir okuması başarısızsa ya da borsa desteklemiyorsa tahmin eskisi gibi (kâr dahil) yazılır.
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı

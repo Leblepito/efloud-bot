@@ -336,8 +336,8 @@ class BinanceClient:
         any transport/API error returns ok=False with zeroed sums so the
         caller can fall back to its estimate — never raises into reconcile.
 
-        ok=False with the costs in "net" when no REALIZED_PNL row is there: right
-        after a close it may not be posted yet, so that is "unknown", not 0.
+        ok=False, unposted=True and the costs in "net" when no REALIZED_PNL row is
+        there: right after a close that means "not known yet", not 0.
         """
         if self.market_type != "futures":
             return {"realized_pnl": 0.0, "commission": 0.0, "funding": 0.0,
@@ -372,7 +372,7 @@ class BinanceClient:
         return {"realized_pnl": totals["REALIZED_PNL"],
                 "commission": totals["COMMISSION"],
                 "funding": totals["FUNDING_FEE"],
-                "net": net, "ok": pnl_posted}
+                "net": net, "ok": pnl_posted, "unposted": not pnl_posted}
 
 
 @dataclass
@@ -2234,9 +2234,10 @@ class OrderManager:
             pos.commission_paid = res.get("commission", 0.0)
             pos.funding_paid = res.get("funding", 0.0)
             pos.pnl_source = "exchange"
-        elif isinstance(res, dict):
-            # Costs posted before the PnL: a flat close still lost its fee.
-            pnl_usdt += res.get("net", 0.0)
+        elif isinstance(res, dict) and res.get("unposted"):
+            # The exit is a guess. A guessed loss counts; a guessed win waits for
+            # the audit, or it could reset the loss streak and hide a daily trip.
+            pnl_usdt = min(0.0, est_pnl_usdt) + res["net"]
 
         pos.exit_reason = reason
         pos.exit_price = exit_price

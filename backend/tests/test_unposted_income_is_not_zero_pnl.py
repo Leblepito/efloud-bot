@@ -75,6 +75,32 @@ def test_loss_with_sl_and_tp2_both_gone_is_not_a_tp2_win(bot, income):  # noqa: 
     assert bot.orch.breaker.consecutive_losses == 3
 
 
-@pytest.mark.parametrize("live,pnl", [(("TP-1", "TP2-1"), -25.0), (("SL-1",), 100.0)])
-def test_one_missing_leg_still_names_the_exit(bot, income, live, pnl):  # noqa: F811
+@pytest.mark.parametrize("live,exit_price,pnl", [
+    (("TP-1", "TP2-1"), 95.0, -25.0), (("SL-1",), 120.0, 0.0)])
+def test_one_missing_leg_still_names_the_exit(bot, income, live, exit_price, pnl):  # noqa: F811
     assert _gone_from_exchange(bot, *live) == [pnl]
+    assert bot.pos.exit_price == exit_price
+
+
+@pytest.mark.parametrize("live", [(), ("SL-1",)], ids=["price_bounced", "tp2_cancelled_by_hand"])
+def test_an_unconfirmed_win_does_not_reset_the_loss_streak(bot, income, live):  # noqa: F811
+    """The exit is a guess: a real loss looked like +15 (price back above entry) or
+    +100 (TP2 assumed). Only the costs Binance posted may reach the breaker."""
+    bot.om.client.get_price.return_value = 103.0
+    income.append({"incomeType": "COMMISSION", "income": "-0.2"})
+    assert _gone_from_exchange(bot, *live) == [pytest.approx(-0.2)]
+    assert bot.orch.breaker.consecutive_losses == 3
+
+
+def test_audit_books_a_real_win_once_binance_posts_the_row(bot, income):  # noqa: F811
+    _gone_from_exchange(bot, "SL-1")
+    assert (bot.pos.pnl_source, bot.pos.pnl_usdt) == ("estimated", 0.0)
+    income.append({"incomeType": "REALIZED_PNL", "income": "100"})
+    assert bot.om.audit_realized_pnl() == 1
+    assert (bot.pos.pnl_source, bot.pos.pnl_usdt) == ("exchange", 100.0)
+
+
+def test_failed_income_read_keeps_the_estimate(bot, income):  # noqa: F811
+    """Unchanged: brokers without this read would otherwise never book a win."""
+    bot.om.client.fetch_realized_pnl = lambda *a, **k: {"ok": False, "net": 0.0}
+    assert _gone_from_exchange(bot, "SL-1") == [100.0]
