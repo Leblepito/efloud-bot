@@ -454,3 +454,10 @@
 - geçiş (14:39 UTC): `efloud-bot` + `alerter` + `autoheal` yeniden oluşturuldu. 14:48 ve 16:33 UTC kontrolleri: healthz `ok`, breaker OPEN, PID 1 uvicorn, `grace=30 init=false`, `Traceback` / `fallback_close_failed` yok, canary ALL GREEN. Yeni girişler kapalı.
 - not: gerçek bir kapanış henüz yeni kodla gözlenmedi. Girişleri açmadan önce kalanlar: (1) TP1 satırı son bacağın zararını gizleyebilir; (2) gelir okuması hatasında tahmini kâr tam yazılır; (3) 60 sn bekleme dışındaki start hataları botu uyarısız kapalı bırakır; (4) `breaker_backcorrect_consecutive: false` iken sonradan gelen PnL düzeltmesi breaker'a ulaşmaz.
 - istek: operator → merge; girişleri açmak ayrı ticket
+
+## 2026-12-25 — Kapanış PnL'i Binance işlemleriyle doğrulanıyor, düzeltmeler breaker'a işleniyor
+- task: operatör isteği ("Dört sorunu düzelt", 1-2-4) | branch/PR: claude/loving-feynman-tpa2b8-confirmed-pnl | commit: PR'da
+- ne yapıldı: kapanış ancak hesap işlemleri (`userTrades`) tüm miktarı kapsıyor ve gelir satırlarıyla tutuyorsa kesin sayılır; TP1 satırı son parçanın zararını gizleyemez. Gelir okuması hata verirse tahmini kâr yazılmaz, tahmini zarar yazılır. Audit düzeltmeleri reconcile'dan hemen sonra breaker'a işlenir ve diske yazılır; önceden duraklatma veya elle reset ile kapanmış kayıp serisi tekrar sayılmaz. REVERSE/MAX_HOLD kapanışı da borsa PnL'i ile yazılır. `safety.breaker_backcorrect_consecutive: true` (V1 ve demo). Limitler değişmedi.
+- VPS: N/A
+- not: restart'tan önce kapanıp doğrulanmamış pozisyonun düzeltmesi gelmez (temkinli tahmin kalır). Scan, reconcile'dan önce mantıksal pozisyonu fiyatla kapatırsa hâlâ tahmin yazılır (ayrı iş).
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı

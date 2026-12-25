@@ -25,6 +25,7 @@ def _orch(state_dir):
     orch.lifecycle = PositionLifecycle()
     orch.breaker = CircuitBreaker(starting_balance=1000.0)
     orch.breaker_state_sink = None
+    orch.order_manager, orch.notification_mgr, orch.config = None, None, {}
     orch._planners, orch._processed_signals = {}, {}
     orch._journal_record_exit = MagicMock()
     orch._review_executor = MagicMock()
