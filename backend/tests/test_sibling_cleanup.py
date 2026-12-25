@@ -16,6 +16,7 @@ def mock_client():
     client.exchange = MagicMock()
     client.market_type = "futures"
     client.testnet = True
+    client.get_price.return_value = 95000.0
     client.to_ccxt_symbol.side_effect = lambda s: (
         s if ":" in s or client.market_type != "futures" else f"{s}:USDT"
     )
