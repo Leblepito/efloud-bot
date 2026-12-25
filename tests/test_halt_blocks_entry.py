@@ -295,3 +295,37 @@ def test_verify_goes_on_when_the_close_it_waited_for_fails(bot, new_sl):
         assert has_sl and bot.ex.contracts > 0
     else:
         assert bot.ex.contracts == 0
+
+
+def test_second_closer_that_fails_does_not_end_the_wait_for_the_first(bot):
+    """The first close filled and is still booking when a kill switch close is refused."""
+    bot.om.enable_post_placement_verify, bot.om.verify_delay_sec = True, 0.01
+    booking, release, threads = threading.Event(), threading.Event(), []
+
+    def slow_pnl(*_a, **_kw):
+        booking.set()
+        release.wait(5)
+        return {"ok": True, "net": LOSS}
+
+    bot.om.client.fetch_realized_pnl.side_effect = slow_pnl
+    fetch = bot.om._fetch_protection_order_ids
+
+    def fetch_during_both(symbol):
+        if not threads:
+            pos = bot.om.positions[0]
+            threads.append(threading.Thread(
+                target=bot.om.close_position, args=(pos, "manual_mobile")))
+            threads[0].start()
+            assert booking.wait(5)
+            bot.ex.rejected, bot.ex.reject_market = {"STOP_MARKET"}, True
+            assert not bot.om._fallback_close(pos, 105.0, "KILL_SWITCH")
+            threading.Timer(0.3, release.set).start()
+        return fetch(symbol)
+
+    bot.om._fetch_protection_order_ids = fetch_during_both
+
+    bot.enter()
+    threads[0].join(5)
+
+    assert bot.orch.lifecycle.open_positions() == []
+    assert _pnls(bot.orch) == [LOSS]
