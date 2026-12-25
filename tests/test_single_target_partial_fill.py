@@ -763,8 +763,7 @@ def test_2021_close_reaches_the_breaker_exactly_once(entrypoint, leg, pnl, monke
             runner.orch = orch
             monkeypatch.setattr(bot_runner, "db",
                                 SimpleNamespace(record_trade_close=AsyncMock()))
-            for closed in om.reconcile():
-                asyncio.run(runner._persist_close(closed))
+            asyncio.run(runner._persist_closes(om.reconcile()))
         orch._report_closed_to_breaker([])          # STEP5 of the same cycle
 
     cycle()

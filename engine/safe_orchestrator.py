@@ -3041,6 +3041,7 @@ class SafeOrchestrator:
             return None
 
         _lux_cfg = self.config.get("smc_v2", {}).get("luxalgo", {}) or {}
+        _lux_now = None
         _lux_tp = None
         if _lux_cfg.get("enabled", False) and _lux_cfg.get("tp_mode", "luxalgo") == "luxalgo" \
                 and df_entry is not None:
@@ -3050,6 +3051,18 @@ class SafeOrchestrator:
                 cand.direction, entry_price, sl, _lux_now,
                 float(risk_cfg.get("min_rr", 1.8)),
                 wick_buffer_r=float(_lux_cfg.get("tp_wick_buffer_r", 0.0)))
+        # Opt-in (default OFF): stop past the nearest liquidity pool beyond the
+        # ATR-based stop. Fail-closed: no pool, or one past max_sl_atr, rejects.
+        if _lux_cfg.get("enabled", False) and _lux_cfg.get("sl_beyond_liquidity") is True:
+            _liq_sl = (_lx.liquidity_sl(cand.direction, sl, _lux_now)
+                       if _lux_now is not None else None)
+            if _liq_sl is None:
+                log.info(f"[v2 reject] {cand.symbol}: no liquidity level beyond the stop")
+                return None
+            if abs(entry_price - _liq_sl) > safety_cfg.get("max_sl_atr", 5.0) * atr_15m:
+                log.info(f"[v2 reject] {cand.symbol}: sl_too_far (liquidity sl={_liq_sl:.8g})")
+                return None
+            sl = _liq_sl
         try:
             tp1, tp2, tp_tags = _lux_tp() if _lux_tp is not None else calc_tp_targets(
                 direction=cand.direction,
@@ -3071,6 +3084,11 @@ class SafeOrchestrator:
         except InsufficientTPDistanceError as e:
             log.info(f"[v2 reject] {cand.symbol}: tp1_too_close ({e})")
             return None
+
+        # Opt-in (default OFF): one full-size TP at the farther target.
+        if _lux_cfg.get("enabled", False) and _lux_cfg.get("single_tp") is True and tp2 is not None:
+            tp1, tp2 = tp2, None
+            tp_tags = {"tp1_source": tp_tags.get("tp2_source"), "tp2_source": "NONE"}
 
         # tp2=None signals single-target mode (spec §4.2). Lifecycle + exchange
         # support shipped in PR #S5 / #S5.5 / #S5.6: OrderManager skips TP2

@@ -108,7 +108,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 53
+Mapped tests: 54
 
 <details><summary>test files</summary>
 
@@ -155,6 +155,7 @@ Mapped tests: 53
 - `backend/tests/test_ws_klines.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_async_agent_review.py`
+- `tests/engine/test_liquidity_sl_single_tp.py`
 - `tests/test_alerter_orphan_position_rule.py`
 - `tests/test_alerter_sl_failure_rules.py`
 - `tests/test_alerter_tp_failure_rules.py`
@@ -240,7 +241,7 @@ SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`
 Downstream consumers: backtest, orchestrator, pine
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 51
+Mapped tests: 52
 
 <details><summary>test files</summary>
 
@@ -269,6 +270,7 @@ Mapped tests: 51
 - `tests/engine/test_fvg_entry.py`
 - `tests/engine/test_fvg_shadow_hook.py`
 - `tests/engine/test_fvg_shadow_report.py`
+- `tests/engine/test_liquidity_sl_single_tp.py`
 - `tests/engine/test_luxalgo.py`
 - `tests/engine/test_mpa_filters.py`
 - `tests/engine/test_orchestrator_fixes.py`
@@ -305,7 +307,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 49
+Mapped tests: 50
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -335,6 +337,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_position_guard_tz_tolerance.py`
 - `backend/tests/test_position_guard_wide_sl.py`
 - `backend/tests/test_processed_signals_persistence.py`
+- `backend/tests/test_reconciled_close_survives_restart.py`
 - `backend/tests/test_reverse_guard.py`
 - `tests/backtest/test_breaker_sim_time.py`
 - `tests/ci/test_regression_ledger.py`
@@ -396,7 +399,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 107
+Mapped tests: 109
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -445,6 +448,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_position_guard_pause.py`
 - `backend/tests/test_preflight_flat_book.py`
 - `backend/tests/test_processed_signals_persistence.py`
+- `backend/tests/test_reconciled_close_survives_restart.py`
 - `backend/tests/test_report_tp2_optional.py`
 - `backend/tests/test_resolve_open_signals.py`
 - `backend/tests/test_resolve_signals.py`
@@ -471,6 +475,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/engine/test_async_agent_review.py`
 - `tests/engine/test_fvg_shadow_hook.py`
 - `tests/engine/test_htf_slope.py`
+- `tests/engine/test_liquidity_sl_single_tp.py`
 - `tests/engine/test_luxalgo.py`
 - `tests/engine/test_orchestrator_ai_sentiment.py`
 - `tests/engine/test_orchestrator_fixes.py`
@@ -518,7 +523,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 43
+Mapped tests: 44
 
 <details><summary>test files</summary>
 
@@ -548,6 +553,7 @@ Mapped tests: 43
 - `backend/tests/test_orchestrator_order_bridge.py`
 - `backend/tests/test_pubsub.py`
 - `backend/tests/test_reconcile_breaker_sync.py`
+- `backend/tests/test_reconciled_close_survives_restart.py`
 - `backend/tests/test_signals_smc.py`
 - `backend/tests/test_telegram_notifier.py`
 - `backend/tests/test_ws_klines.py`
@@ -1016,10 +1022,11 @@ Dockerfiles, compose files, deploy scripts
 Paths: `deploy/`, `Dockerfile`, `Dockerfile.*`, `docker-compose*.yml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run deploy`
-Mapped tests: 7
+Mapped tests: 8
 
 <details><summary>test files</summary>
 
+- `tests/ci/test_env_files_ignored.py`
 - `tests/config/test_live_lux_alert_flags.py`
 - `tests/config/test_live_sl_alert_flag.py`
 - `tests/config/test_live_tp_alert_flag.py`
@@ -1073,10 +1080,11 @@ Next.js dashboard
 Paths: `frontend/`, `packages/`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run frontend` + `npm run typecheck --workspace efloud-frontend` + `npm run test --workspace efloud-frontend`
-Mapped tests: 3
+Mapped tests: 4
 
 <details><summary>test files</summary>
 
+- `tests/ci/test_env_files_ignored.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/collab/test_collab_layout.py`
 - `tests/collab/test_skills_incubator.py`
@@ -1090,11 +1098,12 @@ Marketing site + waitlist/webhook server (Railway)
 Paths: `u2algo-site/`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run u2algo-site` + `npm --prefix u2algo-site test`
-Mapped tests: 2
+Mapped tests: 3
 
 <details><summary>test files</summary>
 
 - `backend/tests/test_disclaimer_wiring.py`
+- `tests/ci/test_env_files_ignored.py`
 - `tests/ci/test_regression_ledger.py`
 
 </details>

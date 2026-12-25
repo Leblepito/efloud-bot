@@ -23,7 +23,7 @@ sayıldığı → `collab/STATUS.md`.
 **Algoritma (V1):** SMC v2 pullback + teyit, **LuxAlgo modu** (`configs/config.phase2_1k.yaml:187-188`,
 `engine/smc_v2/luxalgo.py`): HTF lux swing bias → CHoCH/BOS kırılımı → kırılımın OB'sine geri
 çekilme → entry-TF engulfing teyidi (`require_confirmation` default `true`,
-`engine/safe_orchestrator.py:2126`) → **MARKET** emir (`exchange/__init__.py:1151-1153`);
+`engine/safe_orchestrator.py:2127`) → **MARKET** emir (`exchange/__init__.py:1455-1457`);
 SL = OB ucu + `calc_sl` ATR bandı. Ayrıntı: `CONTEXT.md`.
 
 - **v1 sinyal yolu susturulur:** v2'nin sahiplendiği sembollerde (`smc_v2_symbols`,
@@ -409,7 +409,7 @@ Değerler burada kopyalanmaz — satıra bak (etkili/inert ayrımı: `CONTEXT.md
 | `smc_v2.po3_gate` | `:131` | manipülasyon fazında giriş blokajı |
 | `smc_v2.max_zone_overshoot_atr` | `:168` | bölge aşım toleransı |
 | `smc_v2.luxalgo.enabled` | `:188` | LuxAlgo modu; `false` = efloud triggers yolu |
-| `smc_v2.require_confirmation` | — | config'te yok → default `true` (`engine/safe_orchestrator.py:2126`) |
+| `smc_v2.require_confirmation` | — | config'te yok → default `true` (`engine/safe_orchestrator.py:2127`) |
 | `risk.min_confluence` | `:282` | v1 confluence eşiği (lux içi ayrı: `:205`) |
 | `risk.fixed_position_usdt` / `exchange.leverage` | `:299` / `:71` | marjin × kaldıraç = notional |
 | `operation.dry_run` | `:312` | `false` = gerçek emir |
