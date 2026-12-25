@@ -114,7 +114,7 @@ def test_fail_closed_max_recompute_unchanged_with_id_match():
 
 def test_record_trade_default_id_none_and_to_dict_json_safe():
     """İmza geriye uyumlu: trade_id verilmeyen kayıt None taşır; to_dict()
-    ledger'ı zaten serialize ETMİYOR — payload json.dumps ile aynen çalışmalı."""
+    ledger'ı id'lerle birlikte yazar ve payload json.dumps ile çalışır."""
     b = _breaker()
     b.record_trade(-1.0)
     b.record_trade(+2.0, trade_id="T1")
@@ -122,4 +122,4 @@ def test_record_trade_default_id_none_and_to_dict_json_safe():
     assert b.trades_this_week[1]["trade_id"] == "T1"
     payload = b.to_dict()
     json.dumps(payload)  # raise etmemeli
-    assert "trades_this_week" not in payload  # ledger persist edilmiyor (bilinçli)
+    assert [t["trade_id"] for t in payload["trades_this_week"]] == [None, "T1"]

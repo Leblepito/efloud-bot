@@ -236,10 +236,10 @@ Mapped tests: 4
 
 SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 
-Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`
-Downstream consumers: backtest, orchestrator, pine
+Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`, `tools/mtf_choch_fvg_event_study.py`, `tools/six_strategy_study.py`, `tools/daily_trend_study.py`
+Downstream consumers: backtest, orchestrator, pine, scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 51
+Mapped tests: 55
 
 <details><summary>test files</summary>
 
@@ -277,10 +277,13 @@ Mapped tests: 51
 - `tests/test_break_close_event_study.py`
 - `tests/test_bugfix_batch_misc.py`
 - `tests/test_choch_ob_event_study.py`
+- `tests/test_daily_trend_shadow.py`
+- `tests/test_daily_trend_study.py`
 - `tests/test_efloud_notes_integration.py`
 - `tests/test_htf_aligned_event_study.py`
 - `tests/test_lux_monitor.py`
 - `tests/test_lux_transition_logs.py`
+- `tests/test_mtf_choch_fvg_event_study.py`
 - `tests/test_ob_bb_entry.py`
 - `tests/test_orchestrator_pullback.py`
 - `tests/test_origin_swing_anchor.py`
@@ -290,6 +293,7 @@ Mapped tests: 51
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
 - `tests/test_setup_state_pullback.py`
+- `tests/test_six_strategy_study.py`
 - `tests/test_tp_ordering_regression.py`
 - `tests/test_tp_reachability.py`
 - `tests/test_trend_breakout_event_study.py`
@@ -304,7 +308,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 50
+Mapped tests: 51
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -342,6 +346,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/risk/test_custom_calculator.py`
 - `tests/test_alerter_lux_rules.py`
 - `tests/test_breaker_correction_window.py`
+- `tests/test_breaker_ledger_persistence.py`
 - `tests/test_breaker_none_pnl.py`
 - `tests/test_breaker_pnl_audit_backcorrect.py`
 - `tests/test_breaker_trade_id_match.py`
@@ -396,7 +401,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 108
+Mapped tests: 109
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -485,6 +490,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/engine/test_zone_touch_entry.py`
 - `tests/hooks/test_live_write_gate.py`
 - `tests/test_agent_team.py`
+- `tests/test_breaker_ledger_persistence.py`
 - `tests/test_breaker_pnl_audit_backcorrect.py`
 - `tests/test_bugfix_batch_misc.py`
 - `tests/test_content_jobs.py`
@@ -519,7 +525,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 45
+Mapped tests: 46
 
 <details><summary>test files</summary>
 
@@ -557,6 +563,7 @@ Mapped tests: 45
 - `tests/ci/test_regression_ledger.py`
 - `tests/test_agent_team.py`
 - `tests/test_api_journal_path.py`
+- `tests/test_breaker_ledger_persistence.py`
 - `tests/test_crash_loop.py`
 - `tests/test_customer_trade_posts.py`
 - `tests/test_healthz_e2e.py`
@@ -710,7 +717,7 @@ Mapped tests: 22
 Research desk scripts + desk agent definitions
 
 Paths: `scripts/desk/`, `agents/`
-Downstream consumers: none
+Downstream consumers: scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run desk`
 Mapped tests: 4
 
@@ -800,7 +807,7 @@ Other operator/analysis scripts
 Paths: `scripts/`
 Downstream consumers: smc-v2
 Regression acceptance command: `python scripts/regression_ledger.py run scripts-misc`
-Mapped tests: 14
+Mapped tests: 15
 
 <details><summary>test files</summary>
 
@@ -816,6 +823,7 @@ Mapped tests: 14
 - `tests/scripts/test_analyze_entry_slippage.py`
 - `tests/scripts/test_analyze_trade_journal.py`
 - `tests/scripts/test_extract_sl_evidence.py`
+- `tests/test_daily_trend_shadow.py`
 - `tests/test_lux_monitor.py`
 - `tests/test_lux_transition_logs.py`
 
