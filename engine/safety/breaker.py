@@ -12,8 +12,10 @@ Volatilite per-symbol RegimeDetector'da filtrelenir (VOLATILE → can_open_new_p
 burada global trip'lenmez — tek sembolün spike'ı tüm portföyü kilitlemesin.
 """
 
+import functools
 import logging
 import os
+import threading
 from dataclasses import dataclass, field
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
@@ -35,6 +37,15 @@ def _parse_dt(value) -> Optional[datetime]:
         return datetime.fromisoformat(value)
     except (ValueError, TypeError):
         return None
+
+
+def _locked(method):
+    """Run a CircuitBreaker method under `self.lock`."""
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self.lock:
+            return method(self, *args, **kwargs)
+    return wrapper
 
 
 class BreakerState(Enum):
@@ -101,6 +112,10 @@ class CircuitBreaker:
         self.emergency_threshold = emergency_balance_threshold
         self.reserve_balance = reserve_balance
 
+        # Operator closes and the kill switch run beside the scan thread. Callers
+        # also hold it to book a close, or to snapshot and save, as one step.
+        self.lock = threading.RLock()
+
         # State
         self.status = BreakerStatus(BreakerState.OPEN)
         self.trades_today: List[dict] = []
@@ -110,6 +125,7 @@ class CircuitBreaker:
         self.peak_set_at = datetime.now(timezone.utc).replace(tzinfo=None)
         self.current_balance = starting_balance
 
+    @_locked
     def sync_balance(self, live_balance: float, now: Optional[datetime] = None):
         """Sync current_balance from live exchange data (mark-to-market equity).
 
@@ -134,6 +150,7 @@ class CircuitBreaker:
             else:
                 self.peak_set_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
+    @_locked
     def record_trade(self, pnl: float, timestamp: Optional[datetime] = None,
                      trade_id: Optional[str] = None):
         """Kapanan trade kaydı.
@@ -162,6 +179,7 @@ class CircuitBreaker:
                          f"(was {self.consecutive_losses})")
             self.consecutive_losses = 0
 
+    @_locked
     def record_trade_correction(self, old_pnl: float, new_pnl: float,
                                 trade_id: Optional[str] = None):
         """M4: re-apply an exchange-truth PnL correction (from the audit sweep) to
@@ -232,6 +250,7 @@ class CircuitBreaker:
             )
         self.consecutive_losses = recomputed
 
+    @_locked
     def check(self, now: Optional[datetime] = None) -> BreakerStatus:
         """Mevcut durumu değerlendir ve breaker state güncelle.
 
@@ -348,6 +367,7 @@ class CircuitBreaker:
             resume_at=resume_at,
         )
 
+    @_locked
     def _halt(self, reason: str):
         log.error(f"⛔ BREAKER HALTED: {reason} | MANUAL RESET REQUIRED")
         self.status = BreakerStatus(
@@ -356,6 +376,7 @@ class CircuitBreaker:
             tripped_at=datetime.now(timezone.utc).replace(tzinfo=None),
         )
 
+    @_locked
     def manual_reset(self, reason: str = "manual"):
         log.info(f"🔧 Breaker manually reset: {reason}")
         self.status = BreakerStatus(BreakerState.OPEN)
@@ -371,6 +392,7 @@ class CircuitBreaker:
         self.trades_today = [t for t in self.trades_today if t["ts"] > day_ago]
         self.trades_this_week = [t for t in self.trades_this_week if t["ts"] > week_ago]
 
+    @_locked
     def to_dict(self) -> dict:
         return {
             "state": self.status.state.value,
@@ -388,6 +410,8 @@ class CircuitBreaker:
             "tripped_at": self.status.tripped_at.isoformat() if self.status.tripped_at else None,
             "resume_at": self.status.resume_at.isoformat() if self.status.resume_at else None,
             "metrics": self.status.metrics,
+            # Without these a restart zeroed the daily loss sum.
+            "trades": [{**t, "ts": t["ts"].isoformat()} for t in self.trades_this_week],
         }
 
     def restore_from_dict(self, d: dict) -> None:
@@ -411,6 +435,8 @@ class CircuitBreaker:
         self.peak_set_at = _parse_dt(d.get("peak_set_at")) or self.peak_set_at
         self.consecutive_losses = d.get("consecutive_losses", self.consecutive_losses)
 
+        self._restore_trades(d.get("trades"))
+
         state_str = d.get("state")
         if not state_str:
             # Pre-fix breaker.json — no state recorded. Keep OPEN default.
@@ -433,6 +459,19 @@ class CircuitBreaker:
             metrics=d.get("metrics", {}),
         )
         log.info(f"♻️  Restored breaker {state.value} state: {self.status.reason}")
+
+    def _restore_trades(self, rows) -> None:
+        """Rebuild both ledgers; a bad row is skipped so the state still restores."""
+        trades = []
+        for row in rows if isinstance(rows, list) else []:
+            ts = _parse_dt(row.get("ts")) if isinstance(row, dict) else None
+            if ts is None:
+                log.warning(f"Skipping unreadable breaker trade row: {row!r}")
+                continue
+            trades.append({"pnl": row.get("pnl"), "ts": ts, "trade_id": row.get("trade_id")})
+        # Same dicts in both lists, as record_trade does.
+        self.trades_this_week, self.trades_today = trades, list(trades)
+        self._cleanup_old_trades(datetime.now(timezone.utc).replace(tzinfo=None))
 
     def restore_from_db_row(self, row: Optional[dict]) -> None:
         """Apply a breaker_state DB-mirror row (migration 010) as a HALT fallback.

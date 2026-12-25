@@ -382,3 +382,9 @@
 - ne yapıldı: reconcile'ın yakaladığı kapanış yalnız belleğe işleniyordu; diske mum başına bir kez çalışan tarama yazıyordu. Arada bot yeniden başlarsa pozisyon açık, kaybı sayılmamış olarak geri geliyordu. Artık kapanışların hepsi veritabanı yazımından önce işlenir ve hemen diske yazılır. Test: `backend/tests/test_reconciled_close_survives_restart.py`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay
+## 2026-12-25 — operatör kapanışları breaker'a işleniyor (kod, deploy yok)
+- task: operatör isteği (PR #387 devamı) | branch/PR: claude/kind-lamport-ibc1z2 | commit: PR'da
+- ne yapıldı: `/api/orders/close` ve kill switch kapanışları yalnız veritabanına yazılıyordu; breaker gerçek zararı görmüyor, mantıksal pozisyon açık kalıyor ve sonraki taramada tahmini PnL ile kapanabiliyordu. Artık kapanış bir kez, gerçek PnL ile işlenir ve hemen diske yazılır. Breaker'ın işlem listesi de diske yazılır (günlük zarar toplamı restart'ta sıfırlanıyordu). Kill switch HALT'ı kapanışlardan önce koyar; eşzamanlı tarama HALT'ı ezemez. Test: `backend/tests/test_operator_close_books_breaker.py`.
+- VPS: N/A
+- not: davranış değişikliği: restart artık günlük zarar toplamını silmez. Düzeltilmeyen yollar (CLI yedek yoklaması, MAX_HOLD/REVERSE, doğrulama geri alması, takipsiz kapanış) PR'da listeli.
+- istek: operator → risk-ops review + onay
