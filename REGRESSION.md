@@ -307,7 +307,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 48
+Mapped tests: 49
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -337,6 +337,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_position_guard_tz_tolerance.py`
 - `backend/tests/test_position_guard_wide_sl.py`
 - `backend/tests/test_processed_signals_persistence.py`
+- `backend/tests/test_reconciled_close_survives_restart.py`
 - `backend/tests/test_reverse_guard.py`
 - `tests/backtest/test_breaker_sim_time.py`
 - `tests/ci/test_regression_ledger.py`
@@ -397,7 +398,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 107
+Mapped tests: 108
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -446,6 +447,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_position_guard_pause.py`
 - `backend/tests/test_preflight_flat_book.py`
 - `backend/tests/test_processed_signals_persistence.py`
+- `backend/tests/test_reconciled_close_survives_restart.py`
 - `backend/tests/test_report_tp2_optional.py`
 - `backend/tests/test_resolve_open_signals.py`
 - `backend/tests/test_resolve_signals.py`
@@ -519,7 +521,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 43
+Mapped tests: 44
 
 <details><summary>test files</summary>
 
@@ -549,6 +551,7 @@ Mapped tests: 43
 - `backend/tests/test_orchestrator_order_bridge.py`
 - `backend/tests/test_pubsub.py`
 - `backend/tests/test_reconcile_breaker_sync.py`
+- `backend/tests/test_reconciled_close_survives_restart.py`
 - `backend/tests/test_signals_smc.py`
 - `backend/tests/test_telegram_notifier.py`
 - `backend/tests/test_ws_klines.py`
