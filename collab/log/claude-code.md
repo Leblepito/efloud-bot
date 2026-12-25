@@ -399,3 +399,9 @@
 - ne yapıldı: breaker kontrolünü geçmiş bir tarama HALT'tan sonra da emir gönderebiliyordu. Artık emirden hemen önce HALT'a yeniden bakılır (okunamazsa giriş reddedilir). Kill switch, borsaya gitmiş ama henüz takibe alınmamış girişi en çok 10 sn bekleyip kapatır; bekleyemezse `still_open` alanında `ENTRY IN FLIGHT` döner. Giriş tamamlanırken kapatılan pozisyon breaker'a bir kez işlenir. Test: `tests/test_halt_blocks_entry.py`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay; önce PR #388 merge edilmeli
+## 2026-12-25 — Restart eski taramayı bekliyor (kod, deploy yok)
+- task: operatör isteği (PR #389 devamı) | branch/PR: claude/kind-lamport-ibc1z2-restart-race | commit: PR'da
+- ne yapıldı: bot durdurulunca süren tarama thread'de çalışmaya devam ediyordu; restart sonrası yeni kill switch onu durduramıyor, kalan sembolleri de yeni taramayla aynı anda işliyordu. Artık stop anında yeni giriş kapanır, tarama sıradaki sembolden önce biter, start eski işin bitmesini en çok 60 sn bekler; bitmezse bot başlamaz ve `last_error` nedenini yazar. Start/Stop/Restart üst üste gelirse son basılan geçerlidir; panelin bekleme süresi 90 sn oldu. Test: `backend/tests/test_restart_waits_for_old_scan.py`.
+- VPS: N/A
+- not: `/api/orders/close` restart anında hâlâ eski yöneticiyle bitebilir (düzeltilmedi).
+- istek: risk-ops review
