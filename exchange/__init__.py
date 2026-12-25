@@ -467,18 +467,21 @@ def _marks_entry(method):
     return wrapper
 
 
+_closing_lock = threading.Lock()
+
+
 def _marks_closing(method):
     """Pause the entry's SL/TP verify while the position is being closed."""
     @functools.wraps(method)
     def wrapper(self, pos, *args, **kwargs):
-        pos._closing = True
-        closed = False
+        # A count: two threads can close the same position at once.
+        with _closing_lock:
+            pos._closing = getattr(pos, "_closing", 0) + 1
         try:
-            closed = method(self, pos, *args, **kwargs)
-            return closed
+            return method(self, pos, *args, **kwargs)
         finally:
-            if not closed:
-                pos._closing = False
+            with _closing_lock:
+                pos._closing -= 1
     return wrapper
 
 
@@ -2266,7 +2269,7 @@ class OrderManager:
     def _wait_while_closing(self, pos: "Position", timeout: float = 60.0) -> None:
         """A close in progress only pauses the SL verify: if it fails, verify goes on."""
         deadline = _time.monotonic() + timeout
-        while getattr(pos, "_closing", False) and not pos.closed_at \
+        while getattr(pos, "_closing", 0) and not pos.closed_at \
                 and _time.monotonic() < deadline:
             _time.sleep(0.05)
 
@@ -2306,7 +2309,7 @@ class OrderManager:
             if self.verify_delay_sec > 0:
                 _time.sleep(self.verify_delay_sec)
             ids, fetched_ok = self._fetch_protection_order_ids(pos.symbol)
-            if getattr(pos, "_closing", False):
+            if getattr(pos, "_closing", 0):
                 self._wait_while_closing(pos)
                 if not pos.closed_at:          # that close failed; the read is stale
                     ids, fetched_ok = self._fetch_protection_order_ids(pos.symbol)
