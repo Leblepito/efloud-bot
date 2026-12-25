@@ -122,7 +122,7 @@ def test_unreadable_trade_rows_do_not_block_the_halt_restore():
     breaker = CircuitBreaker(starting_balance=1000.0)
 
     breaker.restore_from_dict({"state": "HALTED", "reason": "x",
-                               "trades": [None, {"pnl": -1.0, "ts": "bad"}, good]})
+                               "trades_this_week": [None, {"pnl": -1.0, "ts": "bad"}, good]})
 
     assert breaker.status.state is BreakerState.HALTED
     assert [t["trade_id"] for t in breaker.trades_today] == ["A"]
