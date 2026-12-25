@@ -13,6 +13,7 @@ burada global trip'lenmez — tek sembolün spike'ı tüm portföyü kilitlemesi
 """
 
 import logging
+import math
 import os
 from dataclasses import dataclass, field
 from typing import List, Optional
@@ -388,6 +389,14 @@ class CircuitBreaker:
             "tripped_at": self.status.tripped_at.isoformat() if self.status.tripped_at else None,
             "resume_at": self.status.resume_at.isoformat() if self.status.resume_at else None,
             "metrics": self.status.metrics,
+            # Closed-trade ledger. Without it a restart zeroed today's losses and
+            # the full daily limit was available again. trades_today is a subset
+            # of the week list, so only the week list is written.
+            "trades_this_week": [
+                {"ts": _naive_utc(t["ts"]).isoformat(), "pnl": float(t["pnl"]),
+                 "trade_id": t.get("trade_id")}
+                for t in self.trades_this_week if t.get("pnl") is not None
+            ],
         }
 
     def restore_from_dict(self, d: dict) -> None:
@@ -410,6 +419,7 @@ class CircuitBreaker:
         self.peak_balance = d.get("peak_balance", self.peak_balance)
         self.peak_set_at = _parse_dt(d.get("peak_set_at")) or self.peak_set_at
         self.consecutive_losses = d.get("consecutive_losses", self.consecutive_losses)
+        self._restore_trades(d.get("trades_this_week"))
 
         state_str = d.get("state")
         if not state_str:
@@ -433,6 +443,30 @@ class CircuitBreaker:
             metrics=d.get("metrics", {}),
         )
         log.info(f"♻️  Restored breaker {state.value} state: {self.status.reason}")
+
+    def _restore_trades(self, ledger) -> None:
+        """Rebuild both trade lists; files written before the ledger have none.
+
+        Must not raise: the caller swallows exceptions, so an error here would
+        skip the HALTED/TRIPPED restore below it.
+        """
+        if not isinstance(ledger, list):
+            return
+        trades = []
+        for t in ledger:
+            try:
+                pnl = float(t["pnl"])
+                if not math.isfinite(pnl):  # NaN would switch the daily limit off
+                    raise ValueError(f"non-finite pnl {pnl}")
+                trades.append({"pnl": pnl,
+                               "ts": _naive_utc(datetime.fromisoformat(t["ts"])),
+                               "trade_id": t.get("trade_id")})
+            except Exception as e:  # any type: see "Must not raise" above
+                log.warning(f"Skipped unreadable breaker trade in persisted state: {e!r}")
+        # Same dict objects in both lists, as in record_trade: a correction in
+        # the week list must reach today's sum. check() prunes today to 24h.
+        self.trades_this_week = trades
+        self.trades_today = list(trades)
 
     def restore_from_db_row(self, row: Optional[dict]) -> None:
         """Apply a breaker_state DB-mirror row (migration 010) as a HALT fallback.
