@@ -338,10 +338,11 @@ class BinanceClient:
 
         ok=False, unposted=True and the costs in "net" when no REALIZED_PNL row is
         there: right after a close that means "not known yet", not 0.
+        ok=False, unsupported=True on a market without this read.
         """
         if self.market_type != "futures":
             return {"realized_pnl": 0.0, "commission": 0.0, "funding": 0.0,
-                    "net": 0.0, "ok": False}
+                    "net": 0.0, "ok": False, "unsupported": True}
         try:
             bn_sym = self.exchange.market(self.to_ccxt_symbol(symbol))["id"]
         except Exception:
@@ -374,6 +375,41 @@ class BinanceClient:
                 "funding": totals["FUNDING_FEE"],
                 "net": net, "ok": pnl_posted, "unposted": not pnl_posted}
 
+    def fetch_fills(self, symbol: str, direction: str, since_ms: int,
+                    until_ms: Optional[int] = None) -> dict:
+        """Account trades of a symbol+window: what the income rows must add up to.
+
+        closed_qty / closed_pnl cover the fills that close `direction`, realized_pnl
+        every fill (income rows do not name a side). ok=False if they are not all known.
+        """
+        week_ms = 7 * 24 * 3600 * 1000          # Binance's limit for one window
+        end = int(until_ms) if until_ms is not None else int(_time.time() * 1000) + 5_000
+        start = int(since_ms)
+        out = {"ok": False, "closed_qty": 0.0, "closed_pnl": 0.0, "realized_pnl": 0.0}
+        if end - start > 13 * week_ms:          # opened_at unknown, or past the history
+            return out
+        try:
+            bn_sym = self.exchange.market(self.to_ccxt_symbol(symbol))["id"]
+            close_side = "SELL" if direction == "LONG" else "BUY"
+            while start <= end:
+                rows = self.exchange.fapiPrivateGetUserTrades({
+                    "symbol": bn_sym, "startTime": start,
+                    "endTime": min(start + week_ms - 1, end), "limit": 1000})
+                if len(rows) >= 1000:
+                    return out
+                for r in rows:
+                    pnl = float(r["realizedPnl"])
+                    out["realized_pnl"] += pnl
+                    if r["side"] == close_side and r.get("positionSide", "BOTH") in ("BOTH", direction):
+                        out["closed_qty"] += float(r["qty"])
+                        out["closed_pnl"] += pnl
+                start += week_ms
+        except Exception as e:
+            log.warning(f"fetch_fills({symbol}) failed: {e}")
+            return out
+        out["ok"] = True
+        return out
+
 
 @dataclass
 class Position:
@@ -403,7 +439,7 @@ class Position:
     commission_paid: float = 0.0         # summed COMMISSION income for this position's fills
     funding_paid: float = 0.0            # summed FUNDING_FEE income over the position lifetime
     pnl_source: str = "estimated"        # "estimated" until reconciled, then "exchange"
-    pnl_unconfirmed: bool = False        # Binance had no PnL row at the close
+    pnl_unconfirmed: bool = False        # Binance had not posted the full PnL at the close
     trace_id: Optional[str] = None       # log correlation across orchestrator → DB
     bar_ts_ms: Optional[int] = None      # bar-aligned timestamp (UTC ms epoch)
 
@@ -2200,6 +2236,31 @@ class OrderManager:
         except Exception:
             return pos.entry
 
+    def _read_realized_pnl(self, pos: Position, since_ms: int,
+                           until_ms: Optional[int] = None) -> dict:
+        """fetch_realized_pnl(), with ok=True only once every leg is posted.
+
+        After TP1 its row alone looks like a result while the last leg is missing,
+        so the account trades must cover the whole size and match the rows.
+        """
+        window = {} if until_ms is None else {"until_ms": until_ms}
+        try:
+            res = self.client.fetch_realized_pnl(pos.symbol, since_ms=since_ms, **window)
+        except Exception:
+            res = {"ok": False}
+        # A real BinanceClient returns dicts; mock/absent clients are not checked.
+        if not isinstance(res, dict):
+            return {"ok": False, "unsupported": True}
+        if res.get("unsupported"):
+            return res
+        fetch_fills = getattr(self.client, "fetch_fills", None)
+        fills = fetch_fills(pos.symbol, pos.direction, since_ms, until_ms) if fetch_fills else None
+        if not isinstance(fills, dict):
+            return res
+        complete = (fills["ok"] and fills["closed_qty"] >= pos.size * 0.999
+                    and abs(fills["realized_pnl"] - res.get("realized_pnl", 0.0)) <= 0.01)
+        return {**res, "ok": bool(res.get("ok")) and complete, "fills": fills}
+
     def _record_close(self, pos: Position, exit_price: float, reason: str) -> None:
         """Pozisyon kapanış metadata'sını doldur ve event emit et.
 
@@ -2223,22 +2284,24 @@ class OrderManager:
             since_ms = int(pd.Timestamp(pos.opened_at).value // 1_000_000) if pos.opened_at else 0
         except Exception:
             since_ms = 0
-        try:
-            res = self.client.fetch_realized_pnl(pos.symbol, since_ms=since_ms)
-        except Exception:
-            res = {"ok": False}
-        # isinstance guard: a real BinanceClient returns a dict; mock/absent
-        # clients (or anything non-dict) fall through to the estimate.
-        if isinstance(res, dict) and res.get("ok"):
+        res = self._read_realized_pnl(pos, since_ms)
+        if res.get("ok"):
             pnl_usdt = res["net"]
             pos.realized_pnl_exchange = res.get("realized_pnl", 0.0)
             pos.commission_paid = res.get("commission", 0.0)
             pos.funding_paid = res.get("funding", 0.0)
             pos.pnl_source = "exchange"
-        elif isinstance(res, dict) and res.get("unposted"):
+        elif not res.get("unsupported") and not getattr(self, "dry_run", False):
             # The exit is a guess. A guessed loss counts; a guessed win waits for
             # the audit, or it could reset the loss streak and hide a daily trip.
-            pnl_usdt = min(0.0, est_pnl_usdt) + res["net"]
+            fills = res.get("fills") or {}
+            if fills.get("ok"):
+                rest = max(pos.size - fills["closed_qty"], 0.0)
+                move = (exit_price - pos.entry) if is_long else (pos.entry - exit_price)
+                pnl_usdt = fills["closed_pnl"] + min(0.0, move * rest)
+            else:
+                pnl_usdt = min(0.0, est_pnl_usdt, res.get("realized_pnl", 0.0))
+            pnl_usdt += res.get("commission", 0.0) + res.get("funding", 0.0)
             pos.pnl_unconfirmed = True
 
         pos.exit_reason = reason
@@ -2489,8 +2552,7 @@ class OrderManager:
         Limitation: closed_positions is in-memory (not persisted/restored), so
         the sweep only reaches closes from the current process lifetime. A close
         that soft-failed to 'estimated' just before a restart keeps its estimate
-        in the journal. Acceptable given the breaker is not back-corrected either
-        (reporting-only PR); a future journal-sourced audit could close this gap.
+        in the journal and the breaker (an unconfirmed one never resets the streak).
         """
         try:
             cutoff = pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=window_hours)
@@ -2515,12 +2577,8 @@ class OrderManager:
                 until_ms = int(closed_ts.value // 1_000_000) + 5_000
             except Exception:
                 continue
-            try:
-                res = self.client.fetch_realized_pnl(
-                    pos.symbol, since_ms=since_ms, until_ms=until_ms)
-            except Exception:
-                res = {"ok": False}
-            if not (isinstance(res, dict) and res.get("ok")):
+            res = self._read_realized_pnl(pos, since_ms, until_ms)
+            if not res.get("ok"):
                 continue
             old = pos.pnl_usdt
             pos.pnl_usdt = res["net"]
@@ -2528,6 +2586,7 @@ class OrderManager:
             pos.commission_paid = res.get("commission", 0.0)
             pos.funding_paid = res.get("funding", 0.0)
             pos.pnl_source = "exchange"
+            pos.pnl_unconfirmed = False
             corrected += 1
             self._last_pnl_corrections.append(
                 (pos.order_id or f"{pos.symbol}-{pos.opened_at}", old, pos.pnl_usdt)

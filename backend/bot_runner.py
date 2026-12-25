@@ -657,6 +657,12 @@ class BotRunner:
         closed = self.order_mgr.reconcile()
         for pos in closed:
             self._sync_reconciled_close_to_logical(pos)
+        # Here, not in the scan: that runs once per candle and the next audit
+        # sweep would drop what it had not picked up.
+        try:
+            self.orch.apply_pnl_corrections()
+        except Exception:       # the closes above must still reach the DB
+            log.exception("Passing PnL corrections to the breaker failed")
         return closed
 
     async def _sleep_or_ws_close(self, timeout: float) -> bool:

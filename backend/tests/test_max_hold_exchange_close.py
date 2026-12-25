@@ -20,7 +20,7 @@ def _orch(order_manager=None, notification_mgr=None):
     """Build a SafeOrchestrator with only the attributes _force_close_max_hold uses."""
     orch = SafeOrchestrator.__new__(SafeOrchestrator)
     orch.order_manager = order_manager
-    orch.lifecycle = MagicMock()
+    orch.lifecycle, orch.breaker = MagicMock(), MagicMock()
     orch.notification_mgr = notification_mgr
     orch._journal_record_exit = MagicMock()
     return orch

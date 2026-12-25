@@ -141,7 +141,13 @@ def test_audit_books_a_real_win_once_binance_posts_the_row(bot, income):  # noqa
     assert (bot.pos.pnl_source, bot.pos.pnl_usdt) == ("exchange", 100.0)
 
 
-def test_failed_income_read_keeps_the_estimate(bot, income):  # noqa: F811
-    """Unchanged: brokers without this read would otherwise never book a win."""
+def test_failed_income_read_does_not_book_a_guessed_win(bot, income):  # noqa: F811
     bot.om.client.fetch_realized_pnl = lambda *a, **k: {"ok": False, "net": 0.0}
+    assert _gone_from_exchange(bot, "SL-1") == [0.0]
+    assert bot.pos.pnl_unconfirmed
+
+
+def test_a_market_without_this_read_keeps_the_estimate(bot, income):  # noqa: F811
+    """It would otherwise never book a win."""
+    bot.om.client.fetch_realized_pnl = lambda *a, **k: {"ok": False, "unsupported": True}
     assert _gone_from_exchange(bot, "SL-1") == [100.0]

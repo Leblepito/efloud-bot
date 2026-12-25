@@ -107,7 +107,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 55
+Mapped tests: 56
 
 <details><summary>test files</summary>
 
@@ -119,6 +119,7 @@ Mapped tests: 55
 - `backend/tests/test_balance_methods.py`
 - `backend/tests/test_binance_client_default_type.py`
 - `backend/tests/test_binance_client_url_routing.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_entry_drift_guard.py`
 - `backend/tests/test_exchange_adapters.py`
 - `backend/tests/test_exchange_futures_methods.py`
@@ -310,7 +311,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 52
+Mapped tests: 53
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -324,6 +325,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_breaker_sim_time.py`
 - `backend/tests/test_breaker_sim_time_gate_gap.py`
 - `backend/tests/test_breaker_state_roundtrip.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_correlation_sizing.py`
 - `backend/tests/test_custom_calculator_sizing.py`
 - `backend/tests/test_db_bot_id_isolation.py`
@@ -529,7 +531,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 51
+Mapped tests: 52
 
 <details><summary>test files</summary>
 
@@ -548,6 +550,7 @@ Mapped tests: 51
 - `backend/tests/test_bot_runner_margin_enforce.py`
 - `backend/tests/test_bot_runner_smc_v2_wiring.py`
 - `backend/tests/test_candle_close_sync.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_default_config_path.py`
 - `backend/tests/test_equity_contract.py`
 - `backend/tests/test_evaluate_backtest_gates.py`
@@ -957,7 +960,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 63
+Mapped tests: 64
 
 <details><summary>test files</summary>
 
@@ -976,6 +979,7 @@ Mapped tests: 63
 - `backend/tests/test_balance_unavailable_skip.py`
 - `backend/tests/test_bot_runner_lifecycle.py`
 - `backend/tests/test_bot_runner_smc_v2_wiring.py`
+- `backend/tests/test_close_pnl_is_confirmed.py`
 - `backend/tests/test_collect_social_doctrine.py`
 - `backend/tests/test_config_smc_v2_defaults.py`
 - `backend/tests/test_default_config_path.py`

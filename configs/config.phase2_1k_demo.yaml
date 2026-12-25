@@ -450,10 +450,9 @@ safety:
   # cycles. Fixes the local-vs-exchange PnL divergence (+87 local vs +32 real).
   enable_pnl_audit: true
   pnl_audit_every_cycles: 20
-  # M4 (default OFF): true → the PnL-audit sweep re-feeds sign-flipped corrections
-  # to the breaker's consecutive-loss counter (a sign-flipped estimate can wrongly
-  # RESET it). Fail-CLOSED (can only trip earlier). Flip true after risk-ops sign-off.
-  breaker_backcorrect_consecutive: false
+  # M4: true → audit düzeltmeleri breaker'a işlenir (günlük zarar toplamı + ardışık
+  # kayıp sayacı). false iken breaker kapanıştaki tahminle kalır.
+  breaker_backcorrect_consecutive: true
 
   # ── SL/TP post-placement verify (PR B, 2026-06-01) ──
   # After entry fills + SL/TP placed, re-query the exchange ~2.5s later to

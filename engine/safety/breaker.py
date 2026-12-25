@@ -166,7 +166,7 @@ class CircuitBreaker:
         (exchange/__init__.py audit_realized_pnl). id'siz çağrılar (orchestrator
         STEP5 logical yolu, eski call-site'lar) None taşır — davranış değişmez."""
         ts = timestamp or datetime.now(timezone.utc).replace(tzinfo=None)
-        trade = {"pnl": pnl, "ts": ts, "trade_id": trade_id}
+        trade = {"pnl": pnl, "ts": ts, "trade_id": trade_id, "confirmed": confirmed}
         self.trades_today.append(trade)
         self.trades_this_week.append(trade)
         self.current_balance += pnl
@@ -203,11 +203,10 @@ class CircuitBreaker:
         a win→loss correction restores a trailing loss the reset erased (earlier
         trip), and a genuine loss→win correction decrements it (clamped ≥0). No
         monotonic "only-adds" guarantee is implied — it simply tracks the corrected
-        ledger. Trip/halt logic is unchanged — the next check() reads the new count.
-        Default-OFF at the call site."""
+        ledger. Trip/halt logic is unchanged — the next check() reads the new count."""
+        # No new peak: the synced wallet already holds this money, and a peak above
+        # it would read as a drawdown for the next 7 days.
         self.current_balance += (new_pnl - old_pnl)
-        if self.current_balance > self.peak_balance:
-            self.peak_balance = self.current_balance
         # B3 (W1.3, 2026-07-15): match + recompute HAFTA ledger'ında (7g).
         # trades_today 24h ROLLING penceredir: (1) pencereyi aşan seride bugünkü
         # kuyruk sayımı sayacı KISALTIYORDU (guard zayıflar), (2) >24h önce
@@ -225,13 +224,15 @@ class CircuitBreaker:
         if trade_id is not None:
             for trade in reversed(self.trades_this_week):
                 if trade.get("trade_id") == trade_id:
-                    trade["pnl"] = new_pnl
+                    trade["pnl"], trade["confirmed"] = new_pnl, True
                     matched = True
                     break
         if not matched:
             for trade in reversed(self.trades_this_week):
+                if trade_id is not None and trade.get("trade_id") is not None:
+                    continue            # known to be another trade
                 if abs(trade["pnl"] - old_pnl) < 1e-9:
-                    trade["pnl"] = new_pnl
+                    trade["pnl"], trade["confirmed"] = new_pnl, True
                     break
         # Recompute trailing-loss count from the corrected week ledger. Yürüyüş
         # win görmeden ledger'ı tüketirse gerçek seri >= recomputed (daha eski
@@ -239,10 +240,15 @@ class CircuitBreaker:
         # Görünür trailing win varsa recomputed esastır (loss→win azaltması).
         recomputed = 0
         saw_win = False
+        # `streak_done` (a pause or manual reset already answered these losses) ends
+        # the walk like a win; an unconfirmed non-loss is neither win nor loss.
         for trade in reversed(self.trades_this_week):
+            if trade.get("streak_done"):
+                saw_win = True
+                break
             if trade["pnl"] < 0:
                 recomputed += 1
-            else:
+            elif trade.get("confirmed", True):
                 saw_win = True
                 break
         if not saw_win:
@@ -346,7 +352,7 @@ class CircuitBreaker:
             self._trip(f"{self.consecutive_losses} consecutive losses",
                         resume_at=resume)
             # Consec counter sıfırla ki aynı trip tekrar etmesin
-            self.consecutive_losses = 0
+            self._end_streak()
             return self.status
 
         # Her şey yolunda
@@ -360,6 +366,12 @@ class CircuitBreaker:
             }
         )
         return self.status
+
+    def _end_streak(self) -> None:
+        """Zero the loss counter, also for later corrections of these trades."""
+        self.consecutive_losses = 0
+        for trade in self.trades_this_week:
+            trade["streak_done"] = True
 
     def _trip(self, reason: str, resume_at: datetime):
         now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -384,7 +396,7 @@ class CircuitBreaker:
     def manual_reset(self, reason: str = "manual"):
         log.info(f"🔧 Breaker manually reset: {reason}")
         self.status = BreakerStatus(BreakerState.OPEN)
-        self.consecutive_losses = 0
+        self._end_streak()
         # Drawdown reset: peak'i current ile eşitle ki yeniden HALT olmasın
         self.peak_balance = self.current_balance
         self.peak_set_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -419,7 +431,9 @@ class CircuitBreaker:
             # of the week list, so only the week list is written.
             "trades_this_week": [
                 {"ts": _naive_utc(t["ts"]).isoformat(), "pnl": float(t["pnl"]),
-                 "trade_id": t.get("trade_id")}
+                 "trade_id": t.get("trade_id"),
+                 "confirmed": t.get("confirmed", True),
+                 "streak_done": t.get("streak_done", False)}
                 for t in self.trades_this_week if t.get("pnl") is not None
             ],
         }
@@ -485,7 +499,10 @@ class CircuitBreaker:
                     raise ValueError(f"non-finite pnl {pnl}")
                 trades.append({"pnl": pnl,
                                "ts": _naive_utc(datetime.fromisoformat(t["ts"])),
-                               "trade_id": t.get("trade_id")})
+                               "trade_id": t.get("trade_id"),
+                               # Older files lack it: a saved 0 may be an unposted PnL.
+                               "confirmed": t.get("confirmed", pnl != 0) is not False,
+                               "streak_done": t.get("streak_done", False) is True})
             except Exception as e:  # any type: see "Must not raise" above
                 log.warning(f"Skipped unreadable breaker trade in persisted state: {e!r}")
         # Same dict objects in both lists, as in record_trade: a correction in
