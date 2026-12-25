@@ -529,7 +529,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 49
+Mapped tests: 50
 
 <details><summary>test files</summary>
 
@@ -563,6 +563,7 @@ Mapped tests: 49
 - `backend/tests/test_reconciled_close_survives_restart.py`
 - `backend/tests/test_restart_waits_for_old_scan.py`
 - `backend/tests/test_signals_smc.py`
+- `backend/tests/test_stop_keeps_closes_and_starts.py`
 - `backend/tests/test_telegram_notifier.py`
 - `backend/tests/test_unposted_income_is_not_zero_pnl.py`
 - `backend/tests/test_ws_klines.py`
@@ -955,7 +956,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 61
+Mapped tests: 62
 
 <details><summary>test files</summary>
 
@@ -985,6 +986,7 @@ Mapped tests: 61
 - `backend/tests/test_safe_orchestrator_client_attr.py`
 - `backend/tests/test_safe_orchestrator_flags.py`
 - `backend/tests/test_signal_ledger_config.py`
+- `backend/tests/test_stop_keeps_closes_and_starts.py`
 - `backend/tests/test_timeframe_profiles.py`
 - `backend/tests/test_trade_journal_wiring.py`
 - `tests/backtest/test_balance_ledger.py`
