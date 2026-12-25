@@ -1032,11 +1032,12 @@ Dockerfiles, compose files, deploy scripts
 Paths: `deploy/`, `Dockerfile`, `Dockerfile.*`, `docker-compose*.yml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run deploy`
-Mapped tests: 8
+Mapped tests: 9
 
 <details><summary>test files</summary>
 
 - `tests/ci/test_env_files_ignored.py`
+- `tests/config/test_bot_stop_grace.py`
 - `tests/config/test_live_lux_alert_flags.py`
 - `tests/config/test_live_sl_alert_flag.py`
 - `tests/config/test_live_tp_alert_flag.py`
