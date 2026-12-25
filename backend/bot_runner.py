@@ -186,7 +186,7 @@ class BotRunner:
                 self._alert_not_started()
             raise
         else:
-            if self._start_wanted and not (self.running and not self.stopped):
+            if self.last_error and self._start_wanted and not (self.running and not self.stopped):
                 self._alert_not_started()
         finally:
             self._starting = False
@@ -214,7 +214,7 @@ class BotRunner:
                 self.runtime_state.snapshot()["crash_count"],
                 30,
             )
-            self.last_error = "Crash loop detected — see the crash-loop-recovery runbook"
+            self.last_error = None  # the alerter reports it from healthz
             return False  # Bot stays alive (FastAPI + healthz); no trading task created.
 
         # Idempotent: zaten running iken tekrar çağrılırsa hiçbir şey yapma

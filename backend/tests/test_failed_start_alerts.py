@@ -84,9 +84,10 @@ async def test_a_successful_or_repeated_start_does_not_alert(runner):
     assert _alerts(runner) == []
 
 
-async def test_a_crash_loop_is_reported_with_its_own_reason(runner):
+async def test_a_crash_loop_is_left_to_the_alerter(runner):
+    """It already alerts on the healthz state."""
     runner.last_error = "from an earlier attempt"
     runner.runtime_state.is_in_crash_loop.return_value = True
     runner.runtime_state.snapshot.return_value = {"crash_count": 3}
     await _start(runner)
-    assert len(_alerts(runner)) == 1 and "rash loop" in _alerts(runner)[0]
+    assert _alerts(runner) == []
