@@ -239,7 +239,7 @@ SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`, `tools/mtf_choch_fvg_event_study.py`, `tools/six_strategy_study.py`, `tools/daily_trend_study.py`
 Downstream consumers: backtest, orchestrator, pine, scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 55
+Mapped tests: 56
 
 <details><summary>test files</summary>
 
@@ -280,6 +280,7 @@ Mapped tests: 55
 - `tests/test_daily_trend_shadow.py`
 - `tests/test_daily_trend_study.py`
 - `tests/test_efloud_notes_integration.py`
+- `tests/test_halt_blocks_entry.py`
 - `tests/test_htf_aligned_event_study.py`
 - `tests/test_lux_monitor.py`
 - `tests/test_lux_transition_logs.py`
@@ -308,7 +309,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 51
+Mapped tests: 52
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -352,6 +353,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_breaker_trade_id_match.py`
 - `tests/test_breaker_weekly_peak_window.py`
 - `tests/test_crash_loop.py`
+- `tests/test_halt_blocks_entry.py`
 - `tests/test_healthz_e2e.py`
 - `tests/test_healthz_endpoint.py`
 - `tests/test_healthz_logic.py`
@@ -401,7 +403,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 109
+Mapped tests: 110
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -495,6 +497,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_bugfix_batch_misc.py`
 - `tests/test_content_jobs.py`
 - `tests/test_customer_trade_posts.py`
+- `tests/test_halt_blocks_entry.py`
 - `tests/test_hold_age_alert.py`
 - `tests/test_instance_manager.py`
 - `tests/test_journal_adaptation_persist.py`
@@ -525,7 +528,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 46
+Mapped tests: 47
 
 <details><summary>test files</summary>
 
@@ -566,6 +569,7 @@ Mapped tests: 46
 - `tests/test_breaker_ledger_persistence.py`
 - `tests/test_crash_loop.py`
 - `tests/test_customer_trade_posts.py`
+- `tests/test_halt_blocks_entry.py`
 - `tests/test_healthz_e2e.py`
 - `tests/test_healthz_endpoint.py`
 - `tests/test_healthz_logic.py`
