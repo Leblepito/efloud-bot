@@ -1,0 +1,2 @@
+{"family": "smc-v2-lux_10sym_180d_end-2026-12-05", "holdout_start": "2026-06-08", "opened_at": "2026-12-24", "reason": "backfilled 2026-12-25: gate run on 2026-06-08..2026-12-05, docs/research/2026-12-24-liquidity-sl-single-tp-result.md"}
+{"family": "daily-trend_1d_10sym_OOS-2021_2025-06-01_2026-06-08", "holdout_start": "2026-06-08", "opened_at": "2026-12-25", "reason": "backfilled 2026-12-25: holdout read ordered by the operator, docs/research/2026-12-25-daily-trend-holdout-result.md"}

@@ -1,0 +1,891 @@
+{
+ "meta": {
+  "family": "mtf-choch-fvg_1h-15m-5m_10sym_IS-2024-06-01_2025-06-01",
+  "spec": "docs/research/2026-12-24-mtf-choch-fvg-spec.md",
+  "git_sha": "a8f1cee8f0daa21f64faab3e285d63ad51330eb5",
+  "config": "configs/config.phase2_1k.yaml",
+  "cost": "canonical (backtest/costs.py): commission 0.07%/leg (also 0.05%), funding 0.01%/8h, slip entry 0.02% SL 0.1% TP 0.05%; gross = zero cost model",
+  "start_ms": 1717200000000,
+  "end_ms": 1748736000000,
+  "window": "CHoCH bar in [2024-06-01 00:00, 2025-06-01 00:00) UTC",
+  "symbols": [
+   "ADA/USDT",
+   "BCH/USDT",
+   "BNB/USDT",
+   "BTC/USDT",
+   "DOGE/USDT",
+   "ETH/USDT",
+   "LINK/USDT",
+   "SOL/USDT",
+   "TRX/USDT",
+   "XRP/USDT"
+  ],
+  "variants": [
+   "A",
+   "B",
+   "C",
+   "D"
+  ],
+  "variants_tried": 4,
+  "holdout_opened": false,
+  "luxalgo": {
+   "enabled": true,
+   "swing_length": 50,
+   "internal_length": 5,
+   "eq_length": 3,
+   "eq_threshold": 0.1,
+   "ob_filter": "ATR",
+   "ob_mitigation": "HIGHLOW",
+   "internal_confluence_filter": false,
+   "fvg_auto_threshold": true,
+   "use_internal": true,
+   "use_swing": true,
+   "require_premium_discount": true,
+   "kinds": [
+    "CHoCH",
+    "BOS"
+   ],
+   "near_alert_atr": 1.0,
+   "tp_mode": "luxalgo",
+   "min_confluence": 1,
+   "tp_wick_buffer_r": 0.15,
+   "pullback_timeout_bars": 48,
+   "htf": {}
+  },
+  "note": "per-trade rows omitted (16 MB); regenerate with the tool"
+ },
+ "family_verdict": "CLOSED (no variant passed the pre-gate; spec \u00a75)",
+ "variants": {
+  "A": {
+   "funnel": {
+    "choch": 31911,
+    "not_aligned": 16252,
+    "duplicate": 644,
+    "events": 15015,
+    "no_zone": 10099,
+    "no_fvg": 2668,
+    "no_target": 0,
+    "ran_away": 252,
+    "expired": 185,
+    "pending": 0,
+    "filled": 1811,
+    "exits": {
+     "SL": 1054,
+     "TIMEOUT": 318,
+     "TP": 439
+    },
+    "overlap_rate": 0.2694643843180563
+   },
+   "metrics": {
+    "n": 1811,
+    "win_rate": 0.35726118166758697,
+    "mean_gross_r": -0.0437260110494464,
+    "median_gross_r": -1.0,
+    "mean_net_r": -0.25857943552897156,
+    "mean_net05_r": -0.2245579371800813,
+    "mean_maker_net_r": -0.20352880623231823,
+    "pf_gross": 0.927588900180807,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.17515890369285114,
+     "BCH/USDT": 0.01462490317337961,
+     "BNB/USDT": -0.20068479670558578,
+     "BTC/USDT": -0.1230646934154364,
+     "DOGE/USDT": -0.12794080873495176,
+     "ETH/USDT": -0.0935948106614541,
+     "LINK/USDT": -0.1585400859421498,
+     "SOL/USDT": -0.11240643257690067,
+     "TRX/USDT": -0.05569821768757624,
+     "XRP/USDT": 0.16957589292217537
+    },
+    "bootstrap_lb_gross": -0.12942714741969155,
+    "mfe_r": {
+     "p25": 0.2961405900650076,
+     "p50": 0.80556808661467,
+     "p75": 1.9057775822827154,
+     "p90": 2.188471134065796
+    },
+    "mae_r": {
+     "p25": 0.5015250524245807,
+     "p50": 1.0251696832579162,
+     "p75": 1.1406463713396904,
+     "p90": 1.3392003061029232
+    }
+   },
+   "target_r_median": 2.0,
+   "risk_pct_median": 1.3273581794195244,
+   "tags": {
+    "internal": {
+     "False": {
+      "n": 294,
+      "mean_gross_r": -0.022062116999786146,
+      "mean_net_r": -0.13907335309629762
+     },
+     "True": {
+      "n": 1517,
+      "mean_gross_r": -0.0479245508323074,
+      "mean_net_r": -0.28174013970511275
+     }
+    },
+    "zone": {
+     "FVG": {
+      "n": 760,
+      "mean_gross_r": -0.017681323892608757,
+      "mean_net_r": -0.23717747066759257
+     },
+     "OB": {
+      "n": 958,
+      "mean_gross_r": -0.07668855899034475,
+      "mean_net_r": -0.2881981183186196
+     },
+     "OB+FVG": {
+      "n": 93,
+      "mean_gross_r": 0.0829853726944675,
+      "mean_net_r": -0.12837293211139444
+     }
+    },
+    "session": {
+     "asia": {
+      "n": 471,
+      "mean_gross_r": -0.009693162884631065,
+      "mean_net_r": -0.225551367079249
+     },
+     "late": {
+      "n": 255,
+      "mean_gross_r": 0.011459301086612467,
+      "mean_net_r": -0.20806406389110166
+     },
+     "london": {
+      "n": 307,
+      "mean_gross_r": 0.04318479778530881,
+      "mean_net_r": -0.18423903260268723
+     },
+     "ny": {
+      "n": 778,
+      "mean_gross_r": -0.11671231489596683,
+      "mean_net_r": -0.32446650970100943
+     }
+    },
+    "cost_bucket": {
+     "0.10-0.15": {
+      "n": 347,
+      "mean_gross_r": -0.12005752488533071,
+      "mean_net_r": -0.24326091050714424
+     },
+     "0.15-0.30": {
+      "n": 773,
+      "mean_gross_r": -0.0655293079622895,
+      "mean_net_r": -0.27174267894302917
+     },
+     "<0.10": {
+      "n": 266,
+      "mean_gross_r": 0.06368946848143806,
+      "mean_net_r": -0.009113375364828638
+     },
+     ">=0.30": {
+      "n": 425,
+      "mean_gross_r": -0.008976678674236328,
+      "mean_net_r": -0.4032813485340766
+     }
+    }
+   },
+   "control": {
+    "n": 1811,
+    "win_rate": 0.4229707344008835,
+    "mean_gross_r": 0.11584044525687534,
+    "median_gross_r": -0.9719940090301018,
+    "mean_net_r": -0.10052570470520557,
+    "mean_net05_r": -0.0664862046758243,
+    "mean_maker_net_r": -0.04298449455938757,
+    "pf_gross": 1.2213358387798037,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.12404436386053509,
+     "BCH/USDT": 0.11667053317968318,
+     "BNB/USDT": 0.16486294208755228,
+     "BTC/USDT": 0.008825165604889676,
+     "DOGE/USDT": 0.34942689933382814,
+     "ETH/USDT": 0.027251449039811436,
+     "LINK/USDT": 0.18413019393927824,
+     "SOL/USDT": -0.0726882306085489,
+     "TRX/USDT": 0.1454945379375435,
+     "XRP/USDT": 0.11397311259244515
+    },
+    "bootstrap_lb_gross": 0.03313332427635018,
+    "mfe_r": {
+     "p25": 0.3255321202625757,
+     "p50": 0.9068822715384199,
+     "p75": 2.0185093826801843,
+     "p90": 2.2035436119020217
+    },
+    "mae_r": {
+     "p25": 0.37179815490732837,
+     "p50": 0.9963248620707731,
+     "p75": 1.1076235323826868,
+     "p90": 1.302116524102568
+    }
+   },
+   "pregate": {
+    "criteria": {
+     "mean_gross_r": {
+      "value": -0.0437260110494464,
+      "rule": ">= 0.25",
+      "passed": false
+     },
+     "n": {
+      "value": 1811,
+      "rule": ">= 200 (UNRESOLVED excluded)",
+      "passed": true
+     },
+     "positive_symbols": {
+      "value": 3,
+      "rule": ">= 6 of 10 symbols with gross mean R > 0",
+      "passed": false
+     },
+     "beats_control": {
+      "value": {
+       "variant": -0.0437260110494464,
+       "control": 0.11584044525687534
+      },
+      "rule": "variant gross mean > control gross mean",
+      "passed": false
+     },
+     "bootstrap_lb": {
+      "value": -0.12942714741969155,
+      "rule": "> 0 (one-sided 0.05/4, entry-day clusters, seed 20261205)",
+      "passed": false
+     },
+     "mean_net_r": {
+      "value": -0.25857943552897156,
+      "rule": "> 0 (config costs)",
+      "passed": false
+     }
+    },
+    "verdict": "FAIL"
+   }
+  },
+  "B": {
+   "funnel": {
+    "choch": 31911,
+    "not_aligned": 16252,
+    "duplicate": 644,
+    "events": 15015,
+    "no_zone": 10099,
+    "no_fvg": 2668,
+    "no_target": 92,
+    "ran_away": 58,
+    "expired": 315,
+    "pending": 0,
+    "filled": 1783,
+    "exits": {
+     "SL": 1127,
+     "TIMEOUT": 493,
+     "TP": 163
+    },
+    "overlap_rate": 0.32697700504767246
+   },
+   "metrics": {
+    "n": 1783,
+    "win_rate": 0.3011777902411666,
+    "mean_gross_r": -0.05138190842485886,
+    "median_gross_r": -1.0,
+    "mean_net_r": -0.2799091406639258,
+    "mean_net05_r": -0.24518359372274526,
+    "mean_maker_net_r": -0.22411009933946452,
+    "pf_gross": 0.9216263446490095,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.11833622229917337,
+     "BCH/USDT": 0.04658918254153578,
+     "BNB/USDT": -0.27180893427598085,
+     "BTC/USDT": -0.16884151882989587,
+     "DOGE/USDT": -0.07400045783347829,
+     "ETH/USDT": 0.04734081369797266,
+     "LINK/USDT": -0.30978156110511196,
+     "SOL/USDT": 0.03555643491649629,
+     "TRX/USDT": -0.09941134075999329,
+     "XRP/USDT": 0.1429961679111843
+    },
+    "bootstrap_lb_gross": -0.16583931050573666,
+    "mfe_r": {
+     "p25": 0.2931673985389726,
+     "p50": 0.7987243519933437,
+     "p75": 1.9095352358111284,
+     "p90": 3.2441467047034327
+    },
+    "mae_r": {
+     "p25": 0.6167373805182468,
+     "p50": 1.0395457577409248,
+     "p75": 1.1649559891343833,
+     "p90": 1.374341555149983
+    }
+   },
+   "target_r_median": 4.032962906362574,
+   "risk_pct_median": 1.2895580207783026,
+   "tags": {
+    "internal": {
+     "False": {
+      "n": 278,
+      "mean_gross_r": -0.05756997182462511,
+      "mean_net_r": -0.18141299747424353
+     },
+     "True": {
+      "n": 1505,
+      "mean_gross_r": -0.05023886415566615,
+      "mean_net_r": -0.2981031126285316
+     }
+    },
+    "zone": {
+     "FVG": {
+      "n": 741,
+      "mean_gross_r": -0.025096215462153453,
+      "mean_net_r": -0.2602441036446286
+     },
+     "OB": {
+      "n": 948,
+      "mean_gross_r": -0.09476473344199202,
+      "mean_net_r": -0.31802045462802886
+     },
+     "OB+FVG": {
+      "n": 94,
+      "mean_gross_r": 0.17892893871213605,
+      "mean_net_r": -0.050571553358920766
+     }
+    },
+    "session": {
+     "asia": {
+      "n": 467,
+      "mean_gross_r": -0.013253876674729033,
+      "mean_net_r": -0.24162318057302903
+     },
+     "late": {
+      "n": 246,
+      "mean_gross_r": -0.05165761214869407,
+      "mean_net_r": -0.2827707815745504
+     },
+     "london": {
+      "n": 304,
+      "mean_gross_r": 0.10479058402531242,
+      "mean_net_r": -0.14206536343260864
+     },
+     "ny": {
+      "n": 766,
+      "mean_gross_r": -0.13651820792368294,
+      "mean_net_r": -0.35703719285290175
+     }
+    },
+    "cost_bucket": {
+     "0.10-0.15": {
+      "n": 332,
+      "mean_gross_r": -0.18555615448936447,
+      "mean_net_r": -0.3120443593474255
+     },
+     "0.15-0.30": {
+      "n": 777,
+      "mean_gross_r": -0.06166275861937758,
+      "mean_net_r": -0.2760756725119907
+     },
+     "<0.10": {
+      "n": 237,
+      "mean_gross_r": 0.05796554024160619,
+      "mean_net_r": -0.017135651051496358
+     },
+     ">=0.30": {
+      "n": 437,
+      "mean_gross_r": 0.00953050567263472,
+      "mean_net_r": -0.40482225093687185
+     }
+    }
+   },
+   "control": {
+    "n": 1783,
+    "win_rate": 0.3735277621985418,
+    "mean_gross_r": 0.16966530542142638,
+    "median_gross_r": -1.0,
+    "mean_net_r": -0.061556529994260846,
+    "mean_net05_r": -0.02678898275811612,
+    "mean_maker_net_r": -0.002354954640231368,
+    "pf_gross": 1.296486659514954,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.16852261381238434,
+     "BCH/USDT": 0.08660394785887436,
+     "BNB/USDT": 0.29221865332715574,
+     "BTC/USDT": -0.04230061230951844,
+     "DOGE/USDT": 0.4804851829245995,
+     "ETH/USDT": 0.07948675514110685,
+     "LINK/USDT": 0.21884614801281294,
+     "SOL/USDT": -0.06041518535206088,
+     "TRX/USDT": 0.2322073432573336,
+     "XRP/USDT": 0.23412556980641674
+    },
+    "bootstrap_lb_gross": 0.05567708960105013,
+    "mfe_r": {
+     "p25": 0.32533462375836425,
+     "p50": 0.9144316689677588,
+     "p75": 2.127892375588332,
+     "p90": 3.534701307892893
+    },
+    "mae_r": {
+     "p25": 0.4720252397890165,
+     "p50": 1.0130036008060685,
+     "p75": 1.1304734615759577,
+     "p90": 1.3313316990169304
+    }
+   },
+   "pregate": {
+    "criteria": {
+     "mean_gross_r": {
+      "value": -0.05138190842485886,
+      "rule": ">= 0.25",
+      "passed": false
+     },
+     "n": {
+      "value": 1783,
+      "rule": ">= 200 (UNRESOLVED excluded)",
+      "passed": true
+     },
+     "positive_symbols": {
+      "value": 5,
+      "rule": ">= 6 of 10 symbols with gross mean R > 0",
+      "passed": false
+     },
+     "beats_control": {
+      "value": {
+       "variant": -0.05138190842485886,
+       "control": 0.16966530542142638
+      },
+      "rule": "variant gross mean > control gross mean",
+      "passed": false
+     },
+     "bootstrap_lb": {
+      "value": -0.16583931050573666,
+      "rule": "> 0 (one-sided 0.05/4, entry-day clusters, seed 20261205)",
+      "passed": false
+     },
+     "mean_net_r": {
+      "value": -0.2799091406639258,
+      "rule": "> 0 (config costs)",
+      "passed": false
+     }
+    },
+    "verdict": "FAIL"
+   }
+  },
+  "C": {
+   "funnel": {
+    "choch": 52541,
+    "not_aligned": 26566,
+    "duplicate": 1140,
+    "events": 24835,
+    "no_zone": 17296,
+    "no_fvg": 4074,
+    "no_target": 0,
+    "ran_away": 390,
+    "expired": 174,
+    "pending": 0,
+    "filled": 2901,
+    "exits": {
+     "SL": 1771,
+     "TIMEOUT": 342,
+     "TP": 786,
+     "UNRESOLVED": 2
+    },
+    "overlap_rate": 0.31528113142462916
+   },
+   "metrics": {
+    "n": 2899,
+    "win_rate": 0.3477061055536392,
+    "mean_gross_r": -0.028452188631865667,
+    "median_gross_r": -1.0,
+    "mean_net_r": -0.28736380791626803,
+    "mean_net05_r": -0.24596179479504518,
+    "mean_maker_net_r": -0.220838789716368,
+    "pf_gross": 0.9545320675865686,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.09048003815429867,
+     "BCH/USDT": 0.03301191435648833,
+     "BNB/USDT": -0.04936659038557991,
+     "BTC/USDT": -0.1340747549053202,
+     "DOGE/USDT": -0.04736709849553323,
+     "ETH/USDT": -0.14856661707903912,
+     "LINK/USDT": -0.1464821875741004,
+     "SOL/USDT": 0.0018544386614292936,
+     "TRX/USDT": 0.011467177213891346,
+     "XRP/USDT": 0.07858309075557991
+    },
+    "bootstrap_lb_gross": -0.10510963572405288,
+    "mfe_r": {
+     "p25": 0.29305410886306554,
+     "p50": 0.8831686509401192,
+     "p75": 2.012086979677765,
+     "p90": 2.179415348703171
+    },
+    "mae_r": {
+     "p25": 0.5380071166376015,
+     "p50": 1.025770424899341,
+     "p75": 1.1327899188795814,
+     "p90": 1.3128316754514051
+    }
+   },
+   "target_r_median": 2.0,
+   "risk_pct_median": 1.0556437735848927,
+   "tags": {
+    "internal": {
+     "False": {
+      "n": 432,
+      "mean_gross_r": -0.029358346767932805,
+      "mean_net_r": -0.16739988523504934
+     },
+     "True": {
+      "n": 2467,
+      "mean_gross_r": -0.028293509947317236,
+      "mean_net_r": -0.30837086693462495
+     }
+    },
+    "zone": {
+     "FVG": {
+      "n": 1301,
+      "mean_gross_r": -0.0037482403402178868,
+      "mean_net_r": -0.2659685661111977
+     },
+     "OB": {
+      "n": 1458,
+      "mean_gross_r": -0.045339083188736765,
+      "mean_net_r": -0.30357273594203155
+     },
+     "OB+FVG": {
+      "n": 140,
+      "mean_gross_r": -0.08215750622840637,
+      "mean_net_r": -0.3173823259650774
+     }
+    },
+    "session": {
+     "asia": {
+      "n": 747,
+      "mean_gross_r": -0.033851835263610096,
+      "mean_net_r": -0.29816242749304556
+     },
+     "late": {
+      "n": 405,
+      "mean_gross_r": -0.05206811717605817,
+      "mean_net_r": -0.3242754875839654
+     },
+     "london": {
+      "n": 490,
+      "mean_gross_r": 0.020572446426273743,
+      "mean_net_r": -0.2576292685506898
+     },
+     "ny": {
+      "n": 1257,
+      "mean_gross_r": -0.036745016065578694,
+      "mean_net_r": -0.28064473488513286
+     }
+    },
+    "cost_bucket": {
+     "0.10-0.15": {
+      "n": 385,
+      "mean_gross_r": -0.06439365409223698,
+      "mean_net_r": -0.18687067109599678
+     },
+     "0.15-0.30": {
+      "n": 1172,
+      "mean_gross_r": -0.020434547440202577,
+      "mean_net_r": -0.2290837747449295
+     },
+     "<0.10": {
+      "n": 256,
+      "mean_gross_r": -0.029710307104586692,
+      "mean_net_r": -0.10291908776822416
+     },
+     ">=0.30": {
+      "n": 1086,
+      "mean_gross_r": -0.02406649152815446,
+      "mean_net_r": -0.42936372035688725
+     }
+    }
+   },
+   "control": {
+    "n": 2901,
+    "win_rate": 0.41778697001034126,
+    "mean_gross_r": 0.13423087738954317,
+    "median_gross_r": -1.0,
+    "mean_net_r": -0.12699542383379708,
+    "mean_net05_r": -0.08556051827843149,
+    "mean_maker_net_r": -0.056951879793801986,
+    "pf_gross": 1.2465001282499553,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.19513652781945026,
+     "BCH/USDT": 0.03116721711929975,
+     "BNB/USDT": 0.12833678279687993,
+     "BTC/USDT": 0.12428908484479054,
+     "DOGE/USDT": 0.25064420782583646,
+     "ETH/USDT": 0.06808546065629749,
+     "LINK/USDT": 0.1226724294711717,
+     "SOL/USDT": 0.04389922351265344,
+     "TRX/USDT": 0.11304380496328319,
+     "XRP/USDT": 0.2523012075442971
+    },
+    "bootstrap_lb_gross": 0.06308821123707448,
+    "mfe_r": {
+     "p25": 0.3381960186499616,
+     "p50": 0.9710843420542278,
+     "p75": 2.032066149255195,
+     "p90": 2.2081367566914643
+    },
+    "mae_r": {
+     "p25": 0.4291215533660502,
+     "p50": 1.0064370612640674,
+     "p75": 1.1062624354827215,
+     "p90": 1.2770596874014644
+    }
+   },
+   "pregate": {
+    "criteria": {
+     "mean_gross_r": {
+      "value": -0.028452188631865667,
+      "rule": ">= 0.25",
+      "passed": false
+     },
+     "n": {
+      "value": 2899,
+      "rule": ">= 200 (UNRESOLVED excluded)",
+      "passed": true
+     },
+     "positive_symbols": {
+      "value": 5,
+      "rule": ">= 6 of 10 symbols with gross mean R > 0",
+      "passed": false
+     },
+     "beats_control": {
+      "value": {
+       "variant": -0.028452188631865667,
+       "control": 0.13423087738954317
+      },
+      "rule": "variant gross mean > control gross mean",
+      "passed": false
+     },
+     "bootstrap_lb": {
+      "value": -0.10510963572405288,
+      "rule": "> 0 (one-sided 0.05/4, entry-day clusters, seed 20261205)",
+      "passed": false
+     },
+     "mean_net_r": {
+      "value": -0.28736380791626803,
+      "rule": "> 0 (config costs)",
+      "passed": false
+     }
+    },
+    "verdict": "FAIL"
+   }
+  },
+  "D": {
+   "funnel": {
+    "choch": 31911,
+    "not_aligned": 16252,
+    "duplicate": 644,
+    "events": 15015,
+    "no_zone": 0,
+    "no_fvg": 8828,
+    "no_target": 0,
+    "ran_away": 754,
+    "expired": 451,
+    "pending": 0,
+    "filled": 4982,
+    "exits": {
+     "SL": 2936,
+     "TIMEOUT": 724,
+     "TP": 1321,
+     "UNRESOLVED": 1
+    },
+    "overlap_rate": 0.43023489259184905
+   },
+   "metrics": {
+    "n": 4981,
+    "win_rate": 0.3583617747440273,
+    "mean_gross_r": -0.018641848892105902,
+    "median_gross_r": -1.0,
+    "mean_net_r": -0.24520444132470973,
+    "mean_net05_r": -0.20916414400845534,
+    "mean_maker_net_r": -0.18623940359572602,
+    "pf_gross": 0.9693316546032885,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.15779705786995338,
+     "BCH/USDT": -0.008286003007795155,
+     "BNB/USDT": -0.07000145886444982,
+     "BTC/USDT": -0.016565054153603636,
+     "DOGE/USDT": -0.0710956172723756,
+     "ETH/USDT": -0.19707580202458522,
+     "LINK/USDT": -0.09349522068107344,
+     "SOL/USDT": -0.10026528041030108,
+     "TRX/USDT": 0.022568054437890155,
+     "XRP/USDT": 0.15285719423558825
+    },
+    "bootstrap_lb_gross": -0.07588820393390895,
+    "mfe_r": {
+     "p25": 0.29390904976139554,
+     "p50": 0.8509893188583433,
+     "p75": 2.015659932625897,
+     "p90": 2.207894440904124
+    },
+    "mae_r": {
+     "p25": 0.5187930917812649,
+     "p50": 1.0265190659661625,
+     "p75": 1.1463781614960111,
+     "p90": 1.3392003061029232
+    }
+   },
+   "target_r_median": 2.0,
+   "risk_pct_median": 1.2032444807898943,
+   "tags": {
+    "internal": {
+     "False": {
+      "n": 645,
+      "mean_gross_r": -0.021109564267496838,
+      "mean_net_r": -0.1433481725934445
+     },
+     "True": {
+      "n": 4336,
+      "mean_gross_r": -0.0182747648475655,
+      "mean_net_r": -0.2603560311152231
+     }
+    },
+    "zone": {
+     "FVG": {
+      "n": 760,
+      "mean_gross_r": -0.017681323892608757,
+      "mean_net_r": -0.23717747066759257
+     },
+     "OB": {
+      "n": 958,
+      "mean_gross_r": -0.07668855899034475,
+      "mean_net_r": -0.2881981183186196
+     },
+     "OB+FVG": {
+      "n": 93,
+      "mean_gross_r": 0.0829853726944675,
+      "mean_net_r": -0.12837293211139444
+     },
+     "none": {
+      "n": 3170,
+      "mean_gross_r": -0.004311433224300321,
+      "mean_net_r": -0.23756339573987745
+     }
+    },
+    "session": {
+     "asia": {
+      "n": 1340,
+      "mean_gross_r": 0.03393962439823217,
+      "mean_net_r": -0.195675679280934
+     },
+     "late": {
+      "n": 723,
+      "mean_gross_r": -0.02465383912746057,
+      "mean_net_r": -0.2588531816663508
+     },
+     "london": {
+      "n": 795,
+      "mean_gross_r": 0.01383154758314967,
+      "mean_net_r": -0.21888573316287044
+     },
+     "ny": {
+      "n": 2123,
+      "mean_gross_r": -0.06194324101020281,
+      "mean_net_r": -0.2816735298128468
+     }
+    },
+    "cost_bucket": {
+     "0.10-0.15": {
+      "n": 815,
+      "mean_gross_r": -0.06082236118308345,
+      "mean_net_r": -0.18400511580927095
+     },
+     "0.15-0.30": {
+      "n": 2225,
+      "mean_gross_r": -0.011433972620691468,
+      "mean_net_r": -0.21899748540804304
+     },
+     "<0.10": {
+      "n": 582,
+      "mean_gross_r": -0.04740121817241693,
+      "mean_net_r": -0.11977517889456733
+     },
+     ">=0.30": {
+      "n": 1359,
+      "mean_gross_r": 0.007169443039013027,
+      "mean_net_r": -0.3785287665226559
+     }
+    }
+   },
+   "control": {
+    "n": 4982,
+    "win_rate": 0.41589723002810114,
+    "mean_gross_r": 0.11983389975785155,
+    "median_gross_r": -1.0,
+    "mean_net_r": -0.10845076393916775,
+    "mean_net05_r": -0.07240803106890138,
+    "mean_maker_net_r": -0.04739799186924904,
+    "pf_gross": 1.2229447188288758,
+    "per_symbol_gross_mean": {
+     "ADA/USDT": 0.10947632257958541,
+     "BCH/USDT": -0.00541188101872124,
+     "BNB/USDT": 0.1894816550150339,
+     "BTC/USDT": 0.10946059396630994,
+     "DOGE/USDT": 0.21533298070298254,
+     "ETH/USDT": 0.09577185029940387,
+     "LINK/USDT": 0.19330034429009157,
+     "SOL/USDT": 0.1324305790659712,
+     "TRX/USDT": 0.09775635613060361,
+     "XRP/USDT": 0.07978361316692326
+    },
+    "bootstrap_lb_gross": 0.054771798785032966,
+    "mfe_r": {
+     "p25": 0.3144735531947392,
+     "p50": 0.9261123213014825,
+     "p75": 2.0272566394295093,
+     "p90": 2.2188876617417934
+    },
+    "mae_r": {
+     "p25": 0.39945918157262233,
+     "p50": 1.0052104274886786,
+     "p75": 1.1117579138068934,
+     "p90": 1.288310732636908
+    }
+   },
+   "pregate": {
+    "criteria": {
+     "mean_gross_r": {
+      "value": -0.018641848892105902,
+      "rule": ">= 0.25",
+      "passed": false
+     },
+     "n": {
+      "value": 4981,
+      "rule": ">= 200 (UNRESOLVED excluded)",
+      "passed": true
+     },
+     "positive_symbols": {
+      "value": 3,
+      "rule": ">= 6 of 10 symbols with gross mean R > 0",
+      "passed": false
+     },
+     "beats_control": {
+      "value": {
+       "variant": -0.018641848892105902,
+       "control": 0.11983389975785155
+      },
+      "rule": "variant gross mean > control gross mean",
+      "passed": false
+     },
+     "bootstrap_lb": {
+      "value": -0.07588820393390895,
+      "rule": "> 0 (one-sided 0.05/4, entry-day clusters, seed 20261205)",
+      "passed": false
+     },
+     "mean_net_r": {
+      "value": -0.24520444132470973,
+      "rule": "> 0 (config costs)",
+      "passed": false
+     }
+    },
+    "verdict": "FAIL"
+   }
+  }
+ }
+}

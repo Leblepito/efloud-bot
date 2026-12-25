@@ -238,10 +238,10 @@ Mapped tests: 4
 
 SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 
-Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`
-Downstream consumers: backtest, orchestrator, pine
+Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`, `tools/mtf_choch_fvg_event_study.py`, `tools/six_strategy_study.py`, `tools/daily_trend_study.py`
+Downstream consumers: backtest, orchestrator, pine, scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 52
+Mapped tests: 56
 
 <details><summary>test files</summary>
 
@@ -279,10 +279,13 @@ Mapped tests: 52
 - `tests/test_break_close_event_study.py`
 - `tests/test_bugfix_batch_misc.py`
 - `tests/test_choch_ob_event_study.py`
+- `tests/test_daily_trend_shadow.py`
+- `tests/test_daily_trend_study.py`
 - `tests/test_efloud_notes_integration.py`
 - `tests/test_htf_aligned_event_study.py`
 - `tests/test_lux_monitor.py`
 - `tests/test_lux_transition_logs.py`
+- `tests/test_mtf_choch_fvg_event_study.py`
 - `tests/test_ob_bb_entry.py`
 - `tests/test_orchestrator_pullback.py`
 - `tests/test_origin_swing_anchor.py`
@@ -293,6 +296,7 @@ Mapped tests: 52
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
 - `tests/test_setup_state_pullback.py`
+- `tests/test_six_strategy_study.py`
 - `tests/test_tp_ordering_regression.py`
 - `tests/test_tp_reachability.py`
 - `tests/test_trend_breakout_event_study.py`
@@ -713,7 +717,7 @@ Mapped tests: 22
 Research desk scripts + desk agent definitions
 
 Paths: `scripts/desk/`, `agents/`
-Downstream consumers: none
+Downstream consumers: scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run desk`
 Mapped tests: 4
 
@@ -807,7 +811,7 @@ Other operator/analysis scripts
 Paths: `scripts/`
 Downstream consumers: smc-v2
 Regression acceptance command: `python scripts/regression_ledger.py run scripts-misc`
-Mapped tests: 14
+Mapped tests: 15
 
 <details><summary>test files</summary>
 
@@ -823,6 +827,7 @@ Mapped tests: 14
 - `tests/scripts/test_analyze_entry_slippage.py`
 - `tests/scripts/test_analyze_trade_journal.py`
 - `tests/scripts/test_extract_sl_evidence.py`
+- `tests/test_daily_trend_shadow.py`
 - `tests/test_lux_monitor.py`
 - `tests/test_lux_transition_logs.py`
 

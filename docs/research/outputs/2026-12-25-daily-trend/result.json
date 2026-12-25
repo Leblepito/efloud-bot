@@ -1,0 +1,247 @@
+{
+ "meta": {
+  "family": "daily-trend_1d_10sym_OOS-2021_2025-06-01_2026-06-08",
+  "spec": "docs/research/2026-12-25-daily-trend-spec.md",
+  "git_sha": "d073cf2431f25131fb2636ef11ed279a75928286",
+  "config": "configs/config.phase2_1k.yaml",
+  "symbols": [
+   "ADA/USDT",
+   "BCH/USDT",
+   "BNB/USDT",
+   "BTC/USDT",
+   "DOGE/USDT",
+   "ETH/USDT",
+   "LINK/USDT",
+   "SOL/USDT",
+   "TRX/USDT",
+   "XRP/USDT"
+  ],
+  "windows": {
+   "A": [
+    "2021-01-01",
+    "2022-01-01"
+   ],
+   "B": [
+    "2025-06-01",
+    "2026-06-08"
+   ],
+   "seen": [
+    "2022-01-01",
+    "2025-06-01"
+   ]
+  },
+  "first_bar": "2020-09-14 00:00:00",
+  "last_bar": "2026-06-07 00:00:00",
+  "bars": 2088,
+  "gaps": 2,
+  "cost": "0.12% of traded notional per side, funding 0.03%/day on gross open notional",
+  "variants_tried": 2,
+  "holdout_opened": false
+ },
+ "family_verdict": "PASS",
+ "variants": {
+  "D1": {
+   "name": "Time-series momentum 30d",
+   "windows": {
+    "A": {
+     "days": 365,
+     "gross_total": 2.7936785075224795,
+     "net_total": 2.6284985075224805,
+     "sharpe": 2.845927178309937,
+     "max_drawdown": -0.545614594984001
+    },
+    "B": {
+     "days": 372,
+     "gross_total": 0.23725482511652118,
+     "net_total": 0.03709482511652104,
+     "sharpe": 0.08139890054027184,
+     "max_drawdown": -0.4209376817521554
+    },
+    "seen": {
+     "days": 1242,
+     "gross_total": 0.548879596336846,
+     "net_total": -0.08382040366315391,
+     "sharpe": -0.04941909156301503,
+     "max_drawdown": -0.7195850250143685
+    }
+   },
+   "per_symbol_net_gate": {
+    "BTC": 0.06461686418550232,
+    "ETH": 0.2311621498108,
+    "XRP": 0.10989839183862156,
+    "DOGE": 0.7333782017752756,
+    "SOL": 0.3539654654505987,
+    "BNB": 0.37717993780513864,
+    "TRX": 0.15944783428767964,
+    "LINK": 0.08126885168742531,
+    "BCH": 0.24422311658651608,
+    "ADA": 0.31045251921144285
+   },
+   "gate": {
+    "days": 737,
+    "net_total": 2.6655933326390016,
+    "sharpe": 1.818032020625136,
+    "quarterly_net": {
+     "2021Q1": 1.629372266045051,
+     "2021Q2": 0.4941127098910254,
+     "2021Q3": 0.47409108441471076,
+     "2021Q4": 0.030922447171692978,
+     "2025Q2": -0.0524713971783295,
+     "2025Q3": 0.0846223816927986,
+     "2025Q4": 0.2063690592682756,
+     "2026Q1": -0.2675574137794897,
+     "2026Q2": 0.06613219511326605
+    },
+    "criteria": {
+     "net_a_and_b": {
+      "value": [
+       2.6284985075224805,
+       0.03709482511652104
+      ],
+      "rule": "net > 0 in window A and in window B",
+      "passed": true
+     },
+     "bootstrap_lb": {
+      "value": 0.0009754512101761436,
+      "rule": "> 0 (one-sided 0.05/2, days)",
+      "passed": true
+     },
+     "sharpe": {
+      "value": 1.818032020625136,
+      "rule": ">= 1.0",
+      "passed": true
+     },
+     "positive_quarters": {
+      "value": 0.7777777777777778,
+      "rule": ">= 0.6 of 9 quarters",
+      "passed": true
+     },
+     "entries": {
+      "value": 601,
+      "rule": ">= 50",
+      "passed": true
+     },
+     "positive_symbols": {
+      "value": 10,
+      "rule": ">= 6 of 10",
+      "passed": true
+     }
+    },
+    "verdict": "PASS"
+   }
+  },
+  "D2": {
+   "name": "EMA 10/50",
+   "windows": {
+    "A": {
+     "days": 365,
+     "gross_total": 2.471116459240787,
+     "net_total": 2.345296459240787,
+     "sharpe": 2.4194004391362753,
+     "max_drawdown": -0.503168706985738
+    },
+    "B": {
+     "days": 372,
+     "gross_total": 0.476121326040123,
+     "net_total": 0.34628132604012307,
+     "sharpe": 0.7206456685689443,
+     "max_drawdown": -0.32753534694281294
+    },
+    "seen": {
+     "days": 1242,
+     "gross_total": 0.042579590724409755,
+     "net_total": -0.4140204092755905,
+     "sharpe": -0.2350336680874554,
+     "max_drawdown": -1.2793135078124844
+    }
+   },
+   "per_symbol_net_gate": {
+    "BTC": 0.07173161951631579,
+    "ETH": 0.18651309756091122,
+    "XRP": 0.04442079456744365,
+    "DOGE": 0.8237711661485495,
+    "SOL": 0.3999499343880457,
+    "BNB": 0.3358230987773393,
+    "TRX": 0.13399809332466872,
+    "LINK": 0.10224524506909594,
+    "BCH": 0.14230236497440943,
+    "ADA": 0.4508223709541309
+   },
+   "gate": {
+    "days": 737,
+    "net_total": 2.69157778528091,
+    "sharpe": 1.7510163154340996,
+    "quarterly_net": {
+     "2021Q1": 1.5053848827579668,
+     "2021Q2": 0.5049381539858485,
+     "2021Q3": 0.2136289092964439,
+     "2021Q4": 0.12134451320052791,
+     "2025Q2": 0.01863210557770102,
+     "2025Q3": 0.11440242884772824,
+     "2025Q4": 0.08416062558870507,
+     "2026Q1": 0.07214866576061031,
+     "2026Q2": 0.056937500265378346
+    },
+    "criteria": {
+     "net_a_and_b": {
+      "value": [
+       2.345296459240787,
+       0.34628132604012307
+      ],
+      "rule": "net > 0 in window A and in window B",
+      "passed": true
+     },
+     "bootstrap_lb": {
+      "value": 0.0008716647681406529,
+      "rule": "> 0 (one-sided 0.05/2, days)",
+      "passed": true
+     },
+     "sharpe": {
+      "value": 1.7510163154340996,
+      "rule": ">= 1.0",
+      "passed": true
+     },
+     "positive_quarters": {
+      "value": 1.0,
+      "rule": ">= 0.6 of 9 quarters",
+      "passed": true
+     },
+     "entries": {
+      "value": 144,
+      "rule": ">= 50",
+      "passed": true
+     },
+     "positive_symbols": {
+      "value": 10,
+      "rule": ">= 6 of 10",
+      "passed": true
+     }
+    },
+    "verdict": "PASS"
+   }
+  }
+ },
+ "buy_and_hold": {
+  "A": {
+   "days": 365,
+   "gross_total": 3.0611918655566246,
+   "net_total": 2.9516918655566253,
+   "sharpe": 2.6241165760724154,
+   "max_drawdown": -0.686224908208215
+  },
+  "B": {
+   "days": 372,
+   "gross_total": -0.34373521088131187,
+   "net_total": -0.4553352108813119,
+   "sharpe": -0.7987589200461807,
+   "max_drawdown": -0.9275503570832478
+  },
+  "seen": {
+   "days": 1242,
+   "gross_total": 1.335190700614957,
+   "net_total": 0.9625907006149576,
+   "sharpe": 0.4396356178346999,
+   "max_drawdown": -0.95997232446837
+  }
+ }
+}

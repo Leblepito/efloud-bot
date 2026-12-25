@@ -187,7 +187,7 @@ holdout_ledger: docs/research/holdout_ledger.jsonl   # holdout_start varsa zorun
 ```
 
 **Holdout defteri:** `holdout_start`'tan sonrasına uzanan bir pencere, defterde bu family'nin satırı yoksa girdi
-hatasıdır (çıkış 3). Satır koşudan ÖNCE commit'lenir; dosya ilk açılışta oluşturulur. Aynı `holdout_start`'ı açan
+hatasıdır (çıkış 3). Satır koşudan ÖNCE commit'lenir (ilk iki satır sonradan eklendi: o okumalar defterden önceydi). Aynı `holdout_start`'ı açan
 farklı family sayısı k'ye alt sınır olur. Eşleşme birebir tarihtir: örtüşen bir dönem için yeni tarih seçme, defterdeki
 tarihi kullan.
 
