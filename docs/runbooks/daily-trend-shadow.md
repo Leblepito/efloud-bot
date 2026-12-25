@@ -8,17 +8,30 @@ açık günlük mum uç noktasını çağırır. Gerekçe ve sınırlar:
 Zamanlanmadıkça çalışmaz. Kurmak operatör işidir; aşağıdaki komutlar VPS'te **doğrulanmadı**
 (geliştirme ortamından Binance'e erişim yok), ilk çalıştırmayı elle yapıp çıktıyı kontrol edin.
 
-## Elle deneme
+## İmaj (botun imajına dokunmadan)
 
-Kod deploy edilip imaj yeniden kurulduktan sonra, bot konteynerlerine dokunmadan, env dosyası ve state
-volume'u **bağlamadan** tek seferlik konteyner:
+Ayrı etiketle, çalışma klonundan kurulur. `efloud-bot:latest` yeniden kurulmaz: o etiketi cron ile çalışan
+servisler de kullanır ve master'daki henüz deploy edilmemiş kod onlara sızardı. Prod ağacında
+(`/opt/efloud-bot`) `git pull` yapılmaz ve oraya dosya yazılmaz (deploy ön kontrolü `git status` boş ister).
 
 ```bash
-mkdir -p /opt/efloud-bot/shadow_logs
+cd ~/work/efloud-bot && git fetch origin && git checkout --detach origin/master
 ```
 
 ```bash
-docker run --rm -v /opt/efloud-bot/shadow_logs:/app/shadow_logs efloud-bot:latest python scripts/daily_trend_shadow.py run --log shadow_logs/daily_trend_shadow.jsonl
+docker build -t efloud-shadow:latest .
+```
+
+```bash
+mkdir -p ~/efloud-shadow
+```
+
+## Elle deneme
+
+Env dosyası ve state volume'u **bağlanmaz**; konteyner yalnız log klasörünü görür:
+
+```bash
+docker run --rm -v ~/efloud-shadow:/app/shadow_logs efloud-shadow:latest python scripts/daily_trend_shadow.py run --log shadow_logs/daily_trend_shadow.jsonl
 ```
 
 Beklenen çıktı: `[daily trend shadow] appended 10 rows …`. Hemen ikinci kez çalıştırınca `appended 0 rows`
@@ -26,8 +39,10 @@ Beklenen çıktı: `[daily trend shadow] appended 10 rows …`. Hemen ikinci kez
 
 ## Cron (her gün 00:10 UTC)
 
+Sunucu saati UTC olmalı (`timedatectl`). `crontab -e` ile, `$HOME` yerine tam yol yazarak:
+
 ```bash
-10 0 * * * docker run --rm -v /opt/efloud-bot/shadow_logs:/app/shadow_logs efloud-bot:latest python scripts/daily_trend_shadow.py run --log shadow_logs/daily_trend_shadow.jsonl >> /var/log/efloud-daily-trend-shadow.log 2>&1
+10 0 * * * docker run --rm -v /home/KULLANICI/efloud-shadow:/app/shadow_logs efloud-shadow:latest python scripts/daily_trend_shadow.py run --log shadow_logs/daily_trend_shadow.jsonl >> /home/KULLANICI/efloud-shadow/cron.log 2>&1
 ```
 
 Bir gün kaçarsa sonraki çalıştırma eksik günleri geriye dönük doldurur (en çok ~200 gün).
@@ -35,7 +50,7 @@ Bir gün kaçarsa sonraki çalıştırma eksik günleri geriye dönük doldurur 
 ## Okuma
 
 ```bash
-docker run --rm -v /opt/efloud-bot/shadow_logs:/app/shadow_logs efloud-bot:latest python scripts/daily_trend_shadow.py report --log shadow_logs/daily_trend_shadow.jsonl
+docker run --rm -v ~/efloud-shadow:/app/shadow_logs efloud-shadow:latest python scripts/daily_trend_shadow.py report --log shadow_logs/daily_trend_shadow.jsonl
 ```
 
 `enough_days: true` olmadan (≥ 180 gün) sonuçtan karar çıkarılmaz. O tarihte bakılacaklar, holdout
@@ -44,4 +59,4 @@ canlıya geçiş ayrı bir karardır (ADR-0011 + ADR-0003).
 
 ## Durdurma
 
-Cron satırını silmek yeterlidir; log dosyası kalır.
+Cron satırını silmek yeterlidir; log dosyası kalır. İmajı kaldırmak için `docker rmi efloud-shadow:latest`.
