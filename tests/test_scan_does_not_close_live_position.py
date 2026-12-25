@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 import yaml
 
+import main
 from backend.bot_runner import BotRunner
 from engine import SafeOrchestrator
 from tests.test_single_target_partial_fill import SYM, FakeExchange, make
@@ -111,3 +112,20 @@ def test_dry_run_still_closes_and_books_at_the_scan_price(tmp_path):
     _scan(bot, bot.past_tp2)
     assert not bot.logical.is_open and _booked(bot) == [125.0]
     assert bot.orch.breaker.consecutive_losses == 0
+
+
+def test_a_cli_fallback_close_is_booked(tmp_path, monkeypatch):
+    """The polling fallback closes on the exchange itself, after the scan."""
+    bot = _bot(tmp_path, "LONG")
+    bot.om.on_position_change = None                        # the CLI has no callback
+    bot.om.client.get_price.return_value = bot.past_sl
+    bot.om.client.fetch_realized_pnl.return_value = {"ok": True, "net": -20.0}
+    monkeypatch.setattr(main, "_scan_sequential", lambda *_a: _scan(bot, bot.past_sl))
+    cfg = {"operation": {"dry_run": False}, "timeframes": {"entry": "15m"}}
+    universe = SimpleNamespace(resolve=lambda: [SYM])
+
+    for _ in range(2):
+        main.run_cycle(bot.orch, bot.om.client, bot.om, None, universe, cfg, 0)
+
+    assert bot.ex.market == [5.0] and not bot.logical.is_open
+    assert _booked(bot) == [-20.0]

@@ -2667,13 +2667,15 @@ class OrderManager:
     # Backup polling (network/order issues fallback)
     # ─────────────────────────────────────────────────────────────
 
-    def check_positions(self):
+    def check_positions(self) -> list:
         """Backup polling — sadece network/Binance kopukluğunda devreye girer.
 
         Server-side TP/SL primary path. Bu fonksiyon defensive fallback:
         eğer reconcile() çalışmadıysa veya order'lar yerleşmediyse polling ile
         yedek koruma. Production'da nadiren tetiklenir.
+        Returns the positions it closed: reconcile() never sees them again.
         """
+        closed = []
         for pos in self._positions_snapshot():
             try:
                 price = self.client.get_price(pos.symbol)
@@ -2685,7 +2687,8 @@ class OrderManager:
             # SL fallback
             if (is_long and price <= pos.sl) or (not is_long and price >= pos.sl):
                 log.warning(f"Polling SL hit detected for {pos.symbol} (server-side missed?)")
-                self._fallback_close(pos, price, "SL_POLL")
+                if self._fallback_close(pos, price, "SL_POLL"):
+                    closed.append(pos)
                 continue
 
             # TP2 fallback — guard against single-target Position (tp2=None).
@@ -2694,7 +2697,9 @@ class OrderManager:
                 (is_long and price >= pos.tp2) or (not is_long and price <= pos.tp2)
             ):
                 log.warning(f"Polling TP2 hit detected for {pos.symbol} (server-side missed?)")
-                self._fallback_close(pos, price, "TP2_POLL")
+                if self._fallback_close(pos, price, "TP2_POLL"):
+                    closed.append(pos)
+        return closed
 
     @_marks_closing
     def _fallback_close(self, pos: Position, price: float, reason: str) -> bool:

@@ -469,6 +469,6 @@
 
 ## 2026-12-25 — Tarama, borsada açık pozisyonu kapatmıyor
 - task: operatör isteği ("Tahmini sonucu düzelt", PR 396 risk review bulgusu A2) | branch/PR: claude/loving-feynman-tpa2b8-scan-close | commit: PR'da
-- ne yapıldı: tarama fiyatı SL/TP ötesinde görünce mantıksal pozisyonu kendi fiyatıyla kapatıp tahmini breaker'a kesin sonuç olarak yazıyordu; reconcile gerçek PnL'i artık işleyemiyordu. OrderManager pozisyonu canlı izlediği sürece kapanışı yalnız reconcile yapar. Borsada olmayan artık kayıtta tahmini zarar sayılır, tahmini kâr sayılmaz ve seriyi sıfırlamaz. Dry-run ve backtest aynı. Emir ve limitler değişmedi.
+- ne yapıldı: tarama fiyatı SL/TP ötesinde görünce mantıksal pozisyonu kendi fiyatıyla kapatıp tahmini breaker'a kesin sonuç olarak yazıyordu; reconcile gerçek PnL'i artık işleyemiyordu. OrderManager pozisyonu canlı izlediği sürece kapanışı yalnız reconcile yapar. Borsada olmayan artık kayıtta tahmini zarar sayılır, tahmini kâr sayılmaz ve seriyi sıfırlamaz. CLI'ın yedek kapanışı da breaker'a yazılır. Dry-run ve backtest aynı. Emir ve limitler değişmedi.
 - VPS: N/A
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
