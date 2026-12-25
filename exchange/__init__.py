@@ -1,6 +1,7 @@
 """Binance exchange client + order manager — CCXT tabanlı."""
 
 import ccxt
+import functools
 import json
 import os
 import threading
@@ -459,6 +460,39 @@ class Position:
             self.mfe_pct = favorable
 
 
+def _marks_entry(method):
+    """Let kill_switch() see an entry whose position is not tracked yet."""
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        me = threading.get_ident()
+        self._entering.add(me)
+        self._opening.add(me)
+        try:
+            return method(self, *args, **kwargs)
+        finally:
+            self._entering.discard(me)
+            self._opening.discard(me)
+    return wrapper
+
+
+_closing_lock = threading.Lock()
+
+
+def _marks_closing(method):
+    """Pause the entry's SL/TP verify while the position is being closed."""
+    @functools.wraps(method)
+    def wrapper(self, pos, *args, **kwargs):
+        # A count: two threads can close the same position at once.
+        with _closing_lock:
+            pos._closing = getattr(pos, "_closing", 0) + 1
+        try:
+            return method(self, pos, *args, **kwargs)
+        finally:
+            with _closing_lock:
+                pos._closing -= 1
+    return wrapper
+
+
 class OrderManager:
     """Pozisyon açma + server-side TP/SL + reconciliation.
 
@@ -501,6 +535,14 @@ class OrderManager:
         # snapshot'ı) RLock korumalı yardımcılardan geçer; kilit ASLA ağ I/O'su
         # boyunca tutulmaz. Tasarım: docs/dev/2026-07-15-b1-ordermanager-positions-lock.md
         self._positions_lock = threading.RLock()
+        # Threads between the start of open_position() and tracking the position.
+        self._entering: set = set()
+        # Threads anywhere in open_position(), the SL/TP verify included.
+        self._opening: set = set()
+        # () -> bool, asked right before an entry order. Set by SafeOrchestrator;
+        # BotRunner.stop() replaces it.
+        self.entry_halted = None
+        self.kill_entry_wait_sec = 10.0
         self.closed_positions: List[Position] = []  # son kapanan pozisyon history (DB'ye yazılır)
         # M4: per-sweep (trade_id, old_pnl, new_pnl) tuples produced by
         # audit_realized_pnl; drained by SafeOrchestrator STEP5 to back-correct
@@ -1363,6 +1405,7 @@ class OrderManager:
             )
             return False
 
+    @_marks_entry
     def open_position(self, symbol: str, direction: str, size: float,
                       entry: float, sl: float, tp1: float,
                       tp2: Optional[float],
@@ -1474,6 +1517,11 @@ class OrderManager:
         params = {}
         if self.hedge_mode:
             params["positionSide"] = direction  # "LONG" or "SHORT"
+
+        # Last look: the caller's breaker check can be many seconds old.
+        if self._entry_is_halted():
+            log.warning(f"🚫 [{symbol}] Entry rejected — breaker is HALTED or the bot is stopping")
+            return None
 
         # 1) Market entry order. If this fails, nothing was opened and no
         # rollback is required.
@@ -1619,6 +1667,7 @@ class OrderManager:
             confluence_details=confluence_details,
         )
         self._positions_add(pos)
+        self._entering.discard(threading.get_ident())
         # PR B — confirm SL/TP actually landed on the exchange within seconds.
         # May market-close + remove pos from self.positions if SL can't be
         # confirmed (returns rolled_back); return None so callers treat the
@@ -1633,8 +1682,30 @@ class OrderManager:
             self._emit("position_rolled_back", pos)
             return None
         self._persist()
+        if pos.closed_at:
+            # Its close is already announced; an "opened" now would leave the
+            # trade open in the DB for good.
+            log.warning(f"[{symbol}] {direction} was closed while its entry was completing")
+            return pos
         self._emit("position_opened", pos)
         return pos
+
+    def _entry_is_halted(self) -> bool:
+        if self.entry_halted is None:
+            return False
+        try:
+            return bool(self.entry_halted())
+        except Exception as e:
+            log.error(f"HALT check failed: {e} — entry blocked (fail-closed)")
+            return True
+
+    @property
+    def entry_in_flight(self) -> bool:
+        return bool(self._entering)
+
+    @property
+    def entry_running(self) -> bool:
+        return bool(self._opening)
 
     # ─────────────────────────────────────────────────────────────
     # Reconciliation — primary source of truth for closes
@@ -2167,7 +2238,7 @@ class OrderManager:
         pos.exit_reason = reason
         pos.exit_price = exit_price
         pos.pnl_usdt = pnl_usdt
-        # Last: the kill switch, on another thread, reads it as "fields are final".
+        # Last: the kill switch and the entry thread read it as "fields are final".
         pos.closed_at = pd.Timestamp.now(tz="UTC").isoformat()
 
         log.info(
@@ -2213,6 +2284,13 @@ class OrderManager:
             return set(), False
         return ids, True
 
+    def _wait_while_closing(self, pos: "Position", timeout: float = 60.0) -> None:
+        """A close in progress only pauses the SL verify: if it fails, verify goes on."""
+        deadline = _time.monotonic() + timeout
+        while getattr(pos, "_closing", 0) and not pos.closed_at \
+                and _time.monotonic() < deadline:
+            _time.sleep(0.05)
+
     def _verify_and_repair_protection(self, pos: "Position") -> dict:
         """Confirm SL/TP orders are live on the exchange shortly after entry.
 
@@ -2249,6 +2327,12 @@ class OrderManager:
             if self.verify_delay_sec > 0:
                 _time.sleep(self.verify_delay_sec)
             ids, fetched_ok = self._fetch_protection_order_ids(pos.symbol)
+            if getattr(pos, "_closing", 0):
+                self._wait_while_closing(pos)
+                if not pos.closed_at:          # that close failed; the read is stale
+                    ids, fetched_ok = self._fetch_protection_order_ids(pos.symbol)
+            if pos.closed_at:                  # nothing left to protect
+                return {"skipped": True, "sl_ok": True}
             if not fetched_ok:
                 continue                       # don't judge legs on a failed read
             any_fetch_ok = True
@@ -2344,7 +2428,9 @@ class OrderManager:
             )
             return {"skipped": False, "sl_ok": True, "tolerated_no_read": True}
 
-        if not sl_secured and self.rollback_on_sl_failure:
+        if not sl_secured:
+            self._wait_while_closing(pos)
+        if not sl_secured and self.rollback_on_sl_failure and not pos.closed_at:
             log.critical(
                 "verify.sl_unconfirmed_rollback: %s %s entry=%s — cancelling "
                 "siblings + market-closing to avoid a bare position",
@@ -2545,6 +2631,7 @@ class OrderManager:
                 log.warning(f"Polling TP2 hit detected for {pos.symbol} (server-side missed?)")
                 self._fallback_close(pos, price, "TP2_POLL")
 
+    @_marks_closing
     def _fallback_close(self, pos: Position, price: float, reason: str) -> bool:
         """Polling fallback: market close + cancel pending TP/SL orders.
 
@@ -2782,17 +2869,32 @@ class OrderManager:
 
         Frontend kill switch butonunun çağıracağı endpoint. Returns: kapatılan pozisyon sayısı.
         A failed or partly filled close is not counted: it keeps its SL and stays tracked.
+        An entry already on its way is closed as soon as it is tracked; the caller must
+        HALT first so that no new one starts.
         """
         count = failed = 0
-        for pos in self._positions_snapshot():
-            try:
-                price = self.client.get_price(pos.symbol)
-            except Exception:
-                price = pos.entry  # fallback
-            if self._fallback_close(pos, price, "KILL_SWITCH"):
-                count += 1
-            else:
-                failed += 1
+        tried: list = []
+        deadline = _time.monotonic() + self.kill_entry_wait_sec
+        while True:
+            # Read before the snapshot: an entry is tracked before it stops being in flight.
+            waiting = self.entry_in_flight and _time.monotonic() < deadline
+            for pos in self._positions_snapshot():
+                if any(pos is t for t in tried):
+                    continue
+                tried.append(pos)
+                try:
+                    price = self.client.get_price(pos.symbol)
+                except Exception:
+                    price = pos.entry  # fallback
+                if self._fallback_close(pos, price, "KILL_SWITCH"):
+                    count += 1
+                else:
+                    failed += 1
+            if not waiting:
+                break
+            _time.sleep(0.05)
+        if self.entry_in_flight:
+            log.critical("KILL SWITCH: an entry is still in flight and may open a position")
         log.error(f"⛔ KILL SWITCH activated: closed {count} positions, {failed} still open")
         return count
 

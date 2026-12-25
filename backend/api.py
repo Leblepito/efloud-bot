@@ -433,8 +433,12 @@ async def kill_switch() -> dict:
     tracked = runner.order_mgr._positions_snapshot()
     closed = runner.order_mgr.kill_switch()
     # Whatever is still tracked was not (fully) closed; the operator must see it.
+    # Before the snapshot: an entry is tracked before it stops being in flight.
+    entry_in_flight = runner.order_mgr.entry_in_flight is True
     remaining = runner.order_mgr._positions_snapshot()
     still_open = [f"{p.symbol} {p.direction}" for p in remaining]
+    if entry_in_flight:
+        still_open.append("ENTRY IN FLIGHT")
     for p in tracked:
         # Without closed_at another thread is still finishing this close, with no
         # price or PnL yet; its own event books it.
