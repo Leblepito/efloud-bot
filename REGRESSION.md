@@ -107,7 +107,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 54
+Mapped tests: 55
 
 <details><summary>test files</summary>
 
@@ -151,6 +151,7 @@ Mapped tests: 54
 - `backend/tests/test_tp_order_reliability.py`
 - `backend/tests/test_tp_unreachable.py`
 - `backend/tests/test_tp_unreachable_sentinel_guards.py`
+- `backend/tests/test_unposted_income_is_not_zero_pnl.py`
 - `backend/tests/test_ws_klines.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_async_agent_review.py`
@@ -528,7 +529,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 49
+Mapped tests: 50
 
 <details><summary>test files</summary>
 
@@ -564,6 +565,7 @@ Mapped tests: 49
 - `backend/tests/test_signals_smc.py`
 - `backend/tests/test_stop_keeps_closes_and_starts.py`
 - `backend/tests/test_telegram_notifier.py`
+- `backend/tests/test_unposted_income_is_not_zero_pnl.py`
 - `backend/tests/test_ws_klines.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/test_agent_team.py`

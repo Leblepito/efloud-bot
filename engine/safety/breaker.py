@@ -153,8 +153,11 @@ class CircuitBreaker:
 
     @_locked
     def record_trade(self, pnl: float, timestamp: Optional[datetime] = None,
-                     trade_id: Optional[str] = None):
+                     trade_id: Optional[str] = None, confirmed: bool = True):
         """Kapanan trade kaydı.
+
+        confirmed=False: the exit is a guess and the real PnL is not known yet, so
+        this trade can extend the loss streak but never reset it.
 
         E-5 (2026-07-18): opsiyonel `trade_id` ledger dict'ine yazılır ki
         record_trade_correction float-değer yerine id ile eşleşebilsin (aynı
@@ -174,7 +177,7 @@ class CircuitBreaker:
         if pnl < 0:
             self.consecutive_losses += 1
             log.warning(f"Loss recorded: ${pnl:.2f} | Consecutive losses: {self.consecutive_losses}")
-        else:
+        elif confirmed:
             if self.consecutive_losses > 0:
                 log.info(f"Winning trade — consecutive loss counter reset "
                          f"(was {self.consecutive_losses})")

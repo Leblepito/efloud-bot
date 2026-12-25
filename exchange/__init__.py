@@ -335,6 +335,9 @@ class BinanceClient:
         Reads the USD-M income endpoint (fapiPrivateGetIncome). Soft-fails:
         any transport/API error returns ok=False with zeroed sums so the
         caller can fall back to its estimate — never raises into reconcile.
+
+        ok=False, unposted=True and the costs in "net" when no REALIZED_PNL row is
+        there: right after a close that means "not known yet", not 0.
         """
         if self.market_type != "futures":
             return {"realized_pnl": 0.0, "commission": 0.0, "funding": 0.0,
@@ -345,6 +348,7 @@ class BinanceClient:
             bn_sym = symbol.replace("/", "")
 
         totals = {"REALIZED_PNL": 0.0, "COMMISSION": 0.0, "FUNDING_FEE": 0.0}
+        pnl_posted = False
         for income_type in totals:
             params = {"symbol": bn_sym, "incomeType": income_type,
                       "startTime": int(since_ms), "limit": 1000}
@@ -361,12 +365,14 @@ class BinanceClient:
                     totals[income_type] += float(r.get("income", 0) or 0)
                 except (TypeError, ValueError):
                     continue
+                if income_type == "REALIZED_PNL":
+                    pnl_posted = True
 
         net = totals["REALIZED_PNL"] + totals["COMMISSION"] + totals["FUNDING_FEE"]
         return {"realized_pnl": totals["REALIZED_PNL"],
                 "commission": totals["COMMISSION"],
                 "funding": totals["FUNDING_FEE"],
-                "net": net, "ok": True}
+                "net": net, "ok": pnl_posted, "unposted": not pnl_posted}
 
 
 @dataclass
@@ -397,6 +403,7 @@ class Position:
     commission_paid: float = 0.0         # summed COMMISSION income for this position's fills
     funding_paid: float = 0.0            # summed FUNDING_FEE income over the position lifetime
     pnl_source: str = "estimated"        # "estimated" until reconciled, then "exchange"
+    pnl_unconfirmed: bool = False        # Binance had no PnL row at the close
     trace_id: Optional[str] = None       # log correlation across orchestrator → DB
     bar_ts_ms: Optional[int] = None      # bar-aligned timestamp (UTC ms epoch)
 
@@ -2174,13 +2181,16 @@ class OrderManager:
         fetch_ok must be False when EITHER the regular or algo open-orders fetch
         failed this cycle: the set is then incomplete (a live leg can look missing),
         so we fall through to the current market price instead of a phantom TP2/SL
-        attribution.
+        attribution. Same when SL and TP2 are both gone (liquidation, or a close
+        plus cancel-all by hand): no id says which one filled.
         """
         # Only attribute a triggered leg when the live id set is trustworthy.
-        if fetch_ok:
-            if self._is_real_oid(pos.tp2_order_id) and pos.tp2_order_id not in bn_order_ids:
+        tp2_gone = self._is_real_oid(pos.tp2_order_id) and pos.tp2_order_id not in bn_order_ids
+        sl_gone = self._is_real_oid(pos.sl_order_id) and pos.sl_order_id not in bn_order_ids
+        if fetch_ok and not (tp2_gone and sl_gone):
+            if tp2_gone:
                 return pos.tp2  # TP2 hit
-            if self._is_real_oid(pos.sl_order_id) and pos.sl_order_id not in bn_order_ids:
+            if sl_gone:
                 return pos.sl   # SL hit
             if self._is_real_oid(pos.tp1_order_id) and pos.tp1_order_id not in bn_order_ids and not pos.tp1_hit:
                 return pos.tp1
@@ -2225,6 +2235,11 @@ class OrderManager:
             pos.commission_paid = res.get("commission", 0.0)
             pos.funding_paid = res.get("funding", 0.0)
             pos.pnl_source = "exchange"
+        elif isinstance(res, dict) and res.get("unposted"):
+            # The exit is a guess. A guessed loss counts; a guessed win waits for
+            # the audit, or it could reset the loss streak and hide a daily trip.
+            pnl_usdt = min(0.0, est_pnl_usdt) + res["net"]
+            pos.pnl_unconfirmed = True
 
         pos.exit_reason = reason
         pos.exit_price = exit_price

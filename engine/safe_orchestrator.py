@@ -2813,7 +2813,8 @@ class SafeOrchestrator:
                 logical, exchange_pos.exit_price, exchange_pos.exit_reason)
             self.breaker.record_trade(
                 exchange_pos.pnl_usdt,
-                trade_id=exchange_pos.order_id or f"{exchange_pos.symbol}-{exchange_pos.opened_at}")
+                trade_id=exchange_pos.order_id or f"{exchange_pos.symbol}-{exchange_pos.opened_at}",
+                confirmed=getattr(exchange_pos, "pnl_unconfirmed", False) is not True)
             logical._reported_to_breaker = exchange_pos._reported_to_breaker = True
             self._persist_state()
 
