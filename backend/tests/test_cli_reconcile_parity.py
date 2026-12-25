@@ -65,7 +65,7 @@ def test_main_run_cycle_reconciles_and_syncs_breaker():
     order_mgr.reconcile.assert_called_once()
     orch.lifecycle.close_position.assert_called_once_with(logical, 2000.0, "TP1")
     orch._journal_record_exit.assert_called_once_with(logical, 2000.0, "TP1")
-    orch.breaker.record_trade.assert_called_once_with(-5.0)
+    orch.breaker.record_trade.assert_called_once_with(-5.0, confirmed=True)
     assert logical._reported_to_breaker is True
 
 

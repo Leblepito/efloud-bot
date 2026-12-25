@@ -46,3 +46,23 @@ def test_fetch_realized_pnl_soft_fails_to_zeros():
     out = c.fetch_realized_pnl("BTC/USDT", since_ms=0)
     assert out["ok"] is False
     assert out["net"] == 0.0
+
+
+def test_no_realized_pnl_row_is_not_a_zero_result():
+    """Right after a close Binance may not have posted the row yet: an empty
+    answer means "unknown", not a PnL of 0. Costs already posted are kept."""
+    out = _client_with([]).fetch_realized_pnl("BTC/USDT", since_ms=0)
+    assert (out["ok"], out["net"]) == (False, 0.0)
+
+    out = _client_with([
+        {"incomeType": "COMMISSION", "income": "-0.4", "time": 2},
+        {"incomeType": "FUNDING_FEE", "income": "-0.1", "time": 3},
+    ]).fetch_realized_pnl("BTC/USDT", since_ms=0)
+    assert (out["ok"], out["net"]) == (False, -0.5)
+
+
+def test_a_posted_zero_is_a_result():
+    out = _client_with([
+        {"incomeType": "REALIZED_PNL", "income": "0", "time": 1},
+    ]).fetch_realized_pnl("BTC/USDT", since_ms=0)
+    assert (out["ok"], out["net"]) == (True, 0.0)

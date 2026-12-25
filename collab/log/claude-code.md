@@ -413,3 +413,67 @@
 - ne yapıldı: reconcile'ın yakaladığı kapanış yalnız belleğe işleniyordu; diske mum başına bir kez çalışan tarama yazıyordu. Arada bot yeniden başlarsa pozisyon açık, kaybı sayılmamış olarak geri geliyordu. Artık kapanışların hepsi veritabanı yazımından önce işlenir ve hemen diske yazılır. Test: `backend/tests/test_reconciled_close_survives_restart.py`.
 - VPS: N/A
 - istek: operator → risk-ops review + onay
+## 2026-12-24 — breaker işlem kaydı restart sonrası korunuyor (kod, deploy yok)
+- task: operatör isteği | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: `to_dict()` kapanan işlemleri yazmıyordu; restart sonrası o günkü kayıplar `daily_loss_pct_limit` hesabından düşüyordu. Artık haftalık liste (`ts`, `pnl`, `trade_id`) `breaker.json`'a yazılır, iki liste ondan kurulur. Eski dosya yüklenir, eski sürüm yeni dosyayı okur. Limitler ve resume kuralları değişmedi. Test: `tests/test_breaker_ledger_persistence.py` (TEST-BUG-BH18).
+- VPS: N/A
+- not: deploy sonrası ilk restart eski dosyayı okur; o ana kadarki günlük kayıplar bir kez daha sayılmaz
+- istek: operator → risk-ops review + onay
+## 2026-12-25 — operatör kapanışları breaker'a işleniyor (kod, deploy yok)
+- task: operatör isteği (PR #387 devamı) | branch/PR: claude/kind-lamport-ibc1z2 | commit: PR'da
+- ne yapıldı: `/api/orders/close` ve kill switch kapanışları yalnız veritabanına yazılıyordu; breaker gerçek zararı görmüyor, mantıksal pozisyon açık kalıyor ve sonraki taramada tahmini PnL ile kapanabiliyordu. Artık kapanış bir kez, gerçek PnL ile işlenir ve hemen diske yazılır. Kill switch HALT'ı kapanışlardan önce koyar; eşzamanlı tarama HALT'ı ezemez. Test: `backend/tests/test_operator_close_books_breaker.py`.
+- VPS: N/A
+- not: işlem listesinin diske yazılması #386'dan gelir. Düzeltilmeyen yollar (CLI yedek yoklaması, MAX_HOLD/REVERSE, doğrulama geri alması, takipsiz kapanış) PR'da listeli.
+- istek: operator → risk-ops review + onay
+## 2026-12-25 — HALT'tan sonra giriş emri gönderilmiyor (kod, deploy yok)
+- task: operatör isteği (PR #388 devamı) | branch/PR: claude/kind-lamport-ibc1z2-halt-race | commit: PR'da
+- ne yapıldı: breaker kontrolünü geçmiş bir tarama HALT'tan sonra da emir gönderebiliyordu. Artık emirden hemen önce HALT'a yeniden bakılır (okunamazsa giriş reddedilir). Kill switch, borsaya gitmiş ama henüz takibe alınmamış girişi en çok 10 sn bekleyip kapatır; bekleyemezse `still_open` alanında `ENTRY IN FLIGHT` döner. Giriş tamamlanırken kapatılan pozisyon breaker'a bir kez işlenir. Test: `tests/test_halt_blocks_entry.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay; önce PR #388 merge edilmeli
+## 2026-12-25 — Restart eski taramayı bekliyor (kod, deploy yok)
+- task: operatör isteği (PR #389 devamı) | branch/PR: claude/kind-lamport-ibc1z2-restart-race | commit: PR'da
+- ne yapıldı: bot durdurulunca süren tarama thread'de çalışmaya devam ediyordu; restart sonrası yeni kill switch onu durduramıyor, kalan sembolleri de yeni taramayla aynı anda işliyordu. Artık stop anında yeni giriş kapanır, tarama sıradaki sembolden önce biter, start eski işin bitmesini en çok 60 sn bekler; bitmezse bot başlamaz ve `last_error` nedenini yazar. Start/Stop/Restart üst üste gelirse son basılan geçerlidir; panelin bekleme süresi 90 sn oldu. Test: `backend/tests/test_restart_waits_for_old_scan.py`.
+- VPS: N/A
+- not: `/api/orders/close` restart anında hâlâ eski yöneticiyle bitebilir (düzeltilmedi).
+- istek: risk-ops review
+## 2026-12-25 — Stop/restart kapanış kaybetmiyor, bot sessizce durmuyor (kod, deploy yok)
+- task: operatör isteği (PR #390 devamı) | branch/PR: claude/kind-lamport-ibc1z2-stop-gaps | commit: PR'da
+- ne yapıldı: (1) stop, süren `reconcile()`'ın bulduğu kapanışları düşürüyordu; MAX_HOLD/REVERSE breaker'a, hiçbiri veritabanına yazılmıyordu. Kayıt artık reconcile thread'inde yapılır, stop en çok 5 sn bekler. (2) Açılışın son adımlarına denk gelen restart botu kapalı bırakıyordu; artık açılış yeniden koşar. (3) Start 60 sn sonunda vazgeçerse Telegram uyarısı gider. Test: `backend/tests/test_stop_keeps_closes_and_starts.py`.
+- VPS: N/A
+- not: compose'da `stop_grace_period` yok (Docker varsayılanı 10 sn); config değişikliği olduğu için dokunulmadı.
+- istek: risk-ops review
+## 2026-12-25 — Bot container'ı düzgün kapanıyor, süre 30 sn (deploy yok)
+- task: operatör isteği (PR #392 devamı) | branch/PR: claude/kind-lamport-ibc1z2-stop-grace | commit: PR'da
+- ne yapıldı: dört bot servisine `stop_grace_period: 30s` ve `autoheal.stop.timeout=30`, autoheal'e `CURL_TIMEOUT=60` eklendi. Dockerfile komutuna `exec` eklendi: SIGTERM kabukta kalıyordu, `BotRunner.stop()` hiç çalışmadan container öldürülüyordu (PID namespace'te gerçek uygulamayla üretildi). Test: `tests/config/test_bot_stop_grace.py`.
+- VPS: N/A
+- risk review ekleri: `--timeout-graceful-shutdown 5` (takılan grafik bağlantısı kapanışı bekletmesin) ve dört bota `init: false` (uvicorn PID 1 kalmalı).
+- not: yeni kapanış ancak `exec` içeren image çalışmaya başladıktan sonraki durdurmada geçerlidir; ilk deploy eski container'ı eski yolla öldürür.
+- istek: risk-ops review
+
+## 2026-12-25 11:45 UTC — Kapanış PnL'i Binance'te yokken $0 yazılmıyor
+- task: (operatör isteği; PR 388 risk review bulgusu M1) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: `fetch_realized_pnl` hiç `REALIZED_PNL` satırı yokken `ok=True, net=0` dönüyordu; zararlı kapanış breaker'a $0 yazılıp ardışık kayıp sayacını sıfırlıyor, audit de düzeltmiyordu. Artık `ok=False`: tahmin + bilinen komisyon/funding yazılır, `estimated` kalır, audit gerçek satır gelince düzeltir. Limit, resume kuralı ve config değişmedi.
+- VPS: N/A
+- not: Binance'in bu satırı gerçekten geç yazdığı canlıda doğrulanmadı. TP1 sonrası kapanışta TP1'in satırı eksik kapanış satırını hâlâ gizleyebilir (ayrı iş).
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 12:27 UTC — SL ve TP2 emri birlikte yoksa TP2 kârı varsayılmıyor
+- task: operatör isteği (PR 391 risk review bulgusu M1) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: iki hedefli pozisyon borsada kapanmış ve iki emir de yoksa (likidasyon, elle kapatma + tüm emirleri iptal) `_estimate_exit_price` TP2 varsayıyordu; PnL satırı yokken gerçek kayıp tam TP2 kârı yazılabiliyordu. Artık piyasa fiyatı kullanılır. Yalnız biri eksikse davranış aynı.
+- VPS: N/A
+- not: piyasa fiyatı da tahmindir; audit gerçek PnL satırı gelince pozisyonu ve journal'ı düzeltir.
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 13:01 UTC — Onaylanmamış kâr breaker'a yazılmıyor
+- task: operatör isteği (PR 391 ikinci risk review bulguları M1/M2) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: `REALIZED_PNL` satırı yokken çıkış fiyatı tahmindir; fiyat dönmüşse ya da TP2 elle iptal edilmişse gerçek kayıp kâr yazılıp kayıp serisini sıfırlayabiliyordu. Artık tahmini kayıp sayılır, tahmini kâr yerine yalnız bilinen komisyon/funding yazılır; audit gerçek satır gelince pozisyonu ve journal'ı düzeltir.
+- VPS: N/A
+- not: gelir okuması başarısızsa ya da borsa desteklemiyorsa tahmin eskisi gibi (kâr dahil) yazılır.
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 — Onaylanmamış kapanış kayıp serisini sıfırlamıyor
+- task: operatör isteği (PR 391 üçüncü risk review bulgusu H1) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: Binance'te komisyon satırı da yokken tahmini kâr breaker'a 0 yazılıyor ve seriyi yine sıfırlıyordu. Artık gerçek PnL satırı gelmeden kaydedilen kapanış seriyi uzatabilir ama sıfırlayamaz (`record_trade(confirmed=False)`). Limitler ve config değişmedi.
+- VPS: N/A
+- not: satırı geç gelen gerçek bir kâr da seriyi sıfırlamaz; bot erken duraklayabilir. TP1 satırının son parçayı gizlemesi ve gelir okuması hatasında tahmini kâr yazılması hâlâ açık.
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı

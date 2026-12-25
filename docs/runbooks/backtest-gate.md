@@ -108,7 +108,7 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer). Grid raporunda §5'
   (`backtest/intrabar.py:resolve_exits`) verir; TP1 ve TP2'yi aynı barda geçen bar ikisini de o barda doldurur
   (SL de dokunduysa yalnız SL). **Modelleme varsayımı (iyimser sapma):** canlıda reconcile her
   `operation.check_interval_sec` = 30 sn'de koşar (`configs/config.phase2_1k.yaml:314`; `backend/bot_runner.py`
-  `_run_loop` → `OrderManager.reconcile` → `_move_sl_to_breakeven`, `exchange/__init__.py:1985`), yani break-even
+  `_run_loop` → `OrderManager.reconcile` → `_move_sl_to_breakeven`, `exchange/__init__.py:2063`), yani break-even
   stop TP1 barının İÇİNDE bekliyor olabilir. TP1'i dolduran, girişe geri dönüp sonra TP2'ye ulaşan bar canlıda
   kalanı break-even'da kapatır; backtest TP2'yi doldurur. OHLC ikisinin sırasını veremez: orijinal stop'a
   dokunmadan TP1+TP2'yi geçen barda TP2'nin break-even'a dönüşten ÖNCE dolduğu varsayılır; barın low'u (LONG) /

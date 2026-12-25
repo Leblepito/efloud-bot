@@ -207,7 +207,8 @@ async def bot_action(bot_id: str, action: str, request: Request) -> JSONResponse
         raise HTTPException(404, "bilinmeyen bot/aksiyon")
     method, path = _ACTIONS[action]
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        # A restart may wait 60 s for the old scan (BotRunner.old_work_wait_sec).
+        async with httpx.AsyncClient(timeout=90.0) as client:
             result = await _bot_req(client, bot_id, method, path)
     except httpx.HTTPStatusError as e:
         detail = ""
