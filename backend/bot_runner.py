@@ -1104,7 +1104,8 @@ class BotRunner:
                     # böylece PnL düzeltmesi ledger'da id ile TAM kaydı bulur.
                     self.orch.breaker.record_trade(
                         pos.pnl_usdt,
-                        trade_id=pos.order_id or f"{pos.symbol}-{pos.opened_at}")
+                        trade_id=pos.order_id or f"{pos.symbol}-{pos.opened_at}",
+                        confirmed=getattr(pos, "pnl_unconfirmed", False) is not True)
                     logical._reported_to_breaker = True
                     pos._reported_to_breaker = True
                     log.info(

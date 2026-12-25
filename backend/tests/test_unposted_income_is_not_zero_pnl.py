@@ -92,6 +92,40 @@ def test_an_unconfirmed_win_does_not_reset_the_loss_streak(bot, income, live):  
     assert bot.orch.breaker.consecutive_losses == 3
 
 
+@pytest.mark.parametrize("live", [(), ("SL-1",)], ids=["price_bounced", "tp2_cancelled_by_hand"])
+def test_a_guessed_win_with_no_rows_at_all_keeps_the_loss_streak(bot, income, live):  # noqa: F811
+    """The likely case: the exit commission is as late as the PnL row, so $0 is booked."""
+    bot.om.client.get_price.return_value = 103.0
+    assert _gone_from_exchange(bot, *live) == [0.0]
+    assert bot.orch.breaker.consecutive_losses == 2
+
+
+@pytest.mark.parametrize("close", PATHS)
+@pytest.mark.parametrize("price", [103.0, RuntimeError("binance -1001")], ids=["win", "no_price"])
+def test_operator_close_with_no_rows_keeps_the_loss_streak(bot, income, close, price):  # noqa: F811
+    """Without a price the entry price is used, so a real loss looks flat."""
+    bot.om.client.get_price.side_effect = [price] * 9
+    bot.orch.breaker.consecutive_losses = 2
+    asyncio.run(close())
+    assert [t["pnl"] for t in bot.orch.breaker.trades_today] == [0.0]
+    assert bot.orch.breaker.consecutive_losses == 2
+
+
+def test_close_during_entry_with_no_rows_keeps_the_loss_streak(bot, income):  # noqa: F811
+    bot.pos.exit_price, bot.pos.exit_reason = 103.0, "manual_mobile"
+    bot.pos.pnl_unconfirmed, bot.pos.closed_at = True, "2026-12-25T00:00:00+00:00"
+    bot.orch.breaker.consecutive_losses = 2
+    bot.orch._book_close_during_entry(bot.pos, bot.orch.lifecycle.positions[0])
+    assert len(bot.orch.breaker.trades_today) == 1
+    assert bot.orch.breaker.consecutive_losses == 2
+
+
+def test_a_confirmed_win_still_resets_the_loss_streak(bot, income):  # noqa: F811
+    income.append({"incomeType": "REALIZED_PNL", "income": "100"})
+    assert _gone_from_exchange(bot, "SL-1") == [100.0]
+    assert bot.orch.breaker.consecutive_losses == 0
+
+
 def test_audit_books_a_real_win_once_binance_posts_the_row(bot, income):  # noqa: F811
     _gone_from_exchange(bot, "SL-1")
     assert (bot.pos.pnl_source, bot.pos.pnl_usdt) == ("estimated", 0.0)

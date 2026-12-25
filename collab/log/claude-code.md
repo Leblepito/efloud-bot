@@ -439,3 +439,10 @@
 - VPS: N/A
 - not: gelir okuması başarısızsa ya da borsa desteklemiyorsa tahmin eskisi gibi (kâr dahil) yazılır.
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 — Onaylanmamış kapanış kayıp serisini sıfırlamıyor
+- task: operatör isteği (PR 391 üçüncü risk review bulgusu H1) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: Binance'te komisyon satırı da yokken tahmini kâr breaker'a 0 yazılıyor ve seriyi yine sıfırlıyordu. Artık gerçek PnL satırı gelmeden kaydedilen kapanış seriyi uzatabilir ama sıfırlayamaz (`record_trade(confirmed=False)`). Limitler ve config değişmedi.
+- VPS: N/A
+- not: satırı geç gelen gerçek bir kâr da seriyi sıfırlamaz; bot erken duraklayabilir. TP1 satırının son parçayı gizlemesi ve gelir okuması hatasında tahmini kâr yazılması hâlâ açık.
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı

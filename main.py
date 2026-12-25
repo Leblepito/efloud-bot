@@ -380,7 +380,9 @@ def _cli_reconcile_sync(orch, order_mgr, cfg: dict, log) -> None:
             if logical is not None and not getattr(logical, "_reported_to_breaker", False):
                 orch.lifecycle.close_position(logical, pos.exit_price, pos.exit_reason)
                 orch._journal_record_exit(logical, pos.exit_price, pos.exit_reason)
-                orch.breaker.record_trade(pos.pnl_usdt)
+                orch.breaker.record_trade(
+                    pos.pnl_usdt,
+                    confirmed=getattr(pos, "pnl_unconfirmed", False) is not True)
                 logical._reported_to_breaker = True
                 log.info(
                     f"CLI reconcile→breaker: {pos.symbol} {pos.direction} "
