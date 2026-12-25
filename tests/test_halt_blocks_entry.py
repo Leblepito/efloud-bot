@@ -7,6 +7,7 @@ see the position because it is tracked only after SL and TP are placed.
 """
 import asyncio
 import threading
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -213,8 +214,9 @@ def test_verify_leaves_a_position_alone_while_its_close_is_running(bot):
 
     bot.om._fetch_protection_order_ids = fetch_during_close
 
+    threading.Timer(0.3, release.set).start()
+
     bot.enter()
-    release.set()
     threads[0].join(5)
 
     assert bot.ex.market == [bot.om.closed_positions[0].size]   # no rollback order
@@ -252,3 +254,44 @@ def test_entry_tracked_while_the_response_is_built_is_reported(bot, monkeypatch)
     om._positions_snapshot = tracked_after_second_look
 
     assert asyncio.run(api.kill_switch())["still_open"] == ["ENTRY IN FLIGHT"]
+
+
+@pytest.mark.parametrize("new_sl", ["accepted", "refused"])
+def test_verify_goes_on_when_the_close_it_waited_for_fails(bot, new_sl):
+    """The SL is lost and the operator's close fails: the position must not stay bare."""
+    bot.om.enable_post_placement_verify, bot.om.verify_delay_sec = True, 0.01
+    sending, threads, market_orders = threading.Event(), [], []
+
+    def fail_the_close(type_):
+        if type_ != "market" or not threads:
+            return
+        market_orders.append(threading.current_thread() is threads[0])
+        if market_orders[-1]:
+            sending.set()
+            time.sleep(0.3)
+            raise RuntimeError("binance -1001")
+
+    fetch = bot.om._fetch_protection_order_ids
+
+    def fetch_during_close(symbol):
+        if not threads:
+            bot.ex.orders = {k: v for k, v in bot.ex.orders.items() if v[0] != "STOP_MARKET"}
+            if new_sl == "refused":
+                bot.ex.rejected = {"STOP_MARKET"}
+            threads.append(threading.Thread(
+                target=bot.om.close_position, args=(bot.om.positions[0], "manual_mobile")))
+            threads[0].start()
+            assert sending.wait(5)
+        return fetch(symbol)
+
+    bot.ex.hook = fail_the_close
+    bot.om._fetch_protection_order_ids = fetch_during_close
+
+    bot.enter()
+    threads[0].join(5)
+
+    has_sl = any(o[0] == "STOP_MARKET" for o in bot.ex.orders.values())
+    if new_sl == "accepted":
+        assert has_sl and bot.ex.contracts > 0
+    else:
+        assert bot.ex.contracts == 0

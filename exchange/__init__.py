@@ -468,7 +468,7 @@ def _marks_entry(method):
 
 
 def _marks_closing(method):
-    """Keep the entry's SL/TP verify away from a position while it is closed."""
+    """Pause the entry's SL/TP verify while the position is being closed."""
     @functools.wraps(method)
     def wrapper(self, pos, *args, **kwargs):
         pos._closing = True
@@ -2263,6 +2263,13 @@ class OrderManager:
             return set(), False
         return ids, True
 
+    def _wait_while_closing(self, pos: "Position", timeout: float = 60.0) -> None:
+        """A close in progress only pauses the SL verify: if it fails, verify goes on."""
+        deadline = _time.monotonic() + timeout
+        while getattr(pos, "_closing", False) and not pos.closed_at \
+                and _time.monotonic() < deadline:
+            _time.sleep(0.05)
+
     def _verify_and_repair_protection(self, pos: "Position") -> dict:
         """Confirm SL/TP orders are live on the exchange shortly after entry.
 
@@ -2299,7 +2306,11 @@ class OrderManager:
             if self.verify_delay_sec > 0:
                 _time.sleep(self.verify_delay_sec)
             ids, fetched_ok = self._fetch_protection_order_ids(pos.symbol)
-            if pos.closed_at or getattr(pos, "_closing", False):   # nothing left to protect
+            if getattr(pos, "_closing", False):
+                self._wait_while_closing(pos)
+                if not pos.closed_at:          # that close failed; the read is stale
+                    ids, fetched_ok = self._fetch_protection_order_ids(pos.symbol)
+            if pos.closed_at:                  # nothing left to protect
                 return {"skipped": True, "sl_ok": True}
             if not fetched_ok:
                 continue                       # don't judge legs on a failed read
@@ -2396,8 +2407,9 @@ class OrderManager:
             )
             return {"skipped": False, "sl_ok": True, "tolerated_no_read": True}
 
-        if not sl_secured and self.rollback_on_sl_failure and not (
-                pos.closed_at or getattr(pos, "_closing", False)):
+        if not sl_secured:
+            self._wait_while_closing(pos)
+        if not sl_secured and self.rollback_on_sl_failure and not pos.closed_at:
             log.critical(
                 "verify.sl_unconfirmed_rollback: %s %s entry=%s — cancelling "
                 "siblings + market-closing to avoid a bare position",
