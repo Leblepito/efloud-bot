@@ -182,7 +182,8 @@ class BotRunner:
         except Exception as e:
             # Type only: exchange errors can carry the signed request.
             self.last_error = f"Start failed: {type(e).__name__} (details in the log)"
-            self._alert_not_started()
+            if self._start_wanted:
+                self._alert_not_started()
             raise
         else:
             if self._start_wanted and not (self.running and not self.stopped):

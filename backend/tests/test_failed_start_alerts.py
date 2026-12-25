@@ -67,6 +67,16 @@ async def test_a_start_the_operator_stopped_does_not_alert(runner):
     assert _alerts(runner) == []
 
 
+async def test_a_stopped_start_that_crashes_does_not_alert(runner):
+    async def stopped_and_crashed():
+        runner._start_wanted = False
+        raise RuntimeError("closed")
+    runner._start_impl = stopped_and_crashed
+    with pytest.raises(RuntimeError):
+        await _start(runner)
+    assert _alerts(runner) == []
+
+
 async def test_a_successful_or_repeated_start_does_not_alert(runner):
     runner.last_error = "from an earlier attempt"
     runner.running = True
