@@ -61,4 +61,5 @@ EXPOSE 8080
 # kilitleyebiliyordu (kill-switch erişimi dahil). Trusted proxy = compose-içi
 # Caddy; container ağı dışından doğrudan erişim yok, bu yüzden '*' güvenli.
 # exec: without it SIGTERM stays in the shell and the shutdown code never runs.
-CMD ["sh", "-c", "exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips '*'"]
+# timeout: open chart sockets or slow requests delay that code by 5 s at most.
+CMD ["sh", "-c", "exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080} --timeout-graceful-shutdown 5 --proxy-headers --forwarded-allow-ips '*'"]

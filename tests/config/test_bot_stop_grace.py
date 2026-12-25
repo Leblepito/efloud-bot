@@ -38,3 +38,12 @@ def test_the_stop_signal_reaches_uvicorn():
     shell, flag, command = json.loads(re.findall(r"^CMD (\[.*\])$", dockerfile, re.M)[-1])
     assert (shell, flag) == ("sh", "-c")
     assert command.startswith("exec uvicorn ")
+    # A stuck /ws/chart relay or slow request must not hold up BotRunner.stop().
+    assert "--timeout-graceful-shutdown 5 " in command
+
+
+@pytest.mark.parametrize("name", BOTS)
+def test_uvicorn_stays_pid_1(name):
+    """uvicorn re-sends itself SIGTERM at the end. Only PID 1 ignores it; under an
+    init process it dies at once, even while an entry still waits for its SL."""
+    assert SERVICES[name].get("init") is False      # also overrides a daemon-wide init

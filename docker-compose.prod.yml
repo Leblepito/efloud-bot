@@ -7,6 +7,7 @@ services:
     container_name: efloud-bot
     restart: unless-stopped
     stop_grace_period: 30s          # BotRunner.stop() can take ~10 s (Docker default: 10)
+    init: false                     # uvicorn must be PID 1 to finish its shutdown
     labels:
       - autoheal=true
       - autoheal.stop.timeout=30
@@ -50,6 +51,7 @@ services:
     container_name: efloud-bot-long
     restart: unless-stopped
     stop_grace_period: 30s
+    init: false
     labels:
       - autoheal=true
       - autoheal.stop.timeout=30
@@ -82,6 +84,7 @@ services:
     container_name: efloud-bot-scalp
     restart: unless-stopped
     stop_grace_period: 30s
+    init: false
     labels:
       - autoheal=true
       - autoheal.stop.timeout=30
@@ -120,6 +123,7 @@ services:
     container_name: efloud-bot-demo
     restart: unless-stopped
     stop_grace_period: 30s
+    init: false
     labels:
       - autoheal=true
       - autoheal.stop.timeout=30

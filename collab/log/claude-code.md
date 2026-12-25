@@ -415,5 +415,6 @@
 - task: operatör isteği (PR #392 devamı) | branch/PR: claude/kind-lamport-ibc1z2-stop-grace | commit: PR'da
 - ne yapıldı: dört bot servisine `stop_grace_period: 30s` ve `autoheal.stop.timeout=30`, autoheal'e `CURL_TIMEOUT=60` eklendi. Dockerfile komutuna `exec` eklendi: SIGTERM kabukta kalıyordu, `BotRunner.stop()` hiç çalışmadan container öldürülüyordu (PID namespace'te gerçek uygulamayla üretildi). Test: `tests/config/test_bot_stop_grace.py`.
 - VPS: N/A
+- risk review ekleri: `--timeout-graceful-shutdown 5` (takılan grafik bağlantısı kapanışı bekletmesin) ve dört bota `init: false` (uvicorn PID 1 kalmalı).
 - not: yeni kapanış ancak `exec` içeren image çalışmaya başladıktan sonraki durdurmada geçerlidir; ilk deploy eski container'ı eski yolla öldürür.
 - istek: risk-ops review
