@@ -13,6 +13,7 @@ burada global trip'lenmez — tek sembolün spike'ı tüm portföyü kilitlemesi
 """
 
 import logging
+import math
 import os
 from dataclasses import dataclass, field
 from typing import List, Optional
@@ -454,10 +455,13 @@ class CircuitBreaker:
         trades = []
         for t in ledger:
             try:
-                trades.append({"pnl": float(t["pnl"]),
+                pnl = float(t["pnl"])
+                if not math.isfinite(pnl):  # NaN would switch the daily limit off
+                    raise ValueError(f"non-finite pnl {pnl}")
+                trades.append({"pnl": pnl,
                                "ts": _naive_utc(datetime.fromisoformat(t["ts"])),
                                "trade_id": t.get("trade_id")})
-            except (KeyError, TypeError, ValueError, AttributeError) as e:
+            except Exception as e:  # any type: see "Must not raise" above
                 log.warning(f"Skipped unreadable breaker trade in persisted state: {e!r}")
         # Same dict objects in both lists, as in record_trade: a correction in
         # the week list must reach today's sum. check() prunes today to 24h.

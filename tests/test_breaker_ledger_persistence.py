@@ -102,6 +102,9 @@ def test_old_state_file_without_the_ledger_still_loads():
     None, "garbage", 7,
     [None, "x", {}, {"pnl": -1.0}, {"pnl": -1.0, "ts": "not-a-date"},
      {"pnl": None, "ts": NOW.isoformat()}, {"pnl": "x", "ts": NOW.isoformat()}],
+    # OverflowError: outside the datetime / float range
+    [{"pnl": -1.0, "ts": "0001-01-01T00:00:00+05:00"}],
+    [{"pnl": 10 ** 400, "ts": NOW.isoformat()}],
 ])
 def test_a_damaged_ledger_never_blocks_the_halt_restore(ledger):
     """_restore_state swallows exceptions, so raising here would un-halt the bot."""
@@ -123,6 +126,32 @@ def test_a_damaged_entry_does_not_drop_the_valid_ones():
     restored = _breaker()
     restored.restore_from_dict(payload)
     assert restored.check(now=NOW).metrics["daily_pnl"] == -29.0
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_a_non_finite_pnl_does_not_disable_the_daily_limit_after_a_restart(bad):
+    """A stored NaN would make every daily-loss comparison False until midnight."""
+    b = _breaker()
+    b.record_trade(-29.0, timestamp=NOW)
+    payload = b.to_dict()
+    payload["trades_this_week"].append({"pnl": bad, "ts": NOW.isoformat()})
+    restored = _breaker()
+    restored.restore_from_dict(json.loads(json.dumps(payload)))
+    assert restored.check(now=NOW).metrics["daily_pnl"] == -29.0
+    restored.record_trade(-2.0, timestamp=NOW)
+    assert restored.check(now=NOW).state == BreakerState.TRIPPED
+
+
+def test_a_win_before_a_restart_offsets_later_losses_as_without_one():
+    """The daily limit is on the net PnL of the day, with or without a restart."""
+    b = _breaker()
+    b.record_trade(+20.0, timestamp=NOW)
+    restored = _restart(b)
+    for breaker in (b, restored):
+        breaker.record_trade(-49.0, timestamp=NOW)
+        assert breaker.check(now=NOW).state == BreakerState.OPEN  # -2.9%
+        breaker.record_trade(-1.0, timestamp=NOW)
+        assert breaker.check(now=NOW).state == BreakerState.TRIPPED  # -3.0%
 
 
 def test_a_trade_without_pnl_does_not_break_the_state_write():
