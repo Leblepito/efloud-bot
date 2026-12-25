@@ -371,3 +371,8 @@
 - VPS: N/A
 - not: imaj yalnız bir sonraki build'de değişir; mevcut imajlar ve build cache eski env dosyalarını içerebilir
 - istek: operatör → review
+## 2026-12-24 23:55 UTC — reconcile kapanışı hemen diske yazılıyor (kod, deploy yok)
+- task: operatör isteği (EF-20261224-01-d sonrası bulgu) | branch/PR: claude/loving-feynman-tpa2b8-persist-close | commit: PR'da
+- ne yapıldı: reconcile'ın yakaladığı kapanış yalnız belleğe işleniyordu; diske mum başına bir kez çalışan tarama yazıyordu. Arada bot yeniden başlarsa pozisyon açık, kaybı sayılmamış olarak geri geliyordu. Artık kapanışların hepsi veritabanı yazımından önce işlenir ve hemen diske yazılır. Test: `backend/tests/test_reconciled_close_survives_restart.py`.
+- VPS: N/A
+- istek: operator → risk-ops review + onay

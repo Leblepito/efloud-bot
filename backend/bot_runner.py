@@ -493,8 +493,7 @@ class BotRunner:
                 if self.order_mgr and not self.cfg["operation"]["dry_run"]:
                     closed = await loop.run_in_executor(None, self.order_mgr.reconcile)
                     self.runtime_state.update_exchange_ping()    # NEW — exchange is reachable
-                    for pos in closed:
-                        await self._persist_close(pos)
+                    await self._persist_closes(closed)
 
                     # Update database for any audited P&L corrections
                     detailed_corrections = getattr(self.order_mgr, "_detailed_pnl_corrections", None)
@@ -1004,12 +1003,25 @@ class BotRunner:
                     f"Reconcile→breaker sync: {pos.symbol} {pos.direction} "
                     f"pnl=${pos.pnl_usdt:.2f} reason={pos.exit_reason}"
                 )
+                # The scan persists only once per entry candle; a restart before
+                # it would bring this position back open and uncounted.
+                self.orch._persist_state()
             # else: açık logical eşleşme yok → ya STEP5 zaten kapatıp saydı
             # (logical flag set; same_direction_open kapalı pos için None döner),
             # ya da bot-takipli bir trade hiç değildi (orphan/manual). Her iki
             # durumda da breaker'a KAYDETME — cross-path double-count'u önler.
         except Exception as e:
             log.warning(f"Reconcile→breaker sync failed for {pos.symbol}: {e}")
+
+    async def _persist_closes(self, closed: list) -> None:
+        """Book every reconciled close (breaker + disk), then write them to the DB.
+
+        In this order because stop() can cancel this task at any await.
+        """
+        for pos in closed:
+            self._sync_reconciled_close_to_logical(pos)
+        for pos in closed:
+            await self._persist_close(pos)
 
     async def _persist_close(self, pos: Position) -> None:
         """Async DB write for reconciled closes (already emitted in OrderManager)."""
@@ -1022,8 +1034,6 @@ class BotRunner:
             mae_pct=getattr(pos, "mae_pct", None),
             mfe_pct=getattr(pos, "mfe_pct", None),
         )
-        # Task 2: exchange-side kapanışı breaker'a idempotent bildir (Y2 fix)
-        self._sync_reconciled_close_to_logical(pos)
 
     # ─────────────────────────────────────────────────────────────
     # Public API for /api endpoints
