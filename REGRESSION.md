@@ -308,7 +308,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 50
+Mapped tests: 51
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -328,6 +328,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `backend/tests/test_fetch_ohlcv_forming_bar.py`
 - `backend/tests/test_healthz.py`
 - `backend/tests/test_max_open_positions.py`
+- `backend/tests/test_operator_close_books_breaker.py`
 - `backend/tests/test_orphan_protection.py`
 - `backend/tests/test_permissions_can_trade.py`
 - `backend/tests/test_position_guard_exposure_units.py`
@@ -524,7 +525,7 @@ FastAPI backend, auth, healthz, bot runner, websockets
 Paths: `backend/`
 Downstream consumers: frontend (unverified), overseer (unverified), panel (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run backend-api`
-Mapped tests: 45
+Mapped tests: 46
 
 <details><summary>test files</summary>
 
@@ -551,6 +552,7 @@ Mapped tests: 45
 - `backend/tests/test_kill_switch_persist.py`
 - `backend/tests/test_kronos_integration.py`
 - `backend/tests/test_notifications_tp2_optional.py`
+- `backend/tests/test_operator_close_books_breaker.py`
 - `backend/tests/test_orchestrator_order_bridge.py`
 - `backend/tests/test_pubsub.py`
 - `backend/tests/test_reconcile_breaker_sync.py`

@@ -38,6 +38,9 @@ from engine.agents.llm import make_llm_client
 
 log = logging.getLogger("efloud.runner")
 
+# SafeOrchestrator closes and reports the logical position itself for these.
+_ORCHESTRATOR_BOOKED_REASONS = ("MAX_HOLD", "REVERSE")
+
 # F3.6: must resolve to a real file. The previous default pointed at a micro
 # config under the configs/ root that does not exist there (the file lives under
 # configs/archive/), so an unset EFLOUD_CONFIG_PATH made start() silently refuse
@@ -800,6 +803,12 @@ class BotRunner:
         }
         bus.publish(event_type, **payload)
 
+        # Before Telegram, which can block for seconds. An operator close is
+        # reported only here: reconcile() never sees that position again.
+        if event_type == "position_closed" and \
+                pos.exit_reason not in _ORCHESTRATOR_BOOKED_REASONS:
+            self._sync_reconciled_close_to_logical(pos)
+
         # Telegram notifications — wrapped in try so any unexpected formatting
         # bug cannot break DB persistence below.
         try:
@@ -988,24 +997,30 @@ class BotRunner:
         if self.orch is None:
             return
         try:
-            logical = self.orch.lifecycle.same_direction_open(pos.symbol, pos.direction)
-            if logical is not None and not getattr(logical, "_reported_to_breaker", False):
-                self.orch.lifecycle.close_position(logical, pos.exit_price, pos.exit_reason)
-                self.orch._journal_record_exit(logical, pos.exit_price, pos.exit_reason)
-                # E-5 (2026-07-18): trade_id threadlenir — audit producer'la
-                # (exchange/__init__.py audit_realized_pnl) AYNI anahtar ifadesi,
-                # böylece PnL düzeltmesi ledger'da id ile TAM kaydı bulur.
-                self.orch.breaker.record_trade(
-                    pos.pnl_usdt,
-                    trade_id=pos.order_id or f"{pos.symbol}-{pos.opened_at}")
-                logical._reported_to_breaker = True
-                log.info(
-                    f"Reconcile→breaker sync: {pos.symbol} {pos.direction} "
-                    f"pnl=${pos.pnl_usdt:.2f} reason={pos.exit_reason}"
-                )
-                # The scan persists only once per entry candle; a restart before
-                # it would bring this position back open and uncounted.
-                self.orch._persist_state()
+            with self.orch.breaker.lock:
+                # Event and reconcile() list both report a close; the second one
+                # must not close another logical record of the same side.
+                if getattr(pos, "_reported_to_breaker", False) is True:
+                    return
+                logical = self.orch.lifecycle.same_direction_open(pos.symbol, pos.direction)
+                if logical is not None and not getattr(logical, "_reported_to_breaker", False):
+                    self.orch.lifecycle.close_position(logical, pos.exit_price, pos.exit_reason)
+                    self.orch._journal_record_exit(logical, pos.exit_price, pos.exit_reason)
+                    # E-5 (2026-07-18): trade_id threadlenir — audit producer'la
+                    # (exchange/__init__.py audit_realized_pnl) AYNI anahtar ifadesi,
+                    # böylece PnL düzeltmesi ledger'da id ile TAM kaydı bulur.
+                    self.orch.breaker.record_trade(
+                        pos.pnl_usdt,
+                        trade_id=pos.order_id or f"{pos.symbol}-{pos.opened_at}")
+                    logical._reported_to_breaker = True
+                    pos._reported_to_breaker = True
+                    log.info(
+                        f"Reconcile→breaker sync: {pos.symbol} {pos.direction} "
+                        f"pnl=${pos.pnl_usdt:.2f} reason={pos.exit_reason}"
+                    )
+                    # The scan persists only once per entry candle; a restart before
+                    # it would bring this position back open and uncounted.
+                    self.orch._persist_state()
             # else: açık logical eşleşme yok → ya STEP5 zaten kapatıp saydı
             # (logical flag set; same_direction_open kapalı pos için None döner),
             # ya da bot-takipli bir trade hiç değildi (orphan/manual). Her iki

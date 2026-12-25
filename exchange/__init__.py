@@ -2155,10 +2155,11 @@ class OrderManager:
             pos.funding_paid = res.get("funding", 0.0)
             pos.pnl_source = "exchange"
 
-        pos.closed_at = pd.Timestamp.now(tz="UTC").isoformat()
         pos.exit_reason = reason
         pos.exit_price = exit_price
         pos.pnl_usdt = pnl_usdt
+        # Last: the kill switch, on another thread, reads it as "fields are final".
+        pos.closed_at = pd.Timestamp.now(tz="UTC").isoformat()
 
         log.info(
             f"{reason}: {pos.symbol} {pos.direction} | "

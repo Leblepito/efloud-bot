@@ -412,11 +412,8 @@ async def bot_restart() -> dict:
 async def kill_switch() -> dict:
     if not runner.order_mgr:
         raise HTTPException(status_code=503, detail="Bot not running")
-    closed = runner.order_mgr.kill_switch()
-    # Whatever is still tracked was not (fully) closed; the operator must see it.
-    still_open = [f"{p.symbol} {p.direction}"
-                  for p in runner.order_mgr._positions_snapshot()]
-    # Trip the breaker so bot doesn't open new positions
+    # HALT before closing: each close frees its symbol for a new entry, and a crash
+    # between closes must not lose the HALT. A failure here must not stop the closes.
     halt_persisted = False
     if runner.orch:
         try:
@@ -428,14 +425,29 @@ async def kill_switch() -> dict:
             # stop. Mirror the /breaker/reset hardening: disk is authoritative on
             # restore (and survives DB-less prod); the DB mirror is best-effort.
             runner.orch._persist_state()
-            await db.upsert_breaker_state(runner.orch.breaker.to_dict())
             halt_persisted = True
         except Exception as e:
-            # The closes were already attempted; a persist failure must not 500 the
-            # emergency stop. Surface it loudly for ops AND in the response so the
-            # operator knows the HALT is in-memory only (must not restart before
-            # investigating disk).
+            # Surface it loudly for ops AND in the response so the operator knows
+            # the HALT is in-memory only (must not restart before investigating disk).
             log.error(f"kill-switch: breaker HALT persist failed: {e}", exc_info=True)
+    tracked = runner.order_mgr._positions_snapshot()
+    closed = runner.order_mgr.kill_switch()
+    # Whatever is still tracked was not (fully) closed; the operator must see it.
+    remaining = runner.order_mgr._positions_snapshot()
+    still_open = [f"{p.symbol} {p.direction}" for p in remaining]
+    for p in tracked:
+        # Without closed_at another thread is still finishing this close, with no
+        # price or PnL yet; its own event books it.
+        if p not in remaining and p.closed_at:
+            # No-op if the close event booked it. That event skips a close that
+            # settled a pending MAX_HOLD/REVERSE order under its old reason.
+            runner._sync_reconciled_close_to_logical(p)
+    if runner.orch:
+        try:
+            await db.upsert_breaker_state(runner.orch.breaker.to_dict())
+        except Exception as e:
+            halt_persisted = False
+            log.error(f"kill-switch: breaker HALT DB mirror failed: {e}", exc_info=True)
     await db.log_audit(
         "kill_switch_activated",
         {"closed_positions": closed, "still_open": still_open,
@@ -994,6 +1006,8 @@ async def close_position(body: ClosePositionBody) -> dict:
             )
             if not closed:
                 raise HTTPException(status_code=404, detail="Position not tracked locally")
+            # No-op if the close event booked it (see kill_switch).
+            await asyncio.to_thread(runner._sync_reconciled_close_to_logical, target)
             await db.record_mobile_idempotency(body.idempotency_key)  # best-effort: ignore errors
             _log_mobile_action(
                 "close_tracked", {"symbol": body.symbol, "direction": direction}

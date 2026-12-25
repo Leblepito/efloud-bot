@@ -566,6 +566,12 @@ class SafeOrchestrator:
         """State'i diske yaz."""
         if not self.persist:
             return
+        # Snapshot and write as one step: a scan's older snapshot must not land
+        # on disk after the kill switch's HALT.
+        with self.breaker.lock:
+            self._write_state()
+
+    def _write_state(self):
         breaker_dict = self.breaker.to_dict()
         self.store.save("breaker", breaker_dict)
         # Best-effort mirror to the external store (DB). Disk is authoritative;
@@ -2776,12 +2782,14 @@ class SafeOrchestrator:
         A wall-clock timestamp in backtest made every simulated trade count as
         "today", so the daily-loss limit tripped on the whole run's losses.
         """
-        for p in self.lifecycle.positions:
-            if not p.is_open and p.closed_at and \
-               not getattr(p, "_reported_to_breaker", False):
-                self.breaker.record_trade(p.realized_pnl, timestamp=now)
-                p._reported_to_breaker = True
-                actions.append(f"Recorded PnL ${p.realized_pnl:.2f} to breaker")
+        # Not while an operator close is between closing and recording a position.
+        with self.breaker.lock:
+            for p in self.lifecycle.positions:
+                if not p.is_open and p.closed_at and \
+                   not getattr(p, "_reported_to_breaker", False):
+                    self.breaker.record_trade(p.realized_pnl, timestamp=now)
+                    p._reported_to_breaker = True
+                    actions.append(f"Recorded PnL ${p.realized_pnl:.2f} to breaker")
 
     def _maybe_alert_hold_age(self, pos) -> None:
         """Log one HOLD_AGE warning per `safety.hold_alert_hours` a position stays
