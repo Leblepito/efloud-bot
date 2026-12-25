@@ -121,6 +121,8 @@ class BotRunner:
         self.old_work_wait_sec = 60.0
         self._stopping = 0                  # stop() calls that have not returned
         self._start_wanted = False          # the latest of start() and stop() wins
+        self._reconcile_task: Optional[asyncio.Task] = None
+        self.reconcile_wait_sec = 5.0       # how long stop() waits for it
         self.last_error: Optional[str] = None
         self.pubsub_task: Optional[asyncio.Task] = None  # Phase 3.1 Pub/Sub consumer
 
@@ -169,11 +171,18 @@ class BotRunner:
             return
         self._starting = True
         try:
-            await self._start_impl()
+            # A restart that lands in the last awaits of a start only stops it:
+            # its own start() is ignored above, so this one has to run again.
+            while await self._start_impl():
+                if not self._start_wanted:
+                    self.last_error = "Start cancelled — Stop was pressed during startup"
+                    log.warning(self.last_error)
+                    break
         finally:
             self._starting = False
 
-    async def _start_impl(self) -> None:
+    async def _start_impl(self) -> bool:
+        """Returns True only if a stop() interrupted it after its first await."""
         # Aşama 2 Step 3: crash-loop suspension guard.
         # If recent crashes have crossed the threshold, do NOT spin up the
         # trading task. The FastAPI app stays alive so /healthz can return
@@ -187,23 +196,27 @@ class BotRunner:
                 self.runtime_state.snapshot()["crash_count"],
                 30,
             )
-            return  # Bot stays alive (FastAPI + healthz); no trading task created.
+            return False  # Bot stays alive (FastAPI + healthz); no trading task created.
 
         # Idempotent: zaten running iken tekrar çağrılırsa hiçbir şey yapma
         if self.running and not self.stopped:
             log.info("start() ignored — runner already running")
-            return
+            return False
 
         self.last_error = None
         if not await self._old_work_done():
             self.last_error = ("Previous run is still running (scan or entry) — "
                                "bot not started, press Start again")
             log.error(self.last_error)
-            return
+            # healthz counts this as a deliberate stop, so nothing else alerts.
+            # Not awaited: Telegram can take seconds.
+            asyncio.get_running_loop().run_in_executor(
+                None, self.notifier.send, f"⛔ {self.last_error}")
+            return False
         if not self._start_wanted:
             self.last_error = "Start cancelled — Stop was pressed while it was waiting"
             log.warning(self.last_error)
-            return
+            return False
 
         # Yeni başlatma denemesi → stop flag temizle
         self.stopped = False
@@ -215,7 +228,7 @@ class BotRunner:
             msg = f"Config not found: {cfg_path}"
             log.error(f"{msg} — bot will not start")
             self.last_error = msg
-            return
+            return False
 
         self.cfg = yaml.safe_load(Path(cfg_path).read_text(encoding="utf-8"))
         # Resolve trade-horizon profile in place (parity with main.load_config) —
@@ -226,14 +239,14 @@ class BotRunner:
         except ValueError as e:
             log.error(f"⛔ Timeframe profile resolution failed: {e}")
             self.last_error = f"Timeframe profile resolution failed: {e}"
-            return
+            return False
 
         try:
             validate_config(self.cfg)
         except ValueError as e:
             log.error(f"⛔ Config validation failed: {e}")
             self.last_error = f"Config validation failed: {e}"
-            return
+            return False
 
         # ── Kronos advisory layer init (default-OFF) ─────────────────────────
         # Read the `kronos:` block and build the bounded concurrency primitives.
@@ -249,13 +262,13 @@ class BotRunner:
         ):
             log.error("Mainnet guard blocked startup")
             self.last_error = "Mainnet guard blocked startup (set EFLOUD_ALLOW_MAINNET=1)"
-            return
+            return False
 
         api_key, api_secret = resolve_credentials(self.cfg)
         if not self.cfg["operation"]["dry_run"] and (not api_key or not api_secret):
             log.error("Live mode requires BINANCE_API_KEY and BINANCE_API_SECRET")
             self.last_error = "Live mode requires BINANCE_API_KEY and BINANCE_API_SECRET"
-            return
+            return False
 
         ex_cfg = self.cfg["exchange"]
         self.client = BinanceClient(
@@ -292,7 +305,7 @@ class BotRunner:
             if not ok:
                 log.error(f"⛔ {err}")
                 self.last_error = err
-                return
+                return False
 
         # Read-only signals fan out across the WHOLE universe every tick — only
         # wire the Kronos callback when the operator has explicitly opted that
@@ -399,6 +412,8 @@ class BotRunner:
                     )
         except Exception as e:
             log.warning(f"DB-mirror breaker fallback skipped: {e}")
+        if self.stopped:
+            return True                     # nothing was spawned yet
 
         # Bind audit engine to the live DB pool now that backend.db is connected.
         # Pool may still be None in degraded mode (no DATABASE_URL); engine no-ops.
@@ -417,6 +432,8 @@ class BotRunner:
         log.info("🚀 Bot runner started")
         bus.publish("bot_started", config_path=cfg_path)
         await db.log_audit("bot_started", {"config_path": cfg_path})
+        if self.stopped:
+            return True                     # stop() has cancelled the tasks above
 
         # Kronos prewarm — build/warm the sub-venv + model OFF the trade path so
         # the first live signal never pays the 3-7 min first-run install. Runs as
@@ -438,6 +455,7 @@ class BotRunner:
             log.info("📡 Pub/Sub consumer task launched")
         except Exception as e:
             log.warning(f"Pub/Sub consumer failed to start (non-critical): {e}")
+        return False
 
     async def _old_work_done(self) -> bool:
         loop = asyncio.get_running_loop()
@@ -449,10 +467,10 @@ class BotRunner:
             await asyncio.sleep(0.05)
         return True
 
-    async def _in_thread(self, fn, *args):
+    async def _in_thread(self, fn, *args, run_id: Optional[int] = None):
         """run_in_executor for trading work, visible to _old_work_done()."""
         return await asyncio.get_running_loop().run_in_executor(
-            None, self._run_tracked, self._run_id, fn, args)
+            None, self._run_tracked, self._run_id if run_id is None else run_id, fn, args)
 
     def _run_tracked(self, run_id: int, fn, args: tuple):
         me = threading.get_ident()
@@ -500,6 +518,9 @@ class BotRunner:
                 await self.task
             except asyncio.CancelledError:
                 pass
+        if self._reconcile_task is not None and not self._reconcile_task.done():
+            # Not cancelled: its closes still have to reach the breaker and the DB.
+            await asyncio.wait([self._reconcile_task], timeout=self.reconcile_wait_sec)
         # Tear down the dedicated Kronos executor (no-op when feature inert).
         if self._kronos_executor is not None:
             try:
@@ -551,9 +572,9 @@ class BotRunner:
 
                 # Reconcile first (sync ccxt — run in thread)
                 if self.order_mgr and not self.cfg["operation"]["dry_run"]:
-                    closed = await self._in_thread(self.order_mgr.reconcile)
-                    self.runtime_state.update_exchange_ping()    # NEW — exchange is reachable
-                    await self._persist_closes(closed or [])
+                    # Shielded: stop() cancels this loop, not the reconcile.
+                    self._reconcile_task = asyncio.create_task(self._reconcile(self._run_id))
+                    await asyncio.shield(self._reconcile_task)
 
                     # Update database for any audited P&L corrections
                     detailed_corrections = getattr(self.order_mgr, "_detailed_pnl_corrections", None)
@@ -609,6 +630,19 @@ class BotRunner:
                 await self._sleep_or_ws_close(sleep_for)
             except asyncio.CancelledError:
                 raise
+
+    async def _reconcile(self, run_id: int) -> None:
+        """run_id comes from the loop: a stop() can land before this task first runs."""
+        closed = await self._in_thread(self._reconcile_and_book, run_id=run_id)
+        self.runtime_state.update_exchange_ping()    # exchange is reachable
+        await self._persist_closes(closed or [])
+
+    def _reconcile_and_book(self) -> list:
+        """Book in the reconcile thread, which ends even if the event loop does not wait."""
+        closed = self.order_mgr.reconcile()
+        for pos in closed:
+            self._sync_reconciled_close_to_logical(pos)
+        return closed
 
     async def _sleep_or_ws_close(self, timeout: float) -> bool:
         """Döngü uykusu; event_scan açıkken entry mumu WS'te kapanınca erken uyanır."""

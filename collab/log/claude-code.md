@@ -405,3 +405,9 @@
 - VPS: N/A
 - not: `/api/orders/close` restart anında hâlâ eski yöneticiyle bitebilir (düzeltilmedi).
 - istek: risk-ops review
+## 2026-12-25 — Stop/restart kapanış kaybetmiyor, bot sessizce durmuyor (kod, deploy yok)
+- task: operatör isteği (PR #390 devamı) | branch/PR: claude/kind-lamport-ibc1z2-stop-gaps | commit: PR'da
+- ne yapıldı: (1) stop, süren `reconcile()`'ın bulduğu kapanışları düşürüyordu; MAX_HOLD/REVERSE breaker'a, hiçbiri veritabanına yazılmıyordu. Kayıt artık reconcile thread'inde yapılır, stop en çok 5 sn bekler. (2) Açılışın son adımlarına denk gelen restart botu kapalı bırakıyordu; artık açılış yeniden koşar. (3) Start 60 sn sonunda vazgeçerse Telegram uyarısı gider. Test: `backend/tests/test_stop_keeps_closes_and_starts.py`.
+- VPS: N/A
+- not: compose'da `stop_grace_period` yok (Docker varsayılanı 10 sn); config değişikliği olduğu için dokunulmadı.
+- istek: risk-ops review
