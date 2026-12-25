@@ -446,3 +446,9 @@
 - VPS: N/A
 - not: satırı geç gelen gerçek bir kâr da seriyi sıfırlamaz; bot erken duraklayabilir. TP1 satırının son parçayı gizlemesi ve gelir okuması hatasında tahmini kâr yazılması hâlâ açık.
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 — Başlatma hatası Telegram'a bildiriliyor
+- task: operatör isteği ("Dört sorunu düzelt", 3) | branch/PR: claude/loving-feynman-tpa2b8-start-alert | commit: PR'da
+- ne yapıldı: config, anahtar, marjin, crash-loop veya beklenmeyen hata yüzünden başlamayan bot bir Telegram mesajı gönderir. Operatörün durdurduğu başlatma mesaj göndermez. İstek ayrıntısı mesaja girmez, log'da kalır.
+- VPS: N/A (deploy ayrı ticket)
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
