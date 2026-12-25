@@ -35,7 +35,7 @@ from .journal import TradeJournal, TradeSnapshot
 from .report import ReportEngine
 from .regimes import RegimeDetector
 from .safety import (
-    CircuitBreaker, StateStore, PositionGuard, load_pause_config,
+    BreakerState, CircuitBreaker, StateStore, PositionGuard, load_pause_config,
     OrphanProtector, load_orphan_protection_config,
     validate_kline_freshness, validate_kline_integrity,
     StaleDataError, cleanup_orphan_hedges
@@ -304,6 +304,9 @@ class SafeOrchestrator:
         self.orphan_protector = OrphanProtector(orphan_cfg, self.client) if self.client is not None else None
         if self.order_manager is not None and getattr(self.order_manager, "orphan_protector", None) is None:
             self.order_manager.orphan_protector = self.orphan_protector
+        if self.order_manager is not None:
+            self.order_manager.entry_halted = (
+                lambda: self.breaker.status.state is BreakerState.HALTED)
         self.store = StateStore(state_dir)
 
         # Signal deduplication cache — {(symbol, direction, entry): timestamp}
@@ -1873,6 +1876,7 @@ class SafeOrchestrator:
                                             ts_signal=getattr(latest, "timestamp", None) or getattr(latest, "ts", None),
                                             ts_fill=getattr(exchange_pos, "opened_at", None) or pos.opened_at,
                                         )
+                                        self._book_close_during_entry(exchange_pos, pos)
                                         self._run_agent_review_async(
                                             pos=pos,
                                             confluence=latest.confluence,
@@ -2791,6 +2795,28 @@ class SafeOrchestrator:
                     p._reported_to_breaker = True
                     actions.append(f"Recorded PnL ${p.realized_pnl:.2f} to breaker")
 
+    def _book_close_during_entry(self, exchange_pos, logical) -> None:
+        """Book an operator close that came before the logical position existed.
+
+        The close event found nothing to close then, and no later reconcile() sees
+        the position. Same lock and flags as the event, so only one of them books.
+        """
+        closed_at = getattr(exchange_pos, "closed_at", None)
+        if logical is None or not (isinstance(closed_at, str) and closed_at):
+            return
+        with self.breaker.lock:
+            if getattr(exchange_pos, "_reported_to_breaker", False) is True or not logical.is_open:
+                return
+            self.lifecycle.close_position(
+                logical, exchange_pos.exit_price, exchange_pos.exit_reason)
+            self._journal_record_exit(
+                logical, exchange_pos.exit_price, exchange_pos.exit_reason)
+            self.breaker.record_trade(
+                exchange_pos.pnl_usdt,
+                trade_id=exchange_pos.order_id or f"{exchange_pos.symbol}-{exchange_pos.opened_at}")
+            logical._reported_to_breaker = exchange_pos._reported_to_breaker = True
+            self._persist_state()
+
     def _maybe_alert_hold_age(self, pos) -> None:
         """Log one HOLD_AGE warning per `safety.hold_alert_hours` a position stays
         open (operator 2026-11-08, after the 36 h force close was removed).
@@ -3247,8 +3273,9 @@ class SafeOrchestrator:
             # lifecycle.positions'ı okur — mirror olmadan canlı v2 pozisyonları
             # tüm portföy guard'larına ve breaker'a görünmez kalıyordu.
             # (order_manager None = paper dalı zaten lifecycle'a açtı → çift kayıt yok.)
+            logical = None
             if self.order_manager is not None:
-                self.lifecycle.open_position(
+                logical = self.lifecycle.open_position(
                     cand.symbol, cand.direction, entry_price, size,
                     sl, tp1, tp2,
                     entry_setup_source=entry_setup_source,
@@ -3282,6 +3309,7 @@ class SafeOrchestrator:
                 ts_signal=ts_sig,
                 ts_fill=pos.opened_at,
             )
+            self._book_close_during_entry(pos, logical)
 
             rr = abs(tp1 - entry_price) / abs(entry_price - sl) if entry_price != sl else 0.0
             size_notional_pct = (size * entry_price) / balance * 100.0 if balance > 0 else 0.0
