@@ -374,7 +374,14 @@ def _cli_reconcile_sync(orch, order_mgr, cfg: dict, log) -> None:
     if not order_mgr or cfg["operation"]["dry_run"]:
         return
     try:
-        closed = order_mgr.reconcile()
+        _cli_book_closes(orch, order_mgr.reconcile(), log)
+    except Exception as e:
+        log.warning(f"CLI reconcile pass failed: {e}")
+
+
+def _cli_book_closes(orch, closed: list, log) -> None:
+    """Close the logical position of each exchange close and book its PnL once."""
+    try:
         for pos in closed:
             logical = orch.lifecycle.same_direction_open(pos.symbol, pos.direction)
             if logical is not None and not getattr(logical, "_reported_to_breaker", False):
@@ -389,7 +396,7 @@ def _cli_reconcile_sync(orch, order_mgr, cfg: dict, log) -> None:
                     f"pnl=${pos.pnl_usdt:.2f} reason={pos.exit_reason}"
                 )
     except Exception as e:
-        log.warning(f"CLI reconcile pass failed: {e}")
+        log.warning(f"CLI booking of exchange closes failed: {e}")
 
 
 def run_cycle(orch: SafeOrchestrator, client: BinanceClient,
@@ -431,7 +438,7 @@ def run_cycle(orch: SafeOrchestrator, client: BinanceClient,
 
     # Exchange-side position check
     if order_mgr.positions and not cfg["operation"]["dry_run"]:
-        order_mgr.check_positions()
+        _cli_book_closes(orch, order_mgr.check_positions(), log)
 
     return last_scan_ts
 

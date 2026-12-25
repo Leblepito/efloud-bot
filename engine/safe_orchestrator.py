@@ -1422,7 +1422,8 @@ class SafeOrchestrator:
             
             # Trade öncesi mevcut pozisyonları güncelle (SL/TP/weakness)
             prev_open_count = len(self.lifecycle.open_positions())
-            self.lifecycle.on_tick(price_map, intent_checker=weakness_check)
+            self.lifecycle.on_tick(price_map, intent_checker=weakness_check,
+                                   closed_elsewhere=self._live_on_exchange)
             new_open_count = len(self.lifecycle.open_positions())
             
             # Kapanan trade'ler varsa breaker'a bildir
@@ -2766,6 +2767,13 @@ class SafeOrchestrator:
                     f"sl_anchor={cand.htf_swing_anchor:.8g} | {cand.reasons[0]}"
                 )
 
+    def _live_on_exchange(self, pos) -> bool:
+        """True while OrderManager tracks this side live: reconcile() closes it."""
+        om = self.order_manager
+        return om is not None and om.dry_run is False and any(
+            p.symbol == pos.symbol and p.direction == pos.direction
+            for p in om._positions_snapshot())
+
     def _report_closed_to_breaker(self, actions: list, now: Optional[datetime] = None) -> None:
         """Record newly closed positions to the breaker once, at cycle time.
 
@@ -2773,14 +2781,19 @@ class SafeOrchestrator:
         A wall-clock timestamp in backtest made every simulated trade count as
         "today", so the daily-loss limit tripped on the whole run's losses.
         """
+        # Live, only a leftover the exchange no longer has gets here (every other
+        # close is booked with its exchange PnL), so its result is a guess: a loss
+        # counts, a win does not and leaves the loss streak alone.
+        guess = getattr(getattr(self, "order_manager", None), "dry_run", None) is False
         # Not while an operator close is between closing and recording a position.
         with self.breaker.lock:
             for p in self.lifecycle.positions:
                 if not p.is_open and p.closed_at and \
                    not getattr(p, "_reported_to_breaker", False):
-                    self.breaker.record_trade(p.realized_pnl, timestamp=now)
+                    pnl = min(0.0, p.realized_pnl) if guess else p.realized_pnl
+                    self.breaker.record_trade(pnl, timestamp=now, confirmed=not guess)
                     p._reported_to_breaker = True
-                    actions.append(f"Recorded PnL ${p.realized_pnl:.2f} to breaker")
+                    actions.append(f"Recorded PnL ${pnl:.2f} to breaker")
 
     def apply_pnl_corrections(self, actions: Optional[list] = None) -> None:
         """Pass the PnL audit's corrections to the breaker, each exactly once.
