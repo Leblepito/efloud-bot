@@ -2180,13 +2180,16 @@ class OrderManager:
         fetch_ok must be False when EITHER the regular or algo open-orders fetch
         failed this cycle: the set is then incomplete (a live leg can look missing),
         so we fall through to the current market price instead of a phantom TP2/SL
-        attribution.
+        attribution. Same when SL and TP2 are both gone (liquidation, or a close
+        plus cancel-all by hand): no id says which one filled.
         """
         # Only attribute a triggered leg when the live id set is trustworthy.
-        if fetch_ok:
-            if self._is_real_oid(pos.tp2_order_id) and pos.tp2_order_id not in bn_order_ids:
+        tp2_gone = self._is_real_oid(pos.tp2_order_id) and pos.tp2_order_id not in bn_order_ids
+        sl_gone = self._is_real_oid(pos.sl_order_id) and pos.sl_order_id not in bn_order_ids
+        if fetch_ok and not (tp2_gone and sl_gone):
+            if tp2_gone:
                 return pos.tp2  # TP2 hit
-            if self._is_real_oid(pos.sl_order_id) and pos.sl_order_id not in bn_order_ids:
+            if sl_gone:
                 return pos.sl   # SL hit
             if self._is_real_oid(pos.tp1_order_id) and pos.tp1_order_id not in bn_order_ids and not pos.tp1_hit:
                 return pos.tp1

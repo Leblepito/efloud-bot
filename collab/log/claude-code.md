@@ -425,3 +425,10 @@
 - VPS: N/A
 - not: Binance'in bu satırı gerçekten geç yazdığı canlıda doğrulanmadı. TP1 sonrası kapanışta TP1'in satırı eksik kapanış satırını hâlâ gizleyebilir (ayrı iş).
 - istek: hermes → risk-ops review · operator → onay + merge + deploy kararı
+
+## 2026-12-25 12:27 UTC — SL ve TP2 emri birlikte yoksa TP2 kârı varsayılmıyor
+- task: operatör isteği (PR 391 risk review bulgusu M1) | branch/PR: claude/jolly-hypatia-rrb2zl | commit: PR'da
+- ne yapıldı: iki hedefli pozisyon borsada kapanmış ve iki emir de yoksa (likidasyon, elle kapatma + tüm emirleri iptal) `_estimate_exit_price` TP2 varsayıyordu; PnL satırı yokken gerçek kayıp tam TP2 kârı yazılabiliyordu. Artık piyasa fiyatı kullanılır. Yalnız biri eksikse davranış aynı.
+- VPS: N/A
+- not: piyasa fiyatı da tahmindir; audit gerçek PnL satırı gelince pozisyonu ve journal'ı düzeltir.
+- istek: hermes → risk-ops review · operator → onay + merge + deploy kararı

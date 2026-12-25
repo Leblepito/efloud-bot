@@ -58,3 +58,23 @@ def test_flat_close_with_a_fee_still_counts_as_a_loss(bot, income):  # noqa: F81
     asyncio.run(PATHS[1].values[0]())
     assert bot.orch.breaker.consecutive_losses == 3
     assert bot.orch.breaker.trades_today[-1]["pnl"] == pytest.approx(-0.4)
+
+
+def _gone_from_exchange(bot, *live):  # noqa: F811
+    bot.ex.contracts = 0.0
+    bot.ex.orders = {oid: None for oid in live}
+    bot.orch.breaker.consecutive_losses = 2
+    assert bot.om.reconcile() == [bot.pos]
+    return [t["pnl"] for t in bot.orch.breaker.trades_today]
+
+
+def test_loss_with_sl_and_tp2_both_gone_is_not_a_tp2_win(bot, income):  # noqa: F811
+    """Liquidation, or a close plus cancel-all in the Binance app: no order id says
+    which leg filled. Assuming TP2 booked +100 here and hid a daily-loss trip."""
+    assert _gone_from_exchange(bot) == [-50.0]
+    assert bot.orch.breaker.consecutive_losses == 3
+
+
+@pytest.mark.parametrize("live,pnl", [(("TP-1", "TP2-1"), -25.0), (("SL-1",), 100.0)])
+def test_one_missing_leg_still_names_the_exit(bot, income, live, pnl):  # noqa: F811
+    assert _gone_from_exchange(bot, *live) == [pnl]
