@@ -119,6 +119,8 @@ class BotRunner:
         self._run_id = 0                    # stop() moves it on
         self._working: set = set()          # threads running _run_tracked()
         self.old_work_wait_sec = 60.0
+        self._stopping = 0                  # stop() calls that have not returned
+        self._start_wanted = False          # the latest of start() and stop() wins
         self.last_error: Optional[str] = None
         self.pubsub_task: Optional[asyncio.Task] = None  # Phase 3.1 Pub/Sub consumer
 
@@ -161,6 +163,7 @@ class BotRunner:
         # exchange close'u iki reconcile thread'i görür → çift _record_close →
         # breaker'a tek SL kaybı İKİ kez sayılır. Bayrak ilk await'ten ÖNCE
         # (atomik, asyncio kooperatif) set edilir; ikinci çağrı sessiz döner.
+        self._start_wanted = True
         if getattr(self, "_starting", False):
             log.info("start() ignored — start already in progress")
             return
@@ -192,14 +195,14 @@ class BotRunner:
             return
 
         self.last_error = None
-        run_id = self._run_id
         if not await self._old_work_done():
             self.last_error = ("Previous run is still running (scan or entry) — "
                                "bot not started, press Start again")
             log.error(self.last_error)
             return
-        if self._run_id != run_id:
-            log.info("start() cancelled — stop() was called while it was waiting")
+        if not self._start_wanted:
+            self.last_error = "Start cancelled — Stop was pressed while it was waiting"
+            log.warning(self.last_error)
             return
 
         # Yeni başlatma denemesi → stop flag temizle
@@ -439,7 +442,7 @@ class BotRunner:
     async def _old_work_done(self) -> bool:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.old_work_wait_sec
-        while self._working or (
+        while self._stopping or self._working or (
                 self.order_mgr is not None and self.order_mgr.entry_running is True):
             if loop.time() >= deadline:
                 return False
@@ -463,6 +466,14 @@ class BotRunner:
             self._working.discard(me)
 
     async def stop(self) -> None:
+        self._start_wanted = False
+        self._stopping += 1
+        try:
+            await self._stop_impl()
+        finally:
+            self._stopping -= 1
+
+    async def _stop_impl(self) -> None:
         self.stopped = True
         self._run_id += 1
         if self.order_mgr is not None:

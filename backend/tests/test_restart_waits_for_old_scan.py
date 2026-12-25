@@ -125,7 +125,7 @@ async def test_stop_pressed_while_start_waits_wins(runner):
     await asyncio.wait_for(restart, 5)
 
     assert runner.stopped is True
-    assert runner.last_error is None            # it never got to loading the config
+    assert "cancelled" in runner.last_error
 
 
 async def test_work_queued_before_a_stop_does_not_run_later(runner):
@@ -137,3 +137,39 @@ async def test_work_queued_before_a_stop_does_not_run_later(runner):
     runner._run_tracked(run_id, job, ())
 
     job.assert_not_called()
+
+
+async def test_second_restart_during_the_wait_still_ends_in_a_start(runner):
+    scan = Scan(runner)
+    await scan.started()
+    first = asyncio.create_task(runner.restart())
+    await asyncio.sleep(0.2)
+    second = asyncio.create_task(runner.restart())
+    await asyncio.sleep(0.2)
+
+    scan.release.set()
+    await asyncio.wait_for(asyncio.gather(first, second), 5)
+
+    assert runner.stopped is False
+    assert "Config not found" in runner.last_error
+
+
+async def test_start_waits_for_a_stop_that_is_still_finishing(runner):
+    """Otherwise that stop cancels the task of the new run."""
+    audit = asyncio.Event()
+
+    async def slow_audit(*_a):
+        await audit.wait()
+
+    mod.db.log_audit = slow_audit
+    stop = asyncio.create_task(runner.stop())
+    await asyncio.sleep(0.05)
+    start = asyncio.create_task(runner.start())
+    await asyncio.sleep(0.2)
+    waited = not start.done()
+
+    audit.set()
+    await asyncio.wait_for(asyncio.gather(stop, start), 5)
+
+    assert waited
+    assert runner.stopped is False
