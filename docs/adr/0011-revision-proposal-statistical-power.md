@@ -1,16 +1,16 @@
-# ADR-0011 revision (PROPOSAL): gate computed in code, statistical power safeguards
+# ADR-0011 revision: gate computed in code, statistical power safeguards
 
 **Date**: 2026-12-05
-**Status**: proposed — needs operator approval. Until approved, `docs/adr/0011-edge-go-criteria.md` (accepted)
-stays the gate text; this document does not change it.
-**Deciders**: operator (approval pending), claude-code (proposal; audit 2026-12-05 bt-08)
+**Status**: accepted (2026-12-26) with Option B. It amends step 1 (offline gate) of
+`docs/adr/0011-edge-go-criteria.md`; the thresholds, the forward shadow and the staged go-live there are unchanged.
+**Deciders**: operator (approved 2026-12-26), claude-code (proposal; audit 2026-12-05 bt-08)
 
 > **Operatör notu (TR):** ADR-0011 kapısı artık elle değil `scripts/edge_gate.py` ile hesaplanıyor. Script ADR
 > metnindeki serbest seçimleri sabitler (PF R cinsinden, havuzlanmış OOS, giriş zamanına göre önceden kayıtlı kesim
 > tarihi, sembol pozitifliği R toplamıyla). Ayrıca iki güvence ekler: güne göre kümelenmiş bootstrap alt sınırı
 > (OOS ortalama NET R > 0, tek yönlü %5/k) ve denenen varyant sayısı k ile düzeltme. Bu güvenceler kapıyı yalnız
-> **sıkılaştırır**; script ADR'nin yazıldığı haliyle hükmü de ayrıca basar (`verdict_adr_as_written`). Onay
-> istenen: §Decision'daki seçenek A veya B ve açık sorular.
+> **sıkılaştırır**; script ADR'nin yazıldığı haliyle hükmü de ayrıca basar (`verdict_adr_as_written`).
+> Operatör 2026-12-26'da revizyonu kabul etti; seçenek B geçerlidir. Alttaki açık sorular karara bağlanmadı.
 
 ## Context
 
@@ -33,7 +33,7 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
 - **M13 (MS-09)** — trades on the same day are not independent (132/137 saved trades fall on days with > 1
   trade); the window was 87 % LONG; per-symbol n = 7–19.
 
-## Decision (proposed)
+## Decision
 
 1. **The gate is `scripts/edge_gate.py`** (exit 0 GO / 1 NO-GO / 3 input error). Fixed choices:
    R = NET pnl / (|entry − initial sl| × size) (`backtest.metrics.net_r`; `result.json` `mean_net_R`); trades of
@@ -43,10 +43,10 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
    zero-risk trades are input errors, and so are runs without funding,
    results with different commission / funding / slippage, a symbol in two files of one arm (double count) and
    trades without an entry time. ADR thresholds (180 d, 10 symbols, n ≥ 100, PF ≥ 1.30, ≥ 60 %) unchanged.
-2. **Statistical safeguard — operator chooses one:**
-   - **Option A — n ≥ 300 pooled OOS trades.** Per-variant false GO 5 % at zero edge, but it does not control
+2. **Statistical safeguard — Option B:**
+   - Option A (not chosen) — n ≥ 300 pooled OOS trades. Per-variant false GO 5 % at zero edge, but it does not control
      the k-variant family: 22 / 40 / 64 % at k = 5 / 10 / 20. Simple, but weak once more than one variant is tried.
-   - **Option B (recommended; implemented) — day-clustered bootstrap lower bound of pooled OOS mean NET R > 0 at
+   - **Option B (chosen) — day-clustered bootstrap lower bound of pooled OOS mean NET R > 0 at
      one-sided level 0.05 / k** (Bonferroni over the k variants of the family). Days are resampled whole (entry
      UTC day), so same-day trades count as one cluster (M13). In the test simulation (zero edge, N = 150,
      10 symbols, k = 5, 300 families; `tests/backtest/test_edge_gate.py`) the family-wise false GO is 2–3 %
@@ -66,7 +66,7 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
    `holdout_start` cannot read that holdout without its opening in `holdout_ledger`, and k is at least the number of
    families that opened it. Design: `docs/superpowers/specs/2026-12-24-four-repo-synthesis-design.md`.
 
-## Open questions for the operator
+## Open questions for the operator (not decided by the acceptance)
 
 - **Direction / regime (M13):** the script reports LONG/SHORT n and mean NET R. Should GO also require a minimum
   n in both directions (e.g. ≥ 30 each), or a window spanning more than one regime? Not enforced now.
@@ -80,6 +80,5 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
   bounded near 5 % instead of 40–60 %.
 - **Negative:** fewer variants pass. A real +0.1 R edge is not detectable on 180 days × 10 symbols at all
   (already true under the ADR text: true PF < 1.30).
-- **Until approval:** the script's exit code uses the stricter verdict (fail-closed). A result that is GO under the
-  ADR text but fails the safeguard is reported as such and goes to the operator; nothing goes live on it
-  automatically (ADR-0003, ADR-0012).
+- The script's exit code is the verdict. A result that is GO under the original ADR text but fails a safeguard is
+  NO-GO; `verdict_adr_as_written` stays in the report for information.

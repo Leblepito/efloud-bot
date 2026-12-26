@@ -163,13 +163,13 @@ bütün sonuç dosyalarının işlemleri **havuzlanır** (R bakiyeden bağımsı
 (sembol: pencere R toplamı > 0); IS/OOS **giriş zamanıyla** spec'teki `oos_start` tarihinde; "bazdan iyi" =
 havuzlanmış OOS ortalama NET R kesin büyük ve iki kol aynı pencerede; n ≥ 100 iki kolda da. ADR eşikleri değişmedi.
 
-Script ayrıca **önerilen** güvenceyi uygular (`docs/adr/0011-revision-proposal-statistical-power.md`, operatör
-onayı bekliyor): güne göre kümelenmiş bootstrap ile havuzlanmış OOS ortalama NET R'nin tek yönlü 0.05/k alt
-sınırı > 0 (k = denenen varyant sayısı). Bu kapıyı yalnız sıkılaştırır; `verdict_adr_as_written` ADR'nin yazıldığı
-haliyle hükmü ayrıca verir. Her sonuç 0.05 ve 0.07 %/bacak komisyonla (ve kayıtlı oranıyla) yeniden fiyatlanır;
+Script ayrıca revizyondaki güvenceyi uygular (`docs/adr/0011-revision-proposal-statistical-power.md`, operatör
+2026-12-26'da kabul etti): güne göre kümelenmiş bootstrap ile havuzlanmış OOS ortalama NET R'nin tek yönlü 0.05/k alt
+sınırı > 0 (k = denenen varyant sayısı). Bu kapıyı yalnız sıkılaştırır; `verdict_adr_as_written` ADR'nin ilk
+haliyle hükmü yalnız bilgi olarak verir. Her sonuç 0.05 ve 0.07 %/bacak komisyonla (ve kayıtlı oranıyla) yeniden fiyatlanır;
 GO için her oranda GO gerekir. LONG/SHORT n ve ortalama R bilgi olarak basılır (M13).
 
-Aynı öneri kapsamında iki güvence daha vardır (2026-12-24, u2Algo-Trade'den): `oos_paired_baseline_lb` (aday − baz
+Aynı revizyonda iki güvence daha vardır (2026-12-24, u2Algo-Trade'den): `oos_paired_baseline_lb` (aday − baz
 OOS ortalama NET R farkının, iki kol aynı hafta çekilişiyle puanlanarak bulunan 0.05/k alt sınırı > 0) ve
 `not_small_subset_cut` (baz eksi 1–29 IS işlemi olan, en çok %5 yeni işlem içeren aday geçmez). `info.oos_by_month`
 OOS'u aylara böler (yalnız rapor).
