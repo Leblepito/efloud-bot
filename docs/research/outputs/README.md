@@ -15,3 +15,4 @@ işlem geçmişi veya secret İÇERMEZ). Commit'lemeden önce yerel yollar genel
 | `2026-12-24-mtf-choch-fvg-is/` | `tools/mtf_choch_fvg_event_study.py` IS ön kapı (işlem satırları hariç) | `docs/research/2026-12-24-mtf-choch-fvg-result.md` |
 | `2026-12-25-six-classic-is/` | `tools/six_strategy_study.py` IS ön kapı | `docs/research/2026-12-25-six-classic-strategies-result.md` |
 | `2026-12-25-daily-trend/` | `tools/daily_trend_study.py` kapı (2021 + 2025-06→2026-06) | `docs/research/2026-12-25-daily-trend-result.md` |
+| `2026-12-26-entry-vs-random/` | canlı config ve L3, 10 sembol × 2 × 180 g (işlem satırları) + `tools/entry_vs_random_study.py` | `docs/research/2026-12-26-entry-vs-random-result.md` |
