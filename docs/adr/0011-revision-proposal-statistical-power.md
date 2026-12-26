@@ -66,10 +66,12 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
    `holdout_start` cannot read that holdout without its opening in `holdout_ledger`, and k is at least the number of
    families that opened it. Design: `docs/superpowers/specs/2026-12-24-four-repo-synthesis-design.md`.
 
+6. **Both directions (M13; accepted 2026-12-26).** The candidate needs n ≥ 30 LONG and n ≥ 30 SHORT trades over the
+   whole window. A strategy that trades one direction by design cannot pass; that needs its own operator decision.
+
 ## Open questions for the operator (not decided by the acceptance)
 
-- **Direction / regime (M13):** the script reports LONG/SHORT n and mean NET R. Should GO also require a minimum
-  n in both directions (e.g. ≥ 30 each), or a window spanning more than one regime? Not enforced now.
+- **Regime (M13):** should GO also require a window spanning more than one regime? Not enforced now.
 - **Forward step (ADR-0011 step 2):** n ≥ 30 with NET > 0 is a coin flip at zero edge. A forward test against the
   offline lower bound (forward mean NET R ≥ 0 at the offline LB's level) is a follow-up; the forward shadow code
   is untouched by this proposal.

@@ -51,13 +51,14 @@ def _trade(sym, opened, r, risk_usd=10.0, direction="LONG"):
 
 
 def _edge_set(n=300, win_usd=10.0, loss_usd=10.0):
-    """+0.5R/trade, PF 2 in R, every symbol positive, spread over 180 days."""
+    """+0.5R/trade, PF 2 in R, every symbol positive, half LONG, spread over 180 days."""
     step = (END - START) / n
     out = []
     for i in range(n):
         r = 2.0 if i % 4 in (0, 3) else -1.0
         out.append(_trade(SYMS[i % 10], START + i * step, r,
-                          win_usd if r > 0 else loss_usd))
+                          win_usd if r > 0 else loss_usd,
+                          direction="SHORT" if i % 2 else "LONG"))
     return out
 
 
@@ -590,6 +591,30 @@ def test_baseline_window_that_reads_an_unopened_holdout_is_an_error(tmp_path):
     early["provenance"]["window"]["end"] = "2026-04-30"
     with pytest.raises(GateError, match="holdout"):
         run_gate(_holdout_spec(tmp_path, []), [early], [_result(_baseline())])
+
+
+# ----------------------------------------- both directions (M13)
+
+def _with_shorts(n_short):
+    """The GO fixture with only its first n_short SHORT trades kept short."""
+    left, out = n_short, []
+    for t in _edge_set():
+        short = t["direction"] == "SHORT" and left > 0
+        left -= short
+        move = t["exit"] - t["entry"]
+        r = -move if t["direction"] == "SHORT" else move
+        out.append(_trade(t["symbol"], t["sim_opened_at"], r,
+                          direction="SHORT" if short else "LONG"))
+    return out
+
+
+@pytest.mark.parametrize("n_short, verdict", [(0, "NO-GO"), (29, "NO-GO"), (30, "GO")])
+def test_go_needs_30_trades_in_each_direction(n_short, verdict):
+    out = _eval(_with_shorts(n_short))
+    assert out["verdict"] == verdict
+    assert out["verdict_adr_as_written"] == "GO"
+    assert out["safeguards"]["n_trades_per_direction"]["passed"] is (verdict == "GO")
+    assert out["safeguards"]["n_trades_per_direction"]["value"] == n_short
 
 
 # ----------------------------------------- concentration (report only, no verdict)
