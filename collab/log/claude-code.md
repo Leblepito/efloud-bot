@@ -495,5 +495,6 @@
 ## 2026-12-26 00:50 UTC — Günlük trend gölgesi VPS'te kuruldu
 - task: operatör kararı ("Günlük trende geç") | branch/PR: claude/loving-feynman-tpa2b8-entry-study | commit: PR'da
 - ne yapıldı: operatör kurulum bloğunu çalıştırdı: 10 satır yazıldı (2026-12-25), cron eklendi, `efloud-bot` healthy. STATUS ve runbook güncellendi.
-- VPS: gölge cron'u + `efloud-shadow:20261226` etiketi; bot değişmedi
+- VPS: N/A
+- not: VPS'te bot değişmedi; yalnız gölge cron'u ve `efloud-shadow:20261226` etiketi eklendi (operatör).
 - istek: operator → 2026-12-27 00:10 UTC sonrası ilk cron koşusunu kontrol et
