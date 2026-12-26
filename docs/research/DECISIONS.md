@@ -49,6 +49,7 @@
 | 2026-11-14 | Araştırma R1: aynı model 1h/8h (maliyet/R düşük) | #349 | A n=142 brüt −0.15 R NET −0.30 R; B n=153 brüt −0.20 R NET −0.35 R | Brüt ön kapı (≥ +0.25 R) geçilmedi | `docs/research/2026-11-14-fvg-offline-gate.md` §2 |
 | 2026-11-15 | Araştırma R2: mitige-OB retest, canlı motor yolu (180 g) | branch `feat/lux-ob-mitigation-filter` `83cbe97` (merge yok) | only_mitigated n=974 brüt −0.20 R NET −0.34 R, 0/10 sembol; baz n=520 NET −0.38 R | ÇÜRÜTÜLMÜŞ — T-09 +0.24 R gürültü | `docs/research/2026-11-14-fvg-offline-gate.md` §5 |
 | 2026-12-26 | Canlı giriş (SMC v2 + LuxAlgo) rastgele girişe karşı; L3'ün bağımsız dönem sınavı | `3c05bec` (koşu) | 2025-06-13 → 2026-06-08, 10 sembol: canlı n=912 brüt −0.03 R, rastgeleye fark −0.09 R [−0.21, +0.03], NET −0.40 R; L3 n=363 NET −0.12 R, PF 0.86, fark +0.01 R; varyant 2 (yeni ayar yok) | NO-GO — girişin ölçülebilir üstünlüğü yok; L3 geçmedi | `docs/research/2026-12-26-entry-vs-random-result.md` |
+| 2026-12-26 | Operatör kararı: SMC v2 giriş ayarı bırakıldı; günlük EMA 10/50 gölge kaydına geçildi | bu PR | Gerekçe: üstteki satır. D2 holdout 181 g NET +35.9 %; 2022-01 → 2026-12 tamamı NET +29 %, Sharpe 0.12 (sıfırdan ayırt edilemez) | Gölge; emir yok; ≥ 180 gün sonra okunur | `docs/runbooks/daily-trend-shadow.md`; `docs/research/2026-12-25-daily-trend-holdout-result.md` |
 
 **Okuma:** her düğüm bir öncekinin şikâyetine yanıt; BT-23 = 6.0 ve `min_sl_atr` 2.0 dışında hiçbiri NET-cost
 kapısını geçerek canlıya girmedi. Negatiflik motor değiştikçe sürdü → ortak etken maliyet/R oranı ve giriş

@@ -57,11 +57,12 @@ Ayarlar `2026-12-24-liquidity-sl-single-tp` ile aynı; bu dönemler L3 için ilk
 - Veri yalnız bu 18 ayı ve 10 sembolü kapsar.
 - Koşulan ayarlar daha önce kayıtlı varyantlardır; yeni ayar denenmedi, bu yüzden varyant defterine satır eklenmedi.
 
-## Karar önerisi
+## Karar önerisi (operatör 2026-12-26'da 1 ve 3'ü seçti)
 
 1. SMC v2 girişini ayarlama işi kapatılsın; yeni giriş fikri aynı rastgele kontrolü geçmeden motora taşınmasın.
 2. V1 yeni girişleri kapalı kalsın (K1).
-3. Kanıtlı aday yalnız günlük EMA 10/50: emir vermeyen gölge kaydı (`docs/runbooks/daily-trend-shadow.md`).
+3. Günlük EMA 10/50 gölge kaydı (emir yok) başlasın: holdout'ta çürümeyen iki kuraldan biri. Avantajı kanıtlı
+   değil (`2026-12-25-daily-trend-holdout-result.md`).
 
 Yeniden üretim (veri: 15m parquet, `OHLCVCache` düzeni):
 `python -m tools.entry_vs_random_study --data <cache> --trades docs/research/outputs/2026-12-26-entry-vs-random/live/2025-12-10 docs/research/outputs/2026-12-26-entry-vs-random/live/2026-06-08`

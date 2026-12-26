@@ -485,3 +485,9 @@
 - ne yapıldı: canlı config ve L3 daha önce koşulmamış 360 günde, 10 sembolde koşuldu ve eşlenmiş rastgele girişle karşılaştırıldı. Canlı n=912 fark −0.09R [−0.21, +0.03], NET −0.40R; L3 n=363 NET −0.12R, PF 0.86. Ön kayıtlı ölçütlerin hiçbiri geçmedi → `docs/research/2026-12-26-entry-vs-random-result.md`. Araç: `tools/entry_vs_random_study.py` (yalnız araştırma).
 - VPS: N/A
 - istek: operator → SMC v2 giriş ayarını kapatma kararı
+
+## 2026-12-26 00:41 UTC — Günlük trend gölgesi: kurulum bloğu
+- task: operatör kararı ("Günlük trende geç") | branch/PR: claude/loving-feynman-tpa2b8-entry-study | commit: PR'da
+- ne yapıldı: runbook tek kurulum bloğuna indirildi; VPS'te imaj kurulmaz, çalışan V1 imajı etiketlenir. Blok sahte docker/crontab ile sınandı. Gölge kodu 400 günlük pencerede tam geçmişle aynı sinyali verdi (190/190) ve holdout sonucunu (+35.9 %) aynen üretti. DECISIONS'a karar satırı eklendi.
+- VPS: N/A
+- istek: operator → kurulum bloğunu çalıştır
