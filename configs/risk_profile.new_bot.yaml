@@ -8,6 +8,10 @@ risk:
 safety:
   daily_loss_limit_pct: 6.0
   max_same_direction: 2               # all symbols together; 0 = off
+  # Both locks stop new entries until POST /breaker/reset; open positions keep their stops.
+  # 10: a strategy that wins 35% of its trades loses 10 in a row about once in 200 trades.
+  consecutive_loss_halt_limit: 10     # losses in a row within 7 days; 0 = off
+  halt_on_unknown_position: true      # do not open positions by hand on this bot's account
   # Half size below the all-time equity peak. The peak starts at safety.starting_balance, so set
   # that to the real deposit. A withdrawal also counts as a drawdown. If in doubt the size stays
   # small: a manual breaker reset does not lower the peak; to do that, stop the bot and edit

@@ -28,6 +28,7 @@ from scripts.edge_gate import (
     EXIT_NO_GO,
     GateError,
     evaluate,
+    format_report,
     load_spec,
     main,
     run_gate,
@@ -589,3 +590,32 @@ def test_baseline_window_that_reads_an_unopened_holdout_is_an_error(tmp_path):
     early["provenance"]["window"]["end"] = "2026-04-30"
     with pytest.raises(GateError, match="holdout"):
         run_gate(_holdout_spec(tmp_path, []), [early], [_result(_baseline())])
+
+
+# ----------------------------------------- concentration (report only, no verdict)
+
+def _one_per(sym, month, r):
+    return _trade(sym, f"2026-{month:02d}-10", r)
+
+
+def test_concentration_shows_the_mean_without_the_best_symbols_and_month():
+    # OOS: A +8 R, B +4 R, C -1 R, D -1 R; June holds A, so it is the best month.
+    trades = [_one_per("A", 6, 8.0), _one_per("B", 7, 4.0),
+              _one_per("C", 7, -1.0), _one_per("D", 7, -1.0)]
+    info = _eval(trades, cut="2026-06-01")["info"]["oos_concentration"]
+    assert info["without_top2_symbols"] == pytest.approx(-1.0)
+    assert info["without_best_month"] == pytest.approx(2 / 3)
+
+
+def test_concentration_has_no_mean_when_nothing_is_left():
+    info = _eval([_one_per("A", 6, 1.0)], cut="2026-06-01")["info"]["oos_concentration"]
+    assert info == {"without_top2_symbols": None, "without_best_month": None}
+    empty = _eval([_one_per("A", 6, 1.0)], cut="2026-07-01")["info"]["oos_concentration"]
+    assert empty == {"without_top2_symbols": None, "without_best_month": None}
+
+
+def test_concentration_is_printed_and_does_not_change_the_verdict():
+    out = run_gate({"family": "f", "oos_start": str(CUT), "variants_tried": 1},
+                   [_result(_edge_set())], [_result(_baseline())])
+    assert out["verdict"] == "GO"
+    assert "without top 2 symbols" in format_report(out)

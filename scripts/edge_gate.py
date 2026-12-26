@@ -152,6 +152,19 @@ def subset_cut(cand: pd.DataFrame, base: pd.DataFrame) -> tuple[int, int, bool]:
                             and 0 < removed < SUBSET_MIN_REMOVED)
 
 
+def concentration(oos: pd.DataFrame) -> dict:
+    """OOS mean NET R without the 2 symbols, and without the month, that made the most R.
+    A mean <= 0 here says that the result hangs on them. Report only."""
+    if oos.empty:
+        return {"without_top2_symbols": None, "without_best_month": None}
+
+    def rest(groups, n: int) -> float | None:
+        best = oos.r.groupby(groups).sum().nlargest(n).index
+        return _mean(oos.r[~groups.isin(best)].to_numpy())
+    return {"without_top2_symbols": rest(oos.symbol, 2),
+            "without_best_month": rest(oos.opened.dt.strftime("%Y-%m"), 1)}
+
+
 def _frame(trades: list[dict]) -> pd.DataFrame:
     rows = []
     for t in trades:
@@ -227,6 +240,7 @@ def evaluate(candidate: list[dict], baseline: list[dict], *, oos_start, k: int,
         "by_direction": by_dir,
         "oos_by_month": {str(m): {"n": int(len(g)), "mean_net_r": float(g.r.mean())}
                          for m, g in oos.groupby(oos.opened.dt.to_period("M"))} if len(oos) else {},
+        "oos_concentration": concentration(oos),
         "per_symbol": {s: {"n": int(len(g)), "sum_r": float(g.r.sum()),
                            "mean_r": float(g.r.mean())} for s, g in c.groupby("symbol")},
     }
@@ -416,6 +430,10 @@ def format_report(out: dict) -> str:
         lines.append(f"   info: n_is={i['n_is']} n_oos={i['n_oos']} oos_days={i['oos_days']} "
                      f"mean_net_R={_fmt(i['mean_net_r'])} oos_pf_usd={_fmt(i['oos_pf_usd'])} "
                      f"directions {dirs}")
+        conc = i["oos_concentration"]
+        lines.append(f"   info: OOS mean_net_R without top 2 symbols "
+                     f"{_fmt(conc['without_top2_symbols'])}, without best month "
+                     f"{_fmt(conc['without_best_month'])} (<= 0: concentrated)")
     lines.append(f"VERDICT: {out['verdict']}  (ADR-0011 as written: {out['verdict_adr_as_written']})")
     return "\n".join(lines)
 

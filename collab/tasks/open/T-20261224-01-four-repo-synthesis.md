@@ -33,6 +33,7 @@ efloud-bot, u2Algo-Trade, u2Algo ve smc-engine incelenir; her birinin iyi yanı 
 - 2026-12-24 claude-code: doktrin karşılaştırması bitti; 4h fitil tekrarı FAIL (NET −0.099 R). Riski azaltan 3 kural onay bekliyor. V1 operatör kararıyla çalışıyor.
 - 2026-12-24 claude-code: operatör risk kurallarını onayladı; varsayılan kapalı kodlandı.
 - 2026-12-26 claude-code: PR 374 merge edildi; operatör ADR-0011 revizyonunu kabul etti (seçenek B).
+- 2026-12-26 claude-code: operatör kalan analiz sonuçlarının entegrasyonunu istedi; iki kilit (varsayılan kapalı) ve yoğunlaşma raporu eklendi (spec §9).
 
 ## Review
 <!-- reviewer buraya yazar: VERDICT: APPROVE | CHANGES | REJECT + gerekçe -->
