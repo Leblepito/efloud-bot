@@ -17,3 +17,4 @@ işlem geçmişi veya secret İÇERMEZ). Commit'lemeden önce yerel yollar genel
 | `2026-12-25-daily-trend/` | `tools/daily_trend_study.py` kapı (2021 + 2025-06→2026-06) | `docs/research/2026-12-25-daily-trend-result.md` |
 | `2026-12-26-entry-vs-random/` | canlı config ve L3, 10 sembol × 2 × 180 g (işlem satırları) + `tools/entry_vs_random_study.py` | `docs/research/2026-12-26-entry-vs-random-result.md` |
 | `2026-12-26-forward-regime-power/` | klasördeki üç betik (simülasyon + BTC günlük kapanışından gün sayımı; strateji koşusu yok) | `docs/superpowers/specs/2026-12-26-forward-and-regime-gate-design.md` |
+| `2026-12-26-ema-agreement/` | klasördeki betik; `2026-12-26-entry-vs-random/` işlem satırları + USD-M günlük kapanış | `docs/research/2026-12-26-ema-agreement-result.md` |

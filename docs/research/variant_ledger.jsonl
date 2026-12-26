@@ -30,3 +30,4 @@
 {"family": "six-classic_1h_10sym_IS-2022-01-01_2025-06-01", "variant": "K2", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-six-classic-strategies-spec.md", "desc": "efficiency-ratio regime switch: S3 if ER96>=0.30 else S2"}
 {"family": "daily-trend_1d_10sym_OOS-2021_2025-06-01_2026-06-08", "variant": "D1", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-daily-trend-spec.md", "desc": "daily time-series momentum, sign of 30-day return"}
 {"family": "daily-trend_1d_10sym_OOS-2021_2025-06-01_2026-06-08", "variant": "D2", "registered_at": "2026-12-25", "spec": "docs/research/2026-12-25-daily-trend-spec.md", "desc": "daily EMA 10/50 sign"}
+{"family": "ema-agreement_15m_10sym_2025-06-13_2026-06-08", "variant": "C1", "registered_at": "2026-12-26", "spec": "docs/research/outputs/2026-12-26-ema-agreement/prereg.md", "desc": "live / L3 entry only when it agrees with the daily EMA 10/50 sign of the previous close"}
