@@ -1,0 +1,18 @@
+== live: 912 trades, agree 75%
+  both windows  agree     n= 683 NET -0.342R before fees -0.124R PF 0.63 win 32% total -234R
+  both windows  disagree  n= 229 NET -0.580R before fees -0.361R PF 0.44 win 24% total -133R
+  2025-12-10    agree     n= 320 NET -0.374R before fees -0.165R PF 0.60 win 30% total -120R
+  2025-12-10    disagree  n= 117 NET -0.567R before fees -0.388R PF 0.44 win 22% total -66R
+  2026-06-08    agree     n= 363 NET -0.314R before fees -0.088R PF 0.66 win 33% total -114R
+  2026-06-08    disagree  n= 112 NET -0.594R before fees -0.332R PF 0.45 win 25% total -66R
+  agree NET 95% [-0.47 -0.2 ]  agree - disagree +0.238 [-0.02  0.48]
+  agree LONG/SHORT {-1: {'size': 369, 'mean': -0.259}, 1: {'size': 314, 'mean': -0.44}}  symbols NET > 0: 1 / 10
+== L3: 363 trades, agree 73%
+  both windows  agree     n= 264 NET -0.089R before fees +0.038R PF 0.89 win 33% total -23R
+  both windows  disagree  n=  99 NET -0.185R before fees -0.052R PF 0.78 win 31% total -18R
+  2025-12-10    agree     n= 118 NET -0.055R before fees +0.062R PF 0.93 win 34% total -7R
+  2025-12-10    disagree  n=  49 NET -0.186R before fees -0.073R PF 0.77 win 31% total -9R
+  2026-06-08    agree     n= 146 NET -0.116R before fees +0.019R PF 0.86 win 32% total -17R
+  2026-06-08    disagree  n=  50 NET -0.184R before fees -0.032R PF 0.78 win 32% total -9R
+  agree NET 95% [-0.29  0.13]  agree - disagree +0.096 [-0.27  0.48]
+  agree LONG/SHORT {-1: {'size': 145, 'mean': -0.03}, 1: {'size': 119, 'mean': -0.16}}  symbols NET > 0: 4 / 10

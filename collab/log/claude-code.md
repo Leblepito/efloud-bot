@@ -553,3 +553,9 @@
 - ne yapıldı: tasarım yazıldı (`docs/superpowers/specs/2026-12-26-forward-and-regime-gate-design.md`); öneri: ilk 100 gölge işlem + tek hüküm, pencerede en az 30 yükseliş ve 30 düşüş günü. Operatör ikisini de kabul etti; `scripts/edge_gate.py` (`regime_prices`) ve yeni `scripts/forward_gate.py`'ye testleriyle kodlandı.
 - VPS: N/A
 - istek: —
+
+## 2026-12-26 — Canlı giriş + günlük EMA onayı ölçümü
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: kayıtlı işlemlerde "iki strateji aynı yöndeyse gir" kuralı ölçüldü; NO-GO (canlı −0.34 R, L3 −0.09 R). Rapor: `docs/research/2026-12-26-ema-agreement-result.md`.
+- VPS: N/A
+- istek: —
