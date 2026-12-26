@@ -541,3 +541,9 @@
 - ne yapıldı: smc-engine'den iki kilit (uzun kayıp serisi, tanınmayan borsa pozisyonu; varsayılan kapalı) ve u2Algo-Trade'den yoğunlaşma raporu eklendi. Canlı config değişmedi.
 - VPS: N/A
 - istek: operator → PR review
+
+## 2026-12-26 — ADR-0011: yön şartı ve maliyet eki
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: operatör ikisini de kabul etti. Kapı artık pencerede en az 30 LONG ve 30 SHORT işlem ister; maliyet eki kabul edildi olarak yazıldı (kod zaten uyguluyordu).
+- VPS: N/A
+- istek: operator → forward adımının güçlendirilmesi ayrı tasarım ister

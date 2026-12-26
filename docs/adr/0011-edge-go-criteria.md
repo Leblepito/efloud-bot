@@ -34,7 +34,7 @@ A setup or edge change may place live orders only after it passes, in order:
 1. **Offline gate (the main gate)** — `python -m backtest.cli` on the live config
    (`docs/runbooks/backtest-gate.md`):
    - window ≥ 180 days × the 10 live symbols, n ≥ 100 closed trades per arm;
-   - **canonical cost** = the backtest config model: `backtest.commission_pct` and `backtest.funding_pct_per_8h`
+   - **canonical cost** (replaced by the amendment below) = the backtest config model: `backtest.commission_pct` and `backtest.funding_pct_per_8h`
      (`configs/config.phase2_1k.yaml:480-482`) plus the per-leg slippage in `backtest/slippage.py:6-10`; for a
      limit entry only the entry leg may be counted as maker;
    - IS **and** OOS NET average R > 0;
@@ -85,7 +85,9 @@ A setup or edge change may place live orders only after it passes, in order:
 - The shadow cost model (`engine/smc_v2/fvg_entry.py:25-27`) differs from the canonical one. Mitigation: forward
   NET R is recomputed with the canonical model before it is compared (GATED item Ö5).
 
-## Proposed amendment (2026-12-05, bt-06 — pending operator sign-off)
+## Amendment: canonical cost (2026-12-05, bt-06; accepted by the operator 2026-12-26)
+
+It replaces the **canonical cost** bullet of step 1.
 
 The canonical cost moves fully into the config `backtest:` block: `commission_pct` 0.07 per leg (operator-stated
 rate; observed taker 0.05 %), `funding_pct_per_8h` 0.01 charged per real 00/08/16 UTC stamp on the notional still

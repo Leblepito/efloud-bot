@@ -142,7 +142,7 @@ Maliyet: komisyon %<commission_pct>/bacak, funding %<funding_pct_per_8h>/8h damg
          %<result.json slippage> (backtest: bloğu; SL/TP varsayım); limit giriş varsayımı: <yok | yalnız giriş bacağı maker>
 Kollar: baz <n, NET ort R, PF> · aday <n, NET ort R, PF>   IS/OOS bölme: <kural>
 Denenen varyant sayısı (bu pencerede): <k>
-ADR-0011 (scripts/edge_gate.py): n≥100 [ ] · IS NET>0 [ ] · OOS NET>0 [ ] · OOS PF_R≥1.30 [ ] · sembol ≥%60 + [ ] · bazdan iyi [ ] · OOS gün-bootstrap LB>0 @0.05/k [ ]
+ADR-0011 (scripts/edge_gate.py): n≥100 [ ] · IS NET>0 [ ] · OOS NET>0 [ ] · OOS PF_R≥1.30 [ ] · sembol ≥%60 + [ ] · bazdan iyi [ ] · OOS gün-bootstrap LB>0 @0.05/k [ ] · LONG ve SHORT n≥30 [ ]
 Sonuç: GO (forward gölgeye geç) | NO-GO   Kayıt: docs/research/DECISIONS.md'ye yeni satır
 ```
 
@@ -167,7 +167,8 @@ Script ayrıca revizyondaki güvenceyi uygular (`docs/adr/0011-revision-proposal
 2026-12-26'da kabul etti): güne göre kümelenmiş bootstrap ile havuzlanmış OOS ortalama NET R'nin tek yönlü 0.05/k alt
 sınırı > 0 (k = denenen varyant sayısı). Bu kapıyı yalnız sıkılaştırır; `verdict_adr_as_written` ADR'nin ilk
 haliyle hükmü yalnız bilgi olarak verir. Her sonuç 0.05 ve 0.07 %/bacak komisyonla (ve kayıtlı oranıyla) yeniden fiyatlanır;
-GO için her oranda GO gerekir. LONG/SHORT n ve ortalama R bilgi olarak basılır (M13).
+GO için her oranda GO gerekir. Aday pencerede en az 30 LONG ve 30 SHORT işlem ister
+(`n_trades_per_direction`, M13; operatör 2026-12-26); yön başına ortalama R bilgi olarak basılır.
 
 Aynı revizyonda iki güvence daha vardır (2026-12-24, u2Algo-Trade'den): `oos_paired_baseline_lb` (aday − baz
 OOS ortalama NET R farkının, iki kol aynı hafta çekilişiyle puanlanarak bulunan 0.05/k alt sınırı > 0) ve

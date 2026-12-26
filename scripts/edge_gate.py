@@ -19,8 +19,9 @@ script fixes them, the same way every time:
 On top of the original ADR text (revision ``docs/adr/0011-revision-proposal-statistical-power.md``,
 accepted 2026-12-26) the verdict also requires the day-clustered bootstrap
 lower bound of pooled OOS mean NET R to be > 0 at one-sided level alpha / k
-(k = variants tried on this window, from the spec and the variant ledger). This
-only makes the gate stricter; ``verdict_adr_as_written`` shows the ADR-only result.
+(k = variants tried on this window, from the spec and the variant ledger), and at
+least 30 LONG and 30 SHORT candidate trades over the whole window.
+This only makes the gate stricter; ``verdict_adr_as_written`` shows the ADR-only result.
 
 Two more safeguards and the holdout lock come from the u2Algo-Trade gate (spec
 ``docs/superpowers/specs/2026-12-24-four-repo-synthesis-design.md``), also stricter-only:
@@ -78,6 +79,8 @@ FAMILY_ALPHA = 0.05
 BOOTSTRAP_SAMPLES = 10_000
 BOOTSTRAP_SEED = 20261205
 SENSITIVITY_COMMISSION_PCT = (0.05, 0.07)
+# Each direction needs its own sample (M13): one regime can fill a one-sided window.
+MIN_TRADES_PER_DIRECTION = 30
 # Nested subset cut: at most 5 % new in-sample trades and 1-29 baseline trades removed.
 SUBSET_MAX_NEW_SHARE = 0.05
 SUBSET_MIN_REMOVED = 30
@@ -217,7 +220,11 @@ def evaluate(candidate: list[dict], baseline: list[dict], *, oos_start, k: int,
     lb = day_bootstrap_lb(pd.DatetimeIndex(oos.opened), oos.r.to_numpy(), level, samples, seed)
     paired_lb = paired_week_bootstrap_lb(oos, b_oos, level, samples, seed)
     added, removed, is_cut = subset_cut(is_, b[b.opened < cut])
+    n_dir = min(int((c.direction == d).sum()) for d in ("LONG", "SHORT"))
     safeguards = {
+        "n_trades_per_direction": _crit(
+            n_dir, f">= {MIN_TRADES_PER_DIRECTION} LONG and SHORT each",
+            n_dir >= MIN_TRADES_PER_DIRECTION),
         "oos_day_bootstrap_lb": _crit(
             lb, f"> 0 (one-sided {level:.4g} = {alpha}/k, k={k}, day clusters)",
             lb is not None and lb > 0),
