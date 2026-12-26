@@ -1,7 +1,7 @@
 # ADR-0011: Edge GO criterion — offline NET-cost gate first, forward shadow as a sanity check, staged go-live
 
 **Date**: 2026-11-14
-**Status**: accepted (2026-11-14)
+**Status**: accepted (2026-11-14); step 1 amended 2026-12-26 by `docs/adr/0011-revision-proposal-statistical-power.md`
 **Deciders**: operator (approved decision K6 of the ECC revision spec), claude-code (proposal)
 
 > **Operatör notu (TR):** Bir setup/edge değişikliği canlı emre ancak bu ADR'deki üç adımı sırayla geçerse

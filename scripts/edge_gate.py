@@ -16,8 +16,8 @@ script fixes them, the same way every time:
 - "better than the baseline arm" = pooled OOS mean NET R strictly higher, on
   the same window (identical ``provenance.window`` in every result file).
 
-On top of the ADR text (proposal: ``docs/adr/0011-revision-proposal-statistical-power.md``,
-pending operator approval) the verdict also requires the day-clustered bootstrap
+On top of the original ADR text (revision ``docs/adr/0011-revision-proposal-statistical-power.md``,
+accepted 2026-12-26) the verdict also requires the day-clustered bootstrap
 lower bound of pooled OOS mean NET R to be > 0 at one-sided level alpha / k
 (k = variants tried on this window, from the spec and the variant ledger). This
 only makes the gate stricter; ``verdict_adr_as_written`` shows the ADR-only result.
@@ -73,7 +73,7 @@ MIN_TRADES_PER_ARM = 100
 MIN_OOS_PF_R = 1.30
 MIN_SYMBOL_POSITIVE_SHARE = 0.60
 
-# Proposed safeguard (H4 / M13): family-wise alpha split over k variants.
+# ADR-0011 revision, option B (H4 / M13): family-wise alpha split over k variants.
 FAMILY_ALPHA = 0.05
 BOOTSTRAP_SAMPLES = 10_000
 BOOTSTRAP_SEED = 20261205

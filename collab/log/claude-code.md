@@ -529,3 +529,9 @@
 - VPS: N/A
 - not: VPS'te bot değişmedi; yalnız gölge cron'u ve `efloud-shadow:20261226` etiketi eklendi (operatör).
 - istek: operator → 2026-12-27 00:10 UTC sonrası ilk cron koşusunu kontrol et
+
+## 2026-12-26 — ADR-0011 revizyonu kabul edildi
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: operatör revizyonu kabul etti; seçenek B (gün-bootstrap alt sınırı, 0.05/k) ve u2Algo-Trade güvenceleri artık kapı metni. Kapı hesabı değişmedi, yalnız metinler.
+- VPS: N/A
+- istek: operator → açık sorular (iki yönde asgari n, forward adımı) ve ADR-0011 maliyet eki
