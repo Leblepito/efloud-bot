@@ -1,8 +1,9 @@
 # ADR-0011 revision: gate computed in code, statistical power safeguards
 
 **Date**: 2026-12-05
-**Status**: accepted (2026-12-26) with Option B. It amends step 1 (offline gate) of
-`docs/adr/0011-edge-go-criteria.md`; the thresholds, the forward shadow and the staged go-live there are unchanged.
+**Status**: accepted (2026-12-26) with Option B. It amends step 1 (offline gate) and,
+with item 8, step 2 (forward shadow) of `docs/adr/0011-edge-go-criteria.md`; the thresholds and the staged go-live
+there are unchanged.
 **Deciders**: operator (approved 2026-12-26), claude-code (proposal; audit 2026-12-05 bt-08)
 
 > **Operatör notu (TR):** ADR-0011 kapısı artık elle değil `scripts/edge_gate.py` ile hesaplanıyor. Script ADR
@@ -10,7 +11,8 @@
 > tarihi, sembol pozitifliği R toplamıyla). Ayrıca iki güvence ekler: güne göre kümelenmiş bootstrap alt sınırı
 > (OOS ortalama NET R > 0, tek yönlü %5/k) ve denenen varyant sayısı k ile düzeltme. Bu güvenceler kapıyı yalnız
 > **sıkılaştırır**; script ADR'nin yazıldığı haliyle hükmü de ayrıca basar (`verdict_adr_as_written`).
-> Operatör 2026-12-26'da revizyonu kabul etti; seçenek B geçerlidir. Alttaki açık sorular karara bağlanmadı.
+> Operatör 2026-12-26'da revizyonu kabul etti; seçenek B geçerlidir. Açık kalan iki soru
+> (piyasa dönemi, gölge izleme) aynı gün karara bağlandı: madde 7 ve 8.
 
 ## Context
 
@@ -69,12 +71,16 @@ M12, M13; raw evidence `reports/audit-2026-12-05/`):
 6. **Both directions (M13; accepted 2026-12-26).** The candidate needs n ≥ 30 LONG and n ≥ 30 SHORT trades over the
    whole window. A strategy that trades one direction by design cannot pass; that needs its own operator decision.
 
-## Open questions for the operator (not decided by the acceptance)
-
-- **Regime (M13):** should GO also require a window spanning more than one regime? Not enforced now.
-- **Forward step (ADR-0011 step 2):** n ≥ 30 with NET > 0 is a coin flip at zero edge. A forward test against the
-  offline lower bound (forward mean NET R ≥ 0 at the offline LB's level) is a follow-up; the forward shadow code
-  is untouched by this proposal.
+7. **Market phase (M13; accepted 2026-12-26).** The candidate window needs at least 30 up days and 30 down days. A day
+   is up / down when the BTC/USDT daily close is more than 5 % above / below its close 30 days before. The spec names
+   the price file (`regime_prices`); results by phase are report only. The remedy is a longer window: every 270-day
+   window from 2020 to 2026 qualifies, and 77 % of the 180-day ones.
+8. **Forward step (ADR-0011 step 2; accepted 2026-12-26).** `scripts/forward_gate.py` gives one verdict on the first
+   100 trades opened after a registered start, with the same pass condition as before. A candidate with zero edge then
+   passes 16 % / 9 % of the time (k = 1 / 5), against 29 % / 23 % at n = 30; a true +0.3 R edge passes 72 % / 65 %,
+   against 63 % / 58 %. Correction: the "~50 %" in the Context above is NET > 0 alone, without the "half of the offline
+   average" condition. Design and alternatives for items 7 and 8:
+   `docs/superpowers/specs/2026-12-26-forward-and-regime-gate-design.md`.
 
 ## Consequences
 

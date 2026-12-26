@@ -1,0 +1,22 @@
+2019-11-01 00:00:00 2026-11-30 00:00:00 missing 0 dup 0
+30d ret >+5/<-5 share up 0.41 down 0.30
+  win 180 need 30 both ok 77%  win 180 need 45 both ok 42%
+  win 270 need 30 both ok 100%  win 270 need 45 both ok 90%
+  win 365 need 30 both ok 100%  win 365 need 45 both ok 100%
+   2025-06-13 2025-12-10 up 38 down 58 BTC -13%
+   2025-12-10 2026-06-08 up 45 down 56 BTC -31%
+   2026-06-08 2026-11-30 up 65 down 60 BTC -6%
+30d ret >+10/<-10 share up 0.31 down 0.20
+  win 180 need 30 both ok 28%  win 180 need 45 both ok 10%
+  win 270 need 30 both ok 67%  win 270 need 45 both ok 28%
+  win 365 need 30 both ok 96%  win 365 need 45 both ok 65%
+   2025-06-13 2025-12-10 up 20 down 35 BTC -13%
+   2025-12-10 2026-06-08 up 26 down 42 BTC -31%
+   2026-06-08 2026-11-30 up 33 down 46 BTC -6%
+SMA200 share up 0.60 down 0.40
+  win 180 need 30 both ok 53%  win 180 need 45 both ok 39%
+  win 270 need 30 both ok 78%  win 270 need 45 both ok 67%
+  win 365 need 30 both ok 94%  win 365 need 45 both ok 91%
+   2025-06-13 2025-12-10 up 139 down 42 BTC -13%
+   2025-12-10 2026-06-08 up 0 down 181 BTC -31%
+   2026-06-08 2026-11-30 up 85 down 91 BTC -6%

@@ -1,0 +1,8 @@
+1 n 30 look every trade to 30 29
+1 n 30 look every trade to 100 50
+1 n 100 look every trade to 100 16
+1 n 100 look every trade to 300 29
+5 n 30 look every trade to 30 23
+5 n 30 look every trade to 100 41
+5 n 100 look every trade to 100 10
+5 n 100 look every trade to 300 17

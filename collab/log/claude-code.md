@@ -547,3 +547,9 @@
 - ne yapıldı: operatör ikisini de kabul etti. Kapı artık pencerede en az 30 LONG ve 30 SHORT işlem ister; maliyet eki kabul edildi olarak yazıldı (kod zaten uyguluyordu).
 - VPS: N/A
 - istek: operator → forward adımının güçlendirilmesi ayrı tasarım ister
+
+## 2026-12-26 — Gölge izleme ve piyasa dönemi şartı tasarımı
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: tasarım yazıldı (`docs/superpowers/specs/2026-12-26-forward-and-regime-gate-design.md`); öneri: ilk 100 gölge işlem + tek hüküm, pencerede en az 30 yükseliş ve 30 düşüş günü. Operatör ikisini de kabul etti; `scripts/edge_gate.py` (`regime_prices`) ve yeni `scripts/forward_gate.py`'ye testleriyle kodlandı.
+- VPS: N/A
+- istek: —

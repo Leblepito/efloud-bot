@@ -19,8 +19,9 @@ script fixes them, the same way every time:
 On top of the original ADR text (revision ``docs/adr/0011-revision-proposal-statistical-power.md``,
 accepted 2026-12-26) the verdict also requires the day-clustered bootstrap
 lower bound of pooled OOS mean NET R to be > 0 at one-sided level alpha / k
-(k = variants tried on this window, from the spec and the variant ledger), and at
-least 30 LONG and 30 SHORT candidate trades over the whole window.
+(k = variants tried on this window, from the spec and the variant ledger), at
+least 30 LONG and 30 SHORT candidate trades over the whole window, and at least 30
+up days and 30 down days of BTC in it (spec ``regime_prices``: CSV ``date,close``).
 This only makes the gate stricter; ``verdict_adr_as_written`` shows the ADR-only result.
 
 Two more safeguards and the holdout lock come from the u2Algo-Trade gate (spec
@@ -38,7 +39,8 @@ its recorded rate); the verdict is GO only if it is GO at every rate.
 
 Input errors (exit 3, fail-closed): gross or funding-less runs; commission, funding
 or slippage differing between any two result files; a symbol in two result files
-of one arm (double count); a trade with no R or no entry time.
+of one arm (double count); a trade with no R or no entry time; a missing or unusable
+BTC day in ``regime_prices``.
 
 Exit codes: 0 GO, 1 NO-GO, 3 usage / input error.
 
@@ -49,6 +51,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import sys
 from pathlib import Path
@@ -81,6 +85,10 @@ BOOTSTRAP_SEED = 20261205
 SENSITIVITY_COMMISSION_PCT = (0.05, 0.07)
 # Each direction needs its own sample (M13): one regime can fill a one-sided window.
 MIN_TRADES_PER_DIRECTION = 30
+# Market phase of a UTC day: BTC close against its close 30 days before (spec 2026-12-26).
+PHASE_LOOKBACK_DAYS = 30
+PHASE_MOVE = 0.05
+MIN_DAYS_PER_PHASE = 30
 # Nested subset cut: at most 5 % new in-sample trades and 1-29 baseline trades removed.
 SUBSET_MAX_NEW_SHARE = 0.05
 SUBSET_MIN_REMOVED = 30
@@ -259,7 +267,7 @@ def evaluate(candidate: list[dict], baseline: list[dict], *, oos_start, k: int,
 # ------------------------------------------------------- spec, ledger, results
 
 def _validate_spec(spec: dict) -> dict:
-    for key in ("family", "oos_start", "variants_tried"):
+    for key in ("family", "oos_start", "variants_tried", "regime_prices"):
         if spec.get(key) in (None, ""):
             raise GateError(f"spec needs '{key}' (pre-registered before the runs)")
     try:
@@ -327,6 +335,40 @@ def _window(res: dict) -> tuple[str, str]:
         raise GateError("result has no provenance.window (run with backtest.cli --end)") from e
 
 
+def day_phases(path, start: str, end: str) -> tuple[pd.Series, str]:
+    """("up" / "down" / "flat" for every UTC day of the window, SHA-256 of the file)."""
+    raw = Path(path).read_bytes()
+    try:
+        prices = pd.read_csv(io.BytesIO(raw))
+        close = pd.Series(pd.to_numeric(prices["close"]).to_numpy(float),
+                          index=pd.to_datetime(prices["date"], format="%Y-%m-%d"))
+    except (KeyError, ValueError) as e:
+        raise GateError(f"{path}: needs the columns date (YYYY-MM-DD) and close: {e}") from e
+    if close.index.has_duplicates:
+        raise GateError(f"{path}: a date is listed twice")
+    last = (pd.Timestamp(end) - pd.Timedelta(1, "ns")).normalize()    # the end is exclusive
+    days = pd.date_range(pd.Timestamp(start).normalize(), last)
+    back = pd.Timedelta(days=PHASE_LOOKBACK_DAYS)
+    needed = close.reindex(pd.date_range(days[0] - back, last))
+    bad = needed.index[~(np.isfinite(needed) & (needed > 0))]
+    if len(bad):
+        raise GateError(f"{path}: {len(bad)} BTC days missing or not a price, first {bad[0].date()}")
+    # rounded: 105 against 100 is exactly 5 %, not a float hair above it
+    move = np.round(needed[days].to_numpy() / needed[days - back].to_numpy() - 1, 9)
+    phase = np.select([move > PHASE_MOVE, move < -PHASE_MOVE], ["up", "down"], "flat")
+    return pd.Series(phase, index=days), hashlib.sha256(raw).hexdigest()
+
+
+def market_phase(trades: list[dict], phases: pd.Series, sha256: str) -> dict:
+    """Day counts (the requirement) and candidate trades by phase of the entry day (report only)."""
+    c = _frame(trades)
+    of_trade = c.opened.dt.normalize().map(phases)
+    return {"up_days": int((phases == "up").sum()), "down_days": int((phases == "down").sum()),
+            "flat_days": int((phases == "flat").sum()), "prices_sha256": sha256,
+            "by_phase": {p: {"n": int(len(g)), "mean_net_r": float(g.r.mean())}
+                         for p, g in c.groupby(of_trade)}}
+
+
 def recost(trades: list[dict], recorded_pct: float, pct: float) -> list[dict]:
     """Re-price commission from ``recorded_pct`` to ``pct`` %/leg with the
     ``backtest.metrics.apply_commission_costs`` formula: rate * size * (entry + exit)."""
@@ -386,11 +428,18 @@ def run_gate(spec: dict, candidate: list[dict], baseline: list[dict], *,
     k = max(variant_count(spec), openings)
     c_trades = [t for r in candidate for t in r.get("trades", [])]
     b_trades = [t for r in baseline for t in r.get("trades", [])]
+    phase = market_phase(c_trades, *day_phases(spec["regime_prices"], *cand_windows[0]))
+    phase_days = min(phase["up_days"], phase["down_days"])
     by_rate = []
     for pct in sorted({recorded, *SENSITIVITY_COMMISSION_PCT}):
         res = evaluate(recost(c_trades, recorded, pct), recost(b_trades, recorded, pct),
                        oos_start=spec["oos_start"], k=k, window_days=window_days,
                        same_window=len(set(windows)) == 1, samples=samples, seed=seed)
+        crit = _crit(phase_days, f">= {MIN_DAYS_PER_PHASE} BTC up days and down days each",
+                     phase_days >= MIN_DAYS_PER_PHASE)
+        res["safeguards"]["market_phase_days"] = crit
+        if not crit["passed"]:
+            res["verdict"] = "NO-GO"
         by_rate.append({"commission_pct": pct, **res})
     gits = [(r.get("provenance") or {}).get("git") or {} for r in results]
     shas = sorted({str(g.get("sha")) + ("+dirty" if g.get("dirty") else "") for g in gits})
@@ -401,7 +450,7 @@ def run_gate(spec: dict, candidate: list[dict], baseline: list[dict], *,
         "family": spec["family"], "oos_start": str(pd.Timestamp(spec["oos_start"])),
         "registered_at": spec.get("registered_at"), "k": k,
         "holdout_openings": openings,
-        "windows": sorted(set(windows)), "git_sha": shas,
+        "windows": sorted(set(windows)), "git_sha": shas, "market_phase": phase,
         "cost": {"recorded_commission_pct": recorded,
                  "funding_pct_per_8h": sorted({r.get("funding_pct_per_8h") for r in results},
                                               key=str),
@@ -425,6 +474,11 @@ def format_report(out: dict) -> str:
              f"windows={out['windows']}  git={out['git_sha']}",
              f"cost: recorded commission {out['cost']['recorded_commission_pct']}%/leg, "
              f"funding {out['cost']['funding_pct_per_8h']}%/8h, slippage {out['cost']['slippage']}"]
+    p = out["market_phase"]
+    by_phase = " ".join(f"{name}:n={v['n']},R={v['mean_net_r']:.4f}" for name, v in p["by_phase"].items())
+    lines.append(f"market_phase (BTC {PHASE_LOOKBACK_DAYS}d move beyond {PHASE_MOVE:.0%}): "
+                 f"up={p['up_days']}d down={p['down_days']}d flat={p['flat_days']}d  {by_phase}  "
+                 f"prices_sha256={p['prices_sha256'][:12]}")
     for res in out["by_commission"]:
         lines.append(f"-- commission {res['commission_pct']}%/leg: {res['verdict']} "
                      f"(ADR as written: {res['verdict_adr_as_written']})")

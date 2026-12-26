@@ -834,13 +834,14 @@ Other operator/analysis scripts
 Paths: `scripts/`
 Downstream consumers: smc-v2
 Regression acceptance command: `python scripts/regression_ledger.py run scripts-misc`
-Mapped tests: 15
+Mapped tests: 16
 
 <details><summary>test files</summary>
 
 - `backend/tests/test_bigquery_archive.py`
 - `backend/tests/test_report_doctrine_engine_gap.py`
 - `tests/backtest/test_edge_gate.py`
+- `tests/backtest/test_forward_gate.py`
 - `tests/backtest/test_live_parity.py`
 - `tests/ci/test_canary.py`
 - `tests/collab/test_collab_layout.py`

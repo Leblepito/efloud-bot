@@ -35,6 +35,7 @@ efloud-bot, u2Algo-Trade, u2Algo ve smc-engine incelenir; her birinin iyi yanı 
 - 2026-12-26 claude-code: PR 374 merge edildi; operatör ADR-0011 revizyonunu kabul etti (seçenek B).
 - 2026-12-26 claude-code: operatör kalan analiz sonuçlarının entegrasyonunu istedi; iki kilit (varsayılan kapalı) ve yoğunlaşma raporu eklendi (spec §9).
 - 2026-12-26 claude-code: PR 402 merge edildi; operatör yön şartını (en az 30 LONG + 30 SHORT) ve ADR-0011 maliyet ekini kabul etti.
+- 2026-12-26 claude-code: PR 403 merge edildi; gölge izleme ve piyasa dönemi şartının tasarımı yazıldı; operatör iki öneriyi kabul etti, `edge_gate.py` ve `forward_gate.py`'ye kodlandı.
 
 ## Review
 <!-- reviewer buraya yazar: VERDICT: APPROVE | CHANGES | REJECT + gerekçe -->
