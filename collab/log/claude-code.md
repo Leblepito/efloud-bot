@@ -535,3 +535,9 @@
 - ne yapıldı: operatör revizyonu kabul etti; seçenek B (gün-bootstrap alt sınırı, 0.05/k) ve u2Algo-Trade güvenceleri artık kapı metni. Kapı hesabı değişmedi, yalnız metinler.
 - VPS: N/A
 - istek: operator → açık sorular (iki yönde asgari n, forward adımı) ve ADR-0011 maliyet eki
+
+## 2026-12-26 — Dört repo analizinin kalan parçaları
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: smc-engine'den iki kilit (uzun kayıp serisi, tanınmayan borsa pozisyonu; varsayılan kapalı) ve u2Algo-Trade'den yoğunlaşma raporu eklendi. Canlı config değişmedi.
+- VPS: N/A
+- istek: operator → PR review

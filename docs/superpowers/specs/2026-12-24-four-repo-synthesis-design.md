@@ -36,7 +36,7 @@ emir yolu ile guard'ları taşıyan repodur.
 
 `KillSwitch`'in iki davranışı efloud-bot'ta yoktur: ardışık kayıpta elle sıfırlanana kadar kilit (burada 120 dk
 duraklama) ve reconcile uyumsuzluğunda kilit (burada orphan için log + koruma SL'i). Mutlak bakiye tabanı kodda var,
-canlı config'te kapalı (0). Bunlar guard değişikliğidir; bu PR'da yapılmaz, ADR-0003 yolundan ayrıca değerlendirilir.
+canlı config'te kapalı (0). 2026-12-26'da varsayılan kapalı olarak eklendi (§9).
 
 u2Algo-Trade'den Dilim 2 ön kaydına yazılacak üç kural (kod değil, süreç):
 
@@ -121,3 +121,28 @@ Dilim 2 kalırsa sonuç "bu sinyalle bot işletilmez"dir; motor ve guard'lar bir
    oturuma kadar" yeniden açıldı. Aynı günün düzeltilmiş ölçümü NO-GO. Öneri: yeniden durdurmak (runbook §6).
 2. ~~**Dilim 2** başlasın mı?~~ Koştu ve 2026-12-24'te kapandı: `docs/research/2026-12-24-portfolio-trend-is-result.md`.
 3. ~~ADR-0011 revizyonu (bu güvenceler dahil) kabul edilsin mi?~~ Operatör 2026-12-26'da kabul etti (seçenek B).
+
+## 9. Kalan parçaların entegrasyonu (2026-12-26)
+
+Operatör kararı: dört repo analizinin sonucu `efloud-bot` içine alınır, geliştirme yalnız burada yapılır.
+
+| Kaynak | Eklenen | Davranış |
+|---|---|---|
+| smc-engine `KillSwitch` | `safety.consecutive_loss_halt_limit` | Son 7 günde bu kadar ardışık kayıp yeni girişleri kilitler. 120 dk'lık duraklama aynen kalır ve seriyi sıfırlamaz; seriyi yalnız onaylı kayıpsız işlem ya da elle sıfırlama bitirir |
+| smc-engine `ReconcileLoop` | `safety.halt_on_unknown_position` | Botun tanımadığı borsa pozisyonu art arda iki reconcile'da görülürse yeni girişler kilitlenir. Açık pozisyonlara ve orphan korumasına dokunmaz |
+| u2Algo-Trade yoğunlaşma kuralı | `info.oos_concentration` (`scripts/edge_gate.py`) | En iyi 2 sembol ve en iyi ay çıkarılınca kalan OOS ortalama NET R; yalnız rapor |
+
+İki kilit **varsayılan kapalıdır** ve canlı config'te yoktur; `configs/risk_profile.new_bot.yaml` açar (10 kayıp / açık).
+Kilit `POST /breaker/reset` ile kalkar; tanınmayan pozisyon hâlâ duruyorsa sonraki reconcile yeniden kilitler.
+
+smc-engine'den farklar ve nedeni:
+
+- Orada 3 kayıp kilitler. %35 kazanan bir stratejide 3 kayıplık seri sıradandır; 10 kayıplık seri ortalama ≈ 210 işlemde bir gelir.
+- Orada her uyumsuzluk ilk görüşte kilitler. Burada borsada TP/SL ile kapanan pozisyon ve eksik koruma emri zaten otomatik
+  işlenir; ilk görüşte kilit, henüz kayda geçmemiş girişi yanlış alarm sayardı.
+
+Sınırlar: 7 günden eski kayıplar sayılmaz (az işlem açan stratejide kilit geç gelir); tanınmayan pozisyon sembol
+bazında bulunur, yani bilinen sembolde elle artırılmış miktar ya da ters yön görülmez (`reconcile()`'ın eski sınırı).
+
+Bundan sonra taşınacak kod kalmadı: kalan maddeler (§3) ölçümde kaybeden stratejiler ya da burada zaten olan işlevlerdir.
+Yoğunlaşmayı kapıda **şart** yapmak ADR-0011 değişikliğidir ve operatör kararı ister.

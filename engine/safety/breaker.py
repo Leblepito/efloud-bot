@@ -92,13 +92,16 @@ class CircuitBreaker:
                  starting_balance: float = None,
                  emergency_balance_threshold: float = None,
                  reserve_balance: float = 0.0,
-                 drawdown_half_size_pct: float = None):
+                 drawdown_half_size_pct: float = None,
+                 consecutive_loss_halt_limit: int = None):
         """
         emergency_balance_threshold: Mutlak USDT cinsinden — bakiye bunun altına düşerse HALT
                                       (daily/weekly yüzde limitlerine ek olarak)
         reserve_balance: Her zaman dokunulmayacak rezerv (yeni pozisyon açma engelleyici)
         drawdown_half_size_pct: bakiye tüm zamanların tepesinden bu % kadar düşünce yeni
                                  giriş boyutu yarıya iner (entry_size_factor). None / 0 = kapalı
+        consecutive_loss_halt_limit: son 7 günde bu kadar ardışık kayıp → HALT (manual_reset ister).
+                                 Kısa duraklamalar seriyi sıfırlamaz. None / 0 = kapalı
         """
         is_dev = os.environ.get("ENV", "dev") == "dev"
         if starting_balance is None:
@@ -112,6 +115,11 @@ class CircuitBreaker:
         if pct is not None and (type(pct) not in (int, float) or not 0 <= pct < 100):
             raise ValueError(f"drawdown_half_size_pct must be in [0, 100), got {pct!r}")
         self.drawdown_half_size_pct = pct
+
+        halt_limit = consecutive_loss_halt_limit
+        if halt_limit is not None and (type(halt_limit) is not int or halt_limit < 0):
+            raise ValueError(f"consecutive_loss_halt_limit must be a whole number >= 0, got {halt_limit!r}")
+        self.consec_halt_limit = halt_limit
 
         self.daily_limit = daily_loss_pct_limit
         self.weekly_limit = weekly_drawdown_pct_limit
@@ -206,6 +214,7 @@ class CircuitBreaker:
                 log.info(f"Winning trade — consecutive loss counter reset "
                          f"(was {self.consecutive_losses})")
             self.consecutive_losses = 0
+        self._halt_on_streak()
 
     @_locked
     def record_trade_correction(self, old_pnl: float, new_pnl: float,
@@ -283,6 +292,7 @@ class CircuitBreaker:
                 f"consecutive losses {self.consecutive_losses}→{recomputed}"
             )
         self.consecutive_losses = recomputed
+        self._halt_on_streak()
 
     @_locked
     def check(self, now: Optional[datetime] = None) -> BreakerStatus:
@@ -318,6 +328,11 @@ class CircuitBreaker:
         self._cleanup_old_trades(now)
 
         # Eğer zaten HALTED → manual reset bekler
+        if self.status.state == BreakerState.HALTED:
+            return self.status
+
+        # Long losing streak: also checked during a pause, so before TRIPPED.
+        self._halt_on_streak()
         if self.status.state == BreakerState.HALTED:
             return self.status
 
@@ -391,6 +406,28 @@ class CircuitBreaker:
         )
         return self.status
 
+    def _halt_on_streak(self) -> None:
+        """HALT at consecutive_loss_halt_limit. Also called as each close is booked:
+        several closes between two checks could end with a win that hides the streak."""
+        if not self.consec_halt_limit or self.status.state == BreakerState.HALTED:
+            return
+        streak = self._loss_streak()
+        if streak >= self.consec_halt_limit:
+            self._halt(f"{streak} losses in a row (limit {self.consec_halt_limit})")
+
+    def _loss_streak(self) -> int:
+        """Losses in a row in the 7-day ledger, not cut by a pause as
+        `consecutive_losses` is. Only a confirmed non-loss or a manual reset ends it."""
+        streak = 0
+        for trade in reversed(self.trades_this_week):
+            if trade.get("reset_done"):
+                break
+            if trade["pnl"] < 0:
+                streak += 1
+            elif trade.get("confirmed", True):
+                break
+        return streak
+
     def _end_streak(self) -> None:
         """Zero the loss counter, also for later corrections of these trades."""
         self.consecutive_losses = 0
@@ -421,6 +458,8 @@ class CircuitBreaker:
         log.info(f"🔧 Breaker manually reset: {reason}")
         self.status = BreakerStatus(BreakerState.OPEN)
         self._end_streak()
+        for trade in self.trades_this_week:
+            trade["reset_done"] = True
         # Drawdown reset: peak'i current ile eşitle ki yeniden HALT olmasın
         self.peak_balance = self.current_balance
         self.peak_set_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -458,7 +497,8 @@ class CircuitBreaker:
                 {"ts": _naive_utc(t["ts"]).isoformat(), "pnl": float(t["pnl"]),
                  "trade_id": t.get("trade_id"),
                  "confirmed": t.get("confirmed", True),
-                 "streak_done": t.get("streak_done", False)}
+                 "streak_done": t.get("streak_done", False),
+                 "reset_done": t.get("reset_done", False)}
                 for t in self.trades_this_week if t.get("pnl") is not None
             ],
         }
@@ -528,7 +568,8 @@ class CircuitBreaker:
                                "trade_id": t.get("trade_id"),
                                # Older files lack it: a saved 0 may be an unposted PnL.
                                "confirmed": t.get("confirmed", pnl != 0) is not False,
-                               "streak_done": t.get("streak_done", False) is True})
+                               "streak_done": t.get("streak_done", False) is True,
+                               "reset_done": t.get("reset_done", False) is True})
             except Exception as e:  # any type: see "Must not raise" above
                 log.warning(f"Skipped unreadable breaker trade in persisted state: {e!r}")
         # Same dict objects in both lists, as in record_trade: a correction in

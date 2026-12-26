@@ -108,7 +108,7 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer). Grid raporunda §5'
   (`backtest/intrabar.py:resolve_exits`) verir; TP1 ve TP2'yi aynı barda geçen bar ikisini de o barda doldurur
   (SL de dokunduysa yalnız SL). **Modelleme varsayımı (iyimser sapma):** canlıda reconcile her
   `operation.check_interval_sec` = 30 sn'de koşar (`configs/config.phase2_1k.yaml:314`; `backend/bot_runner.py`
-  `_run_loop` → `OrderManager.reconcile` → `_move_sl_to_breakeven`, `exchange/__init__.py:2099`), yani break-even
+  `_run_loop` → `OrderManager.reconcile` → `_move_sl_to_breakeven`, `exchange/__init__.py:2109`), yani break-even
   stop TP1 barının İÇİNDE bekliyor olabilir. TP1'i dolduran, girişe geri dönüp sonra TP2'ye ulaşan bar canlıda
   kalanı break-even'da kapatır; backtest TP2'yi doldurur. OHLC ikisinin sırasını veremez: orijinal stop'a
   dokunmadan TP1+TP2'yi geçen barda TP2'nin break-even'a dönüşten ÖNCE dolduğu varsayılır; barın low'u (LONG) /
@@ -172,7 +172,8 @@ GO için her oranda GO gerekir. LONG/SHORT n ve ortalama R bilgi olarak basılı
 Aynı revizyonda iki güvence daha vardır (2026-12-24, u2Algo-Trade'den): `oos_paired_baseline_lb` (aday − baz
 OOS ortalama NET R farkının, iki kol aynı hafta çekilişiyle puanlanarak bulunan 0.05/k alt sınırı > 0) ve
 `not_small_subset_cut` (baz eksi 1–29 IS işlemi olan, en çok %5 yeni işlem içeren aday geçmez). `info.oos_by_month`
-OOS'u aylara böler (yalnız rapor).
+OOS'u aylara böler, `info.oos_concentration` en iyi 2 sembol ve en iyi ay çıkarılınca kalan OOS ortalama NET R'yi verir (ikisi de yalnız
+rapor; ≤ 0 ise kazanç onlara dayanıyor).
 
 **Spec (koşulardan ÖNCE commit'lenir):**
 

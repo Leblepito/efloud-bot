@@ -579,6 +579,9 @@ class OrderManager:
         # () -> bool, asked right before an entry order. Set by SafeOrchestrator;
         # BotRunner.stop() replaces it.
         self.entry_halted = None
+        # (symbols) -> None, called by each reconcile() with the exchange positions
+        # the bot does not track. Set by SafeOrchestrator when the lock is on.
+        self.on_unknown_positions = None
         self.kill_entry_wait_sec = 10.0
         self.closed_positions: List[Position] = []  # son kapanan pozisyon history (DB'ye yazılır)
         # M4: per-sweep (trade_id, old_pnl, new_pnl) tuples produced by
@@ -1819,8 +1822,15 @@ class OrderManager:
         # parameters, or accept it. See 2026-05-09 LTC/ADA orphan incident: bot
         # had only 3 of 5 exchange positions in state; manual `state_aggressive/
         # order_manager_positions.json` injection was needed.
+        # Read before the snapshot: an entry is tracked before it stops being in flight.
+        entry_running = self.entry_running
         local_symbols = {p.symbol for p in self._positions_snapshot()}
         orphan_symbols = bn_open_symbols - local_symbols
+        if self.on_unknown_positions is not None and not entry_running:
+            try:
+                self.on_unknown_positions(orphan_symbols)
+            except Exception as e:
+                log.error(f"Unknown-position lock failed: {e}", exc_info=True)
         detected_orphans: list = []
         if orphan_symbols:
             for orphan in sorted(orphan_symbols):

@@ -108,7 +108,7 @@ Exchange adapters (Binance/CCXT, MT5, OANDA, WS klines)
 Paths: `exchange/`
 Downstream consumers: backend-api, backtest, data, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run exchange`
-Mapped tests: 56
+Mapped tests: 57
 
 <details><summary>test files</summary>
 
@@ -166,6 +166,7 @@ Mapped tests: 56
 - `tests/test_exchange_precision.py`
 - `tests/test_persist_crash_safety.py`
 - `tests/test_reconcile_algo_fetch_guard.py`
+- `tests/test_safety_locks.py`
 - `tests/test_sentinel_sl_close.py`
 - `tests/test_single_target_partial_fill.py`
 
@@ -315,7 +316,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 54
+Mapped tests: 55
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -372,6 +373,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_rate_limiter_guard.py`
 - `tests/test_runtime_state.py`
 - `tests/test_runtime_state_persistence.py`
+- `tests/test_safety_locks.py`
 - `tests/test_single_target_partial_fill.py`
 - `tests/test_two_target_close_reported.py`
 
@@ -411,7 +413,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 112
+Mapped tests: 113
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -522,6 +524,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_r13_structured_emits.py`
 - `tests/test_real_atr_bt22.py`
 - `tests/test_safe_orchestrator_lease.py`
+- `tests/test_safety_locks.py`
 - `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
@@ -972,7 +975,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 66
+Mapped tests: 67
 
 <details><summary>test files</summary>
 
@@ -1038,6 +1041,7 @@ Mapped tests: 66
 - `tests/test_max_hold_force_close.py`
 - `tests/test_pine_lab_parity.py`
 - `tests/test_portfolio_risk_rules.py`
+- `tests/test_safety_locks.py`
 - `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_structure_validation_flag.py`

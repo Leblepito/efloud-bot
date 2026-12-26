@@ -214,7 +214,8 @@ def test_profile_is_never_looser_than_the_live_bot_and_switches_the_rules_on():
     new = yaml.safe_load(open(PROFILE, encoding="utf-8"))
     assert new == {
         "risk": {"position_size_calculation": "legacy", "risk_per_trade_pct": 0.25, "max_open_positions": 3},
-        "safety": {"daily_loss_limit_pct": 6.0, "max_same_direction": 2, "drawdown_half_size_pct": 15},
+        "safety": {"daily_loss_limit_pct": 6.0, "max_same_direction": 2, "drawdown_half_size_pct": 15,
+                   "consecutive_loss_halt_limit": 10, "halt_on_unknown_position": True},
     }
     assert new["risk"]["risk_per_trade_pct"] <= live["risk"]["risk_per_trade_pct"]
     assert new["risk"]["max_open_positions"] <= live["risk"]["max_open_positions"]
@@ -232,5 +233,6 @@ def test_profile_reaches_the_guards_and_sizes_by_stop_distance(tmp_path, monkeyp
     orch.config["risk"].update(new["risk"])
     assert orch.pos_guard.max_same_direction == 2
     assert orch.breaker.daily_limit == 6.0
+    assert orch.breaker.consec_halt_limit == 10
     pos = v1_entry(orch, monkeypatch)
     assert pos.remaining_size * 6.0 == pytest.approx(1000 * 0.0025, rel=1e-3)

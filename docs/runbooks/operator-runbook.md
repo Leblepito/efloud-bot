@@ -23,12 +23,12 @@ sayıldığı → `collab/STATUS.md`.
 **Algoritma (V1):** SMC v2 pullback + teyit, **LuxAlgo modu** (`configs/config.phase2_1k.yaml:187-188`,
 `engine/smc_v2/luxalgo.py`): HTF lux swing bias → CHoCH/BOS kırılımı → kırılımın OB'sine geri
 çekilme → entry-TF engulfing teyidi (`require_confirmation` default `true`,
-`engine/safe_orchestrator.py:2125`) → **MARKET** emir (`exchange/__init__.py:1541-1543`);
+`engine/safe_orchestrator.py:2145`) → **MARKET** emir (`exchange/__init__.py:1544-1546`);
 SL = OB ucu + `calc_sl` ATR bandı. Ayrıntı: `CONTEXT.md`.
 
 - **v1 sinyal yolu susturulur:** v2'nin sahiplendiği sembollerde (`smc_v2_symbols`,
   `configs/config.phase2_1k.yaml:93`) v1 girişleri `_v2_entry_active()` ile kesilir
-  (`engine/safe_orchestrator.py:1492-1499`, log: `v1 signal suppressed`).
+  (`engine/safe_orchestrator.py:1512-1519`, log: `v1 signal suppressed`).
 - **K1 (yeni giriş pause):** prosedür §6; güncel durum: `collab/STATUS.md` K1 satırı.
 
 **Hedef:** Forex (MT5/OANDA) pluggable exchange adapter.
@@ -286,10 +286,10 @@ asyncio.run(main())
 
 | Koşul (config `safety:`) | Durum | Geri dönüş | Kaynak |
 |---|---|---|---|
-| Günlük kayıp ≥ `daily_loss_limit_pct` (`config:371`) | TRIPPED | ertesi gün 00:00 UTC otomatik OPEN | `engine/safety/breaker.py:343-359` |
-| Ardışık kayıp ≥ `consecutive_loss_limit` (`config:373`) | TRIPPED | `consecutive_pause_min` (`config:374`) sonra otomatik OPEN | `engine/safety/breaker.py:373-380` |
-| Haftalık DD ≥ `weekly_drawdown_limit_pct` (`config:372`; tepe 7 günde yeniden tabanlanır) | HALTED | manuel reset | `engine/safety/breaker.py:361-371` |
-| Bakiye < `emergency_balance_threshold` | HALTED | manuel reset | `engine/safety/breaker.py:336-341` — eşik 0 → fiilen kapalı (`config:424`) |
+| Günlük kayıp ≥ `daily_loss_limit_pct` (`config:371`) | TRIPPED | ertesi gün 00:00 UTC otomatik OPEN | `engine/safety/breaker.py:358-374` |
+| Ardışık kayıp ≥ `consecutive_loss_limit` (`config:373`) | TRIPPED | `consecutive_pause_min` (`config:374`) sonra otomatik OPEN | `engine/safety/breaker.py:388-395` |
+| Haftalık DD ≥ `weekly_drawdown_limit_pct` (`config:372`; tepe 7 günde yeniden tabanlanır) | HALTED | manuel reset | `engine/safety/breaker.py:376-386` |
+| Bakiye < `emergency_balance_threshold` | HALTED | manuel reset | `engine/safety/breaker.py:351-356` — eşik 0 → fiilen kapalı (`config:424`) |
 
 (`config` = `configs/config.phase2_1k.yaml`.) HALTED'da healthz `200 {"status":"suspended","failures":["breaker_halted"]}`
 döner; **restart çözmez**, autoheal bilerek dokunmaz.
@@ -409,12 +409,12 @@ Değerler burada kopyalanmaz — satıra bak (etkili/inert ayrımı: `CONTEXT.md
 | `smc_v2.po3_gate` | `:131` | manipülasyon fazında giriş blokajı |
 | `smc_v2.max_zone_overshoot_atr` | `:168` | bölge aşım toleransı |
 | `smc_v2.luxalgo.enabled` | `:188` | LuxAlgo modu; `false` = efloud triggers yolu |
-| `smc_v2.require_confirmation` | — | config'te yok → default `true` (`engine/safe_orchestrator.py:2125`) |
+| `smc_v2.require_confirmation` | — | config'te yok → default `true` (`engine/safe_orchestrator.py:2145`) |
 | `risk.min_confluence` | `:282` | v1 confluence eşiği (lux içi ayrı: `:205`) |
 | `risk.fixed_position_usdt` / `exchange.leverage` | `:299` / `:71` | marjin × kaldıraç = notional |
 | `operation.dry_run` | `:312` | `false` = gerçek emir |
 | `safety.daily_loss_limit_pct` / `weekly_drawdown_limit_pct` | `:371` / `:372` | TRIP / HALT (§8) |
-| `safety.allow_volatile_entries` | `:385` | yalnız v1 yolu; v2 emir yolunda rejim kapısı yok (`engine/safe_orchestrator.py:1205`) |
+| `safety.allow_volatile_entries` | `:385` | yalnız v1 yolu; v2 emir yolunda rejim kapısı yok (`engine/safe_orchestrator.py:1225`) |
 | `safety.emergency_balance_threshold` | `:424` | 0 = kapalı (operatör kararı) |
 | `safety.pause_new_entries` | `:458` | env `EFLOUD_PAUSE_NEW_ENTRIES` önceliklidir (§6) |
 
@@ -450,7 +450,7 @@ Döndürme: `bash deploy/rotate-credentials.sh` — ⚠️ V1 + V2 + V3 (+ panel
 (§7), (2) bot başlatıldı mı? (healthz `trading_not_started` → §5), (3) v2 setup adayı var mı?
 (`docker exec efloud-bot cat /app/state_1k/setup_candidates.json`), (4) HTF bias uyumu
 (kırılım bias yönünde mi?). Not: v2 emir yolunda rejim (VOLATILE) kapısı uygulanmaz
-(`engine/safe_orchestrator.py:1205`).
+(`engine/safe_orchestrator.py:1225`).
 
 **Bot neden tek yönde (ör. yalnız LONG) giriyor?** HTF bias filtresi — kırılım yalnız HTF bias ile
 aynı yöndeyse kabul edilir. SMC doktrini; bias dönünce ters yön otomatik gelir.

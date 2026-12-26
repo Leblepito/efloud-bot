@@ -285,6 +285,7 @@ class SafeOrchestrator:
             emergency_balance_threshold=safety.get("emergency_balance_threshold", None),
             reserve_balance=safety.get("reserve_balance", 0.0),
             drawdown_half_size_pct=safety.get("drawdown_half_size_pct"),
+            consecutive_loss_halt_limit=safety.get("consecutive_loss_halt_limit"),
         )
         pause_config = load_pause_config(safety)
         self.pos_guard = PositionGuard(
@@ -309,6 +310,12 @@ class SafeOrchestrator:
         if self.order_manager is not None:
             self.order_manager.entry_halted = (
                 lambda: self.breaker.status.state is BreakerState.HALTED)
+        halt_unknown = safety.get("halt_on_unknown_position", False)
+        if not isinstance(halt_unknown, bool):
+            raise ValueError(f"halt_on_unknown_position must be true or false, got {halt_unknown!r}")
+        self._unknown_positions: set = set()
+        if halt_unknown and self.order_manager is not None:
+            self.order_manager.on_unknown_positions = self._halt_on_unknown_positions
         self.store = StateStore(state_dir)
 
         # Signal deduplication cache — {(symbol, direction, entry): timestamp}
@@ -566,6 +573,19 @@ class SafeOrchestrator:
             return (size * entry) / float(balance) * 100.0
         except Exception:
             return 0.0
+
+    def _halt_on_unknown_positions(self, symbols: set) -> None:
+        """safety.halt_on_unknown_position: stop new entries when two reconciles in a row
+        see an exchange position the bot does not track. Open positions are not touched."""
+        confirmed = self._unknown_positions & symbols
+        self._unknown_positions = set(symbols)
+        if not confirmed:
+            return
+        with self.breaker.lock:
+            if self.breaker.status.state is BreakerState.HALTED:
+                return
+            self.breaker._halt(f"Unknown exchange position: {', '.join(sorted(confirmed))}")
+            self._persist_state()
 
     def _persist_state(self):
         """State'i diske yaz."""
