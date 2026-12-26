@@ -39,6 +39,25 @@ START = pd.Timestamp("2026-01-01")
 END = pd.Timestamp("2026-06-30")          # 180 days
 CUT = "2026-05-01"
 SYMS = [f"S{i}/USDT" for i in range(10)]
+SPEC = {"family": "F", "oos_start": CUT, "variants_tried": 1}   # regime_prices: see btc_prices
+
+
+def _write_prices(path, close, start="2025-11-01"):
+    """BTC daily close CSV; ``close`` maps a day number to a price."""
+    days = pd.date_range(start, "2026-08-01")
+    pd.DataFrame({"date": days.strftime("%Y-%m-%d"),
+                  "close": [close(i) for i in range(len(days))]}).to_csv(path, index=False)
+    return str(path)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def btc_prices(tmp_path_factory):
+    """Prices that rise and fall by 30 % every 120 days: many up and down days."""
+    SPEC["regime_prices"] = _write_prices(
+        tmp_path_factory.mktemp("btc") / "btc.csv",
+        lambda i: 100 * (1 + 0.3 * np.sin(2 * np.pi * i / 120)))
+
+
 
 
 def _trade(sym, opened, r, risk_usd=10.0, direction="LONG"):
@@ -266,7 +285,7 @@ def _result(trades, commission_pct=0.07):
 
 
 def test_gross_run_is_not_gate_evidence():
-    spec = {"family": "F", "oos_start": CUT, "variants_tried": 1}
+    spec = dict(SPEC)
     with pytest.raises(GateError, match="gross"):
         run_gate(spec, [_result(_edge_set(), 0.0)], [_result(_baseline())])
 
@@ -274,7 +293,7 @@ def test_gross_run_is_not_gate_evidence():
 def test_commission_sensitivity_recomputes_r_at_005_and_007():
     """A run recorded at 0.05 %/leg is re-costed at 0.07: pnl drops by
     0.02 % * size * (entry + exit) per trade and the verdict uses every rate."""
-    spec = {"family": "F", "oos_start": CUT, "variants_tried": 1}
+    spec = dict(SPEC)
     out = run_gate(spec, [_result(_edge_set(), 0.05)], [_result(_baseline(), 0.05)])
     rates = {r["commission_pct"]: r for r in out["by_commission"]}
     assert set(rates) == {0.05, 0.07}
@@ -289,7 +308,7 @@ def test_commission_sensitivity_recomputes_r_at_005_and_007():
 
 def test_cli_exit_codes(tmp_path):
     spec = _write(tmp_path, "spec.json",
-                  {"family": "F", "oos_start": CUT, "variants_tried": 1})
+                  dict(SPEC))
     cand = [_write(tmp_path, f"c{i}.json",
                    _result([t for t in _edge_set() if t["symbol"] == s]))
             for i, s in enumerate(SYMS)]
@@ -307,7 +326,7 @@ def test_cli_exit_codes(tmp_path):
 
 
 def test_windows_must_match_between_arms():
-    spec = {"family": "F", "oos_start": CUT, "variants_tried": 1}
+    spec = dict(SPEC)
     other = _result(_baseline())
     other["provenance"]["window"]["end"] = "2026-07-15"
     out = run_gate(spec, [_result(_edge_set())], [other])
@@ -317,9 +336,6 @@ def test_windows_must_match_between_arms():
 
 
 # ------------------------------------- review: cost comparability + double count
-
-SPEC = {"family": "F", "oos_start": CUT, "variants_tried": 1}
-
 
 def _split_by_symbol(trades, **kw):
     return [_result([t for t in trades if t["symbol"] == s], **kw) for s in SYMS]
@@ -640,7 +656,79 @@ def test_concentration_has_no_mean_when_nothing_is_left():
 
 
 def test_concentration_is_printed_and_does_not_change_the_verdict():
-    out = run_gate({"family": "f", "oos_start": str(CUT), "variants_tried": 1},
+    out = run_gate(dict(SPEC),
                    [_result(_edge_set())], [_result(_baseline())])
     assert out["verdict"] == "GO"
     assert "without top 2 symbols" in format_report(out)
+
+
+# ----------------------------------------- market phase (spec 2026-12-26)
+
+def _phase_gate(tmp_path, close, **kw):
+    path = _write_prices(tmp_path / "p.csv", close, **kw)
+    return run_gate({**SPEC, "regime_prices": path}, [_result(_edge_set())], [_result(_baseline())])
+
+
+def _down_days(n):
+    """Flat market, one steady rise and then n days that are more than 5 % below their
+    close 30 days before."""
+    first = (START - pd.Timestamp("2025-11-01")).days      # day number of the window start
+    def close(i):
+        if i < first:
+            return 100.0
+        if i < first + 60:
+            return 110.0                                    # 30 up days, then flat
+        return 100.0 if i < first + 60 + n else 110.0       # n down days (n <= 30)
+    return close
+
+
+@pytest.mark.parametrize("n, verdict", [(29, "NO-GO"), (30, "GO")])
+def test_window_needs_30_up_and_30_down_days(tmp_path, n, verdict):
+    out = _phase_gate(tmp_path, _down_days(n))
+    assert out["market_phase"]["down_days"] == n
+    assert out["market_phase"]["up_days"] >= 30
+    assert out["verdict"] == verdict
+    assert out["verdict_adr_as_written"] == "GO"
+
+
+def test_a_change_of_exactly_5_percent_is_flat(tmp_path):
+    out = _phase_gate(tmp_path, lambda i: 100.0 if i < 100 else 105.0)
+    assert out["market_phase"]["up_days"] == 0
+
+
+def test_report_splits_the_trades_by_phase_without_a_verdict(tmp_path):
+    out = run_gate(dict(SPEC), [_result(_edge_set())], [_result(_baseline())])
+    by_phase = out["market_phase"]["by_phase"]
+    assert set(by_phase) <= {"up", "down", "flat"}
+    assert sum(p["n"] for p in by_phase.values()) == 300
+    text = format_report(out)
+    assert "market_phase" in text and out["market_phase"]["prices_sha256"][:12] in text
+
+
+def test_spec_needs_the_price_file():
+    with pytest.raises(GateError, match="regime_prices"):
+        run_gate({k: v for k, v in SPEC.items() if k != "regime_prices"},
+                 [_result(_edge_set())], [_result(_baseline())])
+
+
+def test_prices_must_cover_the_window_and_30_days_before(tmp_path):
+    with pytest.raises(GateError, match="missing"):
+        _phase_gate(tmp_path, lambda i: 100.0, start="2025-12-03")
+    _phase_gate(tmp_path, lambda i: 100.0, start="2025-12-02")      # exactly enough
+
+
+@pytest.mark.parametrize("bad", ["gap", "duplicate", "zero", "text"])
+def test_unusable_prices_are_an_input_error(tmp_path, bad):
+    path = tmp_path / "p.csv"
+    _write_prices(path, lambda i: 100.0)
+    lines = path.read_text().splitlines()
+    k = next(i for i, line in enumerate(lines) if line.startswith("2026-03-01"))
+    if bad == "gap":
+        del lines[k]
+    elif bad == "duplicate":
+        lines.insert(k, lines[k])
+    else:
+        lines[k] = "2026-03-01," + ("0" if bad == "zero" else "x")
+    path.write_text("\n".join(lines))
+    with pytest.raises(GateError):
+        run_gate({**SPEC, "regime_prices": str(path)}, [_result(_edge_set())], [_result(_baseline())])

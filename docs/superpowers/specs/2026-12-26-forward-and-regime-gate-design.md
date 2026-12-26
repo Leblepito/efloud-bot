@@ -1,6 +1,7 @@
 # ADR-0011: gölge izleme şartı ve piyasa dönemi şartı (tasarım, 2026-12-26)
 
-> **Durum:** operatör onayı bekliyor. Kod yok; onaylanana kadar ADR-0011'in bugünkü metni geçerli.
+> **Durum:** operatör 2026-12-26'da iki öneriyi de (A ve A) kabul etti; uygulandı: `scripts/edge_gate.py`,
+> `scripts/forward_gate.py`, ADR-0011 revizyonu madde 7 ve 8. Aşağıdaki "bugün" öneri öncesi kuraldır.
 > **Canlı etki:** yok. İki öneri de yalnız araştırma kapısını değiştirir; bot, config ve emir yolu değişmez.
 > **Kanıt:** `docs/research/outputs/2026-12-26-forward-regime-power/` (betikler ve çıktıları).
 
@@ -103,9 +104,9 @@ eski hükümler değişmez, yeniden koşmak isteyen alanı ekler.
 Testler: 99 işlem → WAIT; 100. işlem açık → WAIT; 101. işlem hükmü değiştirmez; ortalama tam yarıda PASS, altında FAIL;
 29 / 30 yükseliş günü sınırı; eksik BTC günü → çıkış 3.
 
-## 5. Operatör kararı
+## 5. Operatör kararı (2026-12-26)
 
-1. Gölge şartı: A (100 işlem, tek hüküm) kabul mü?
-2. Piyasa dönemi: A (30 + 30 gün, ±%5) kabul mü?
+1. Gölge şartı: A (100 işlem, tek hüküm) **kabul**.
+2. Piyasa dönemi: A (30 + 30 gün, ±%5) **kabul**.
 
 Acil değildir: bugün çevrimdışı kapıyı geçmiş aday yok.

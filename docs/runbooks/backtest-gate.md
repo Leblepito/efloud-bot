@@ -142,7 +142,7 @@ Maliyet: komisyon %<commission_pct>/bacak, funding %<funding_pct_per_8h>/8h damg
          %<result.json slippage> (backtest: bloğu; SL/TP varsayım); limit giriş varsayımı: <yok | yalnız giriş bacağı maker>
 Kollar: baz <n, NET ort R, PF> · aday <n, NET ort R, PF>   IS/OOS bölme: <kural>
 Denenen varyant sayısı (bu pencerede): <k>
-ADR-0011 (scripts/edge_gate.py): n≥100 [ ] · IS NET>0 [ ] · OOS NET>0 [ ] · OOS PF_R≥1.30 [ ] · sembol ≥%60 + [ ] · bazdan iyi [ ] · OOS gün-bootstrap LB>0 @0.05/k [ ] · LONG ve SHORT n≥30 [ ]
+ADR-0011 (scripts/edge_gate.py): n≥100 [ ] · IS NET>0 [ ] · OOS NET>0 [ ] · OOS PF_R≥1.30 [ ] · sembol ≥%60 + [ ] · bazdan iyi [ ] · OOS gün-bootstrap LB>0 @0.05/k [ ] · LONG ve SHORT n≥30 [ ] · BTC yükseliş ve düşüş günü ≥30 [ ]
 Sonuç: GO (forward gölgeye geç) | NO-GO   Kayıt: docs/research/DECISIONS.md'ye yeni satır
 ```
 
@@ -169,6 +169,8 @@ sınırı > 0 (k = denenen varyant sayısı). Bu kapıyı yalnız sıkılaştır
 haliyle hükmü yalnız bilgi olarak verir. Her sonuç 0.05 ve 0.07 %/bacak komisyonla (ve kayıtlı oranıyla) yeniden fiyatlanır;
 GO için her oranda GO gerekir. Aday pencerede en az 30 LONG ve 30 SHORT işlem ister
 (`n_trades_per_direction`, M13; operatör 2026-12-26); yön başına ortalama R bilgi olarak basılır.
+Pencerede en az 30 yükseliş ve 30 düşüş günü ister (`market_phase_days`; BTC günlük kapanışı 30 gün öncesine göre > +%5
+/ < −%5); yetmezse pencereyi uzat (geçmişte 270 gün hep yetti). Döneme göre ortalama R bilgi olarak basılır.
 
 Aynı revizyonda iki güvence daha vardır (2026-12-24, u2Algo-Trade'den): `oos_paired_baseline_lb` (aday − baz
 OOS ortalama NET R farkının, iki kol aynı hafta çekilişiyle puanlanarak bulunan 0.05/k alt sınırı > 0) ve
@@ -184,9 +186,19 @@ oos_start: 2026-10-02                       # giriş zamanı kesimi (tarih, oran
 registered_at: 2026-12-05
 variants_tried: 1                           # en az; defterdeki sayı büyükse o geçerli
 ledger: docs/research/variant_ledger.jsonl
+regime_prices: btc_1d.csv                   # BTC günlük kapanış (date,close); pencereden 30 gün önce başlar
 holdout_start: 2026-06-08                   # isteğe bağlı: kilitli dönemin başı
 holdout_ledger: docs/research/holdout_ledger.jsonl   # holdout_start varsa zorunlu
 ```
+
+**`regime_prices` dosyası** prefetch'in 1d cache'inden üretilir ve commit'lenmez (raporda SHA-256'sı yazar). Eksik gün
+çıkış 3'tür. Prefetch penceresi, test penceresinden en az 30 gün uzun olmalı:
+
+```bash
+python -c "import pandas as pd; pd.read_parquet('cache/ohlcv/BTC_USDT/1d.parquet')['close'].rename_axis('date').to_csv('btc_1d.csv', date_format='%Y-%m-%d')"
+```
+
+Bu alan 2026-12-26'dan eski spec'lerde yoktur; onları yeniden koşmak için ekle. Eski hükümler değişmez.
 
 **Holdout defteri:** `holdout_start`'tan sonrasına uzanan bir pencere, defterde bu family'nin satırı yoksa girdi
 hatasıdır (çıkış 3). Satır koşudan ÖNCE commit'lenir (ilk iki satır sonradan eklendi: o okumalar defterden önceydi). Aynı `holdout_start`'ı açan
@@ -206,6 +218,19 @@ snapshot'ında denenen **her** varyant koşudan önce bir satır alır (geçmeye
 
 k = max(spec `variants_tried`, defterde aynı `family`'nin farklı `variant` sayısı). Kanıt:
 `tests/backtest/test_edge_gate.py`.
+
+### 6.1 Gölge adımı (ADR-0011 adım 2)
+
+Offline GO'dan sonra kayıt dosyası gölge başlamadan commit'lenir; hüküm, kayıtlı başlangıçtan sonra **açılan** ilk 100
+işlem kapanınca **bir kez** verilir. O zamana kadar script yalnız sayıları gösterir (`WAIT`). Dosya biçimleri:
+`scripts/forward_gate.py` docstring'i. Açık işlemler de listeye yazılır; atlanan işlemi script göremez.
+
+```bash
+python scripts/forward_gate.py --registration <kayit.yaml> --trades <islemler.json> --json <hukum.json>
+```
+
+Çıkış kodu 0 PASS, 1 FAIL, 2 WAIT, 3 girdi hatası. PASS canlı izin değildir: adım 3 ve ADR-0003 onayı gerekir.
+Mevcut FVG / touch gölgelerinin metnindeki "n ≥ 30" yerine de bu kural geçer.
 
 ## 7. Golden replay (canlı ↔ backtest karar paritesi; bt-10, audit 2026-12-05 M9)
 

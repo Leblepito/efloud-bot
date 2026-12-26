@@ -1,7 +1,7 @@
 # ADR-0011: Edge GO criterion — offline NET-cost gate first, forward shadow as a sanity check, staged go-live
 
 **Date**: 2026-11-14
-**Status**: accepted (2026-11-14); step 1 amended 2026-12-26 by `docs/adr/0011-revision-proposal-statistical-power.md`
+**Status**: accepted (2026-11-14); steps 1 and 2 amended 2026-12-26 by `docs/adr/0011-revision-proposal-statistical-power.md`
 **Deciders**: operator (approved decision K6 of the ECC revision spec), claude-code (proposal)
 
 > **Operatör notu (TR):** Bir setup/edge değişikliği canlı emre ancak bu ADR'deki üç adımı sırayla geçerse
@@ -44,8 +44,9 @@ A setup or edge change may place live orders only after it passes, in order:
      alone never passes;
    - the report states a fixed window end, the git SHA (`provenance.json`), the cost line, and the number of
      variants tried on that window (multiple-testing note).
-2. **Forward shadow (sanity check)** — log-only shadow with the same cost model: n ≥ 30 closed trades, NET > 0,
-   and average NET R ≥ half of the offline average NET R.
+2. **Forward shadow (sanity check)** — log-only shadow with the same cost model: one verdict on the **first 100
+   trades opened** after the registered start, once all are closed (`scripts/forward_gate.py`): average NET R > 0
+   and ≥ half of the offline OOS average NET R (until 2026-12-26: n ≥ 30 closed trades).
 3. **Staged go-live** — the first 30 live trades at $25 notional, then $50, through a separate PR with risk-ops
    review and operator sign-off (ADR-0003).
 
