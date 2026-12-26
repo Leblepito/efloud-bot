@@ -238,10 +238,10 @@ Mapped tests: 4
 
 SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 
-Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`, `tools/mtf_choch_fvg_event_study.py`, `tools/six_strategy_study.py`, `tools/daily_trend_study.py`
+Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`, `tools/mtf_choch_fvg_event_study.py`, `tools/six_strategy_study.py`, `tools/daily_trend_study.py`, `tools/entry_vs_random_study.py`
 Downstream consumers: backtest, orchestrator, pine, scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 56
+Mapped tests: 57
 
 <details><summary>test files</summary>
 
@@ -282,6 +282,7 @@ Mapped tests: 56
 - `tests/test_daily_trend_shadow.py`
 - `tests/test_daily_trend_study.py`
 - `tests/test_efloud_notes_integration.py`
+- `tests/test_entry_vs_random_study.py`
 - `tests/test_halt_blocks_entry.py`
 - `tests/test_htf_aligned_event_study.py`
 - `tests/test_lux_monitor.py`

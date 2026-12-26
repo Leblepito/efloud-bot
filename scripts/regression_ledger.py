@@ -65,7 +65,7 @@ MODULES: tuple[Module, ...] = (
             "tools/htf_aligned_event_study.py", "tools/break_close_event_study.py",
             "tools/trend_breakout_event_study.py",
             "tools/mtf_choch_fvg_event_study.py", "tools/six_strategy_study.py",
-            "tools/daily_trend_study.py")),
+            "tools/daily_trend_study.py", "tools/entry_vs_random_study.py")),
     Module("safety", "Circuit breaker, guards, orphan protection, risk calc",
            ("engine/safety/", "engine/risk/", "engine/permissions/"),
            note="Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md)."),
