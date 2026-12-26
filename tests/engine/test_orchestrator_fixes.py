@@ -127,6 +127,7 @@ class TestV2LifecycleMirror:
         }
         orch.lifecycle = PositionLifecycle()
         orch.breaker = SimpleNamespace(
+            entry_size_factor=lambda: 1.0,
             check=lambda now=None: SimpleNamespace(
                 can_trade=True, state=SimpleNamespace(value="OK")),
             current_balance=1000.0, peak_balance=1000.0,

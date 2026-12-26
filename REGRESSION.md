@@ -69,7 +69,7 @@ Logging + shared cache helpers
 Paths: `utils/`
 Downstream consumers: backend-api, llm-agents, orchestrator, smc-v1
 Regression acceptance command: `python scripts/regression_ledger.py run utils`
-Mapped tests: 9
+Mapped tests: 10
 
 <details><summary>test files</summary>
 
@@ -81,6 +81,7 @@ Mapped tests: 9
 - `tests/test_logging_json.py`
 - `tests/test_main_logging_flag.py`
 - `tests/test_parallel_sentiment.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_trace_context.py`
 
 </details>
@@ -177,7 +178,7 @@ SMC v1 signal engine + confluence scoring
 Paths: `engine/smc.py`, `engine/signals.py`, `engine/confluence.py`, `engine/levels.py`, `engine/scenarios.py`, `engine/universe.py`, `engine/adaptive.py`, `engine/intent.py`
 Downstream consumers: backend-api, orchestrator, smc-v2, pine (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v1`
-Mapped tests: 32
+Mapped tests: 33
 
 <details><summary>test files</summary>
 
@@ -208,6 +209,7 @@ Mapped tests: 32
 - `tests/test_gemini_advisory_not_blocking.py`
 - `tests/test_ob_bb_entry.py`
 - `tests/test_origin_swing_anchor.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_sentiment_telemetry_only.py`
 - `tests/test_signals.py`
 - `tests/test_signals_injected_levels.py`
@@ -241,7 +243,7 @@ SMC v2 port (zones, triggers, SL/TP calc) + v2 doctor
 Paths: `engine/smc_v2/`, `tools/v2_doctor.py`, `tools/fvg_shadow_report.py`, `tools/fvg_offline_replay.py`, `tools/choch_ob_event_study.py`, `tools/htf_aligned_event_study.py`, `tools/break_close_event_study.py`, `tools/trend_breakout_event_study.py`, `tools/mtf_choch_fvg_event_study.py`, `tools/six_strategy_study.py`, `tools/daily_trend_study.py`, `tools/entry_vs_random_study.py`
 Downstream consumers: backtest, orchestrator, pine, scripts-misc
 Regression acceptance command: `python scripts/regression_ledger.py run smc-v2`
-Mapped tests: 57
+Mapped tests: 58
 
 <details><summary>test files</summary>
 
@@ -293,6 +295,7 @@ Mapped tests: 57
 - `tests/test_origin_swing_anchor.py`
 - `tests/test_pine_lab_parity.py`
 - `tests/test_pine_lab_visuals.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_real_atr_bt22.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_setup_emit_distance_gate.py`
@@ -312,7 +315,7 @@ Circuit breaker, guards, orphan protection, risk calc
 Paths: `engine/safety/`, `engine/risk/`, `engine/permissions/`
 Downstream consumers: backend-api, orchestrator, scripts-misc, alerter (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run safety`
-Mapped tests: 53
+Mapped tests: 54
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -365,6 +368,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_hold_age_alert.py`
 - `tests/test_max_hold_disabled.py`
 - `tests/test_persist_crash_safety.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_rate_limiter_guard.py`
 - `tests/test_runtime_state.py`
 - `tests/test_runtime_state_persistence.py`
@@ -407,7 +411,7 @@ SafeOrchestrator, lifecycle, journal, ledgers, notifications
 Paths: `engine/__init__.py`, `engine/safe_orchestrator.py`, `engine/lifecycle.py`, `engine/journal.py`, `engine/memory.py`, `engine/postmortem.py`, `engine/report.py`, `engine/allocation.py`, `engine/instance_manager.py`, `engine/signal_ledger.py`, `engine/edge_costs.py`, `engine/edge_metrics.py`, `engine/notifications/`, `main.py`, `preflight.py`
 Downstream consumers: backend-api, backtest, exchange, pine, routines, scripts-misc, smc-v1, alerter (unverified), overseer (unverified)
 Regression acceptance command: `python scripts/regression_ledger.py run orchestrator`
-Mapped tests: 111
+Mapped tests: 112
 Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 
 <details><summary>test files</summary>
@@ -514,6 +518,7 @@ Note: Mainnet-critical: risk-ops review + operator sign-off (CLAUDE.md).
 - `tests/test_max_hold_force_close.py`
 - `tests/test_orchestrator_pullback.py`
 - `tests/test_persist_crash_safety.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_r13_structured_emits.py`
 - `tests/test_real_atr_bt22.py`
 - `tests/test_safe_orchestrator_lease.py`
@@ -771,10 +776,10 @@ Note: Pine compile itself is manual (TradingView MCP `pine_smart_compile`, 0 err
 
 NET-cost backtest harness (drives the live SafeOrchestrator)
 
-Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`
+Paths: `backtest/`, `scripts/evaluate_backtest_gates.py`, `tools/binance_archive_panel.py`, `tools/portfolio_trend_study.py`, `tools/wick_replication.py`
 Downstream consumers: orchestrator, scripts-misc, smc-v2
 Regression acceptance command: `python scripts/regression_ledger.py run backtest`
-Mapped tests: 33
+Mapped tests: 37
 Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 
 <details><summary>test files</summary>
@@ -806,11 +811,15 @@ Note: ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`.
 - `tests/backtest/test_live_parity.py`
 - `tests/backtest/test_memo.py`
 - `tests/backtest/test_portfolio_alignment.py`
+- `tests/backtest/test_portfolio_trend.py`
 - `tests/backtest/test_reproducibility.py`
 - `tests/ci/test_regression_ledger.py`
 - `tests/engine/test_fvg_entry.py`
 - `tests/test_backtest_max_hold.py`
+- `tests/test_binance_archive_panel.py`
 - `tests/test_choch_ob_event_study.py`
+- `tests/test_portfolio_trend_study.py`
+- `tests/test_wick_replication.py`
 - `tests/tools/test_fvg_offline_replay.py`
 
 </details>
@@ -963,7 +972,7 @@ Bot configs (live: configs/config.phase2_1k.yaml)
 Paths: `configs/`, `config.yaml`
 Downstream consumers: none
 Regression acceptance command: `python scripts/regression_ledger.py run configs`
-Mapped tests: 65
+Mapped tests: 66
 
 <details><summary>test files</summary>
 
@@ -1028,6 +1037,7 @@ Mapped tests: 65
 - `tests/test_max_hold_disabled.py`
 - `tests/test_max_hold_force_close.py`
 - `tests/test_pine_lab_parity.py`
+- `tests/test_portfolio_risk_rules.py`
 - `tests/test_scan_does_not_close_live_position.py`
 - `tests/test_setup_bar_clock.py`
 - `tests/test_structure_validation_flag.py`

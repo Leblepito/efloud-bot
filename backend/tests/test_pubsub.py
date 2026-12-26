@@ -323,8 +323,8 @@ class _Breaker:
         )
 
 
-def _orch(breaker):
-    return SimpleNamespace(breaker=breaker)
+def _orch(breaker, **safety):
+    return SimpleNamespace(breaker=breaker, config={"safety": safety})
 
 
 @pytest.mark.asyncio
@@ -416,4 +416,17 @@ async def test_dispatch_no_orchestrator_rejects_and_acks():
                  tp1=63000.0, size=0.01)
     ok = await consumer._dispatch_signal(sig, {})
     assert ok is True
+    order_mgr.open_position.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rule", [{"max_same_direction": 2}, {"drawdown_half_size_pct": 15}])
+async def test_dispatch_rejected_when_portfolio_rules_are_on(rule):
+    """This path skips PositionGuard and entry sizing, so it cannot apply the rules."""
+    order_mgr = MagicMock()
+    consumer = PubSubConsumer(cfg=_make_cfg(), order_manager=order_mgr,
+                              orchestrator=_orch(_Breaker(), **rule))
+    sig = consumer._PubSubSignal(symbol="BTC/USDT", direction="LONG", entry=60000.0, sl=58000.0,
+                                 tp1=63000.0, size=0.01)
+    assert await consumer._dispatch_signal(sig, {}) is True
     order_mgr.open_position.assert_not_called()

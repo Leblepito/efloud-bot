@@ -334,6 +334,37 @@
 - ne yapıldı: K1 — V1 yeni girişleri `EFLOUD_PAUSE_NEW_ENTRIES=true` ile durduruldu (12:30 UTC, ADR-0012; operatör komutu). #347 alerter pause farkında (alerter yeniden oluşturuldu 14:19 UTC). #348 FVG gölgesi SL varyant B (OB fitili ∓ %0.2) + kanonik NET maliyet; #350 Ö1 verify algo-okuma hatasında fail-closed (çift SL / yanlış kapatma riski). Yalnız `efloud-bot` yeniden oluşturuldu (15:28 UTC), döngü pause aktifken `/api/bot/start` ile başlatıldı. Doğrulama: running, mainnet, açık pozisyon 0, breaker OPEN, `effective=True source=env`, `fvg_entry_sl_variants=['atr','ob_pct']`, gölge hatası 0. ADR-0011 offline kapısı (#349 aracı): hedef FVG modeli FAIL (#351).
 - VPS: DEPLOYED e7c83de
 - istek: operator → R2 backtest sonucu; hermes → VPS'te commit edilmemiş `collab/log/hermes.md` + `collab/outputs/hermes/T-20261106-01-deploy-diff.md` PR akışına alınmalı (STATUS düzenlemesi yedekte: `/root/collab-wip/`)
+## 2026-12-24 15:05 UTC — Dört repo sentezi + kapı güvenceleri
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: Dört repo incelendi; hiçbirinde holdout geçmiş strateji yok. `scripts/edge_gate.py`'ye u2Algo-Trade'den eşli bootstrap, alt-küme kesimi ve holdout kilidi alındı (yalnız sıkılaştırır). T3'ün aynen tekrarının gücü ~%7 hesaplandı. mattpocock/skills için `docs/agents/`.
+- VPS: N/A
+- istek: operator → spec §8 kararları (V1 pause, Dilim 2, ADR-0011 revizyonu)
+
+## 2026-12-24 16:50 UTC — Portföy trend: ön kayıt + IS aşaması
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: `backtest/portfolio_trend.py`, `tools/binance_archive_panel.py`, `tools/portfolio_trend_study.py` (test-önce); kural koşudan önce push'landı. IS: NET Sharpe 0.14, iki kat masrafta sıfır. Bağımsız hesap birebir. Okunmamış dönemler ve holdout kapalı.
+- VPS: N/A
+- istek: operator → açılış yapılsın mı (öneri: hayır); V1 pause ve ADR-0011 revizyonu hâlâ açık
+
+## 2026-12-24 17:10 UTC — Portföy trend family'si kapandı
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: operatör kararıyla kapatıldı; okunmamış dönemler ve holdout açılmadı.
+- VPS: N/A
+- istek: operator → V1 pause, ADR-0011 revizyonu, PR review
+
+## 2026-12-24 — Doktrin belgeleri karşılaştırıldı, 4h fitil tekrarı FAIL
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: 4 operatör belgesi mevcut doktrinle karşılaştırıldı; kalan tek aday reçete ön kayıtla 2021–2022'de koştu: NET −0.099 R (n=120).
+- not: V1 operatör kararıyla çalışmaya devam ediyor
+- VPS: N/A
+- istek: operator → riski azaltan 3 kuralın (varsayılan kapalı) kodlanması onayı
+
+## 2026-12-24 — Yeni bot için risk kuralları kodlandı (varsayılan kapalı)
+- task: T-20261224-01 | branch/PR: claude/compassionate-pascal-76zqmn (#374) | commit: PR'da
+- ne yapıldı: `max_same_direction`, `drawdown_half_size_pct`, `configs/risk_profile.new_bot.yaml`; TDD, risk incelemesi APPROVE. V1 config'i değişmedi.
+- VPS: N/A
+- istek: operator → PR 374 merge kararı
+
 ## 2026-12-24 — tp2=None kısmi dolum koruması (kod, deploy yok)
 - task: operatör isteği (PR #376 `single_tp` ön koşulu) | branch/PR: claude/affectionate-fermi-sdfw71 | commit: PR'da
 - ne yapıldı: tp2=None pozisyonda kısmi TP dolumu "TP1 hit" sayılıp SL iptal ediliyordu. Artık borsada kontrat varken SL kalır, TP kalan miktar için yeniden konur, fallback borsadaki gerçek kalanı kapatır; tek TP repair'de -2021 alırsa pozisyon market kapatılır ve kapanış breaker'a gider. İki hedefli davranış değişmedi. Test: `tests/test_single_target_partial_fill.py`.

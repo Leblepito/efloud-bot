@@ -85,7 +85,7 @@ python -m backtest.cli grid --grid <grid.yaml> --symbols BTC/USDT,… --period-d
   `powercfg /change standby-timeout-ac 0` + kapak açık; koşu bitince eski değere dönülür.
 - **`--balance`:** varsayılan config `safety.starting_balance` (`backtest/cli.py:136-148`,
   `configs/config.phase2_1k.yaml:378`; bt-06). Exposure tavanı bakiyeyle ölçeklenir
-  (`engine/safety/position_guard.py:271-282`); başka bir bakiye (ör. o günkü) verilirse raporda yazılır.
+  (`engine/safety/position_guard.py:289-300`); başka bir bakiye (ör. o günkü) verilirse raporda yazılır.
 - **`compare` alt komutu** v1 ↔ v2 karşılaştırmasıdır, kendi kapı seti var (`backtest/comparison.py:26-32`); ADR-0011
   kapısı için kullanılmaz.
 - **Çıkış kodu:** döngülerin > %1'i hata verdiyse koşu `exit 3` ile düşer (`backtest/cli.py:69-78`); sonuç geçersizdir.
@@ -108,7 +108,7 @@ rapor özeti PR'a `collab/outputs/<model>/` altında girer). Grid raporunda §5'
   (`backtest/intrabar.py:resolve_exits`) verir; TP1 ve TP2'yi aynı barda geçen bar ikisini de o barda doldurur
   (SL de dokunduysa yalnız SL). **Modelleme varsayımı (iyimser sapma):** canlıda reconcile her
   `operation.check_interval_sec` = 30 sn'de koşar (`configs/config.phase2_1k.yaml:314`; `backend/bot_runner.py`
-  `_run_loop` → `OrderManager.reconcile` → `_move_sl_to_breakeven`, `exchange/__init__.py:1512`), yani break-even
+  `_run_loop` → `OrderManager.reconcile` → `_move_sl_to_breakeven`, `exchange/__init__.py:2099`), yani break-even
   stop TP1 barının İÇİNDE bekliyor olabilir. TP1'i dolduran, girişe geri dönüp sonra TP2'ye ulaşan bar canlıda
   kalanı break-even'da kapatır; backtest TP2'yi doldurur. OHLC ikisinin sırasını veremez: orijinal stop'a
   dokunmadan TP1+TP2'yi geçen barda TP2'nin break-even'a dönüşten ÖNCE dolduğu varsayılır; barın low'u (LONG) /
@@ -169,6 +169,11 @@ sınırı > 0 (k = denenen varyant sayısı). Bu kapıyı yalnız sıkılaştır
 haliyle hükmü ayrıca verir. Her sonuç 0.05 ve 0.07 %/bacak komisyonla (ve kayıtlı oranıyla) yeniden fiyatlanır;
 GO için her oranda GO gerekir. LONG/SHORT n ve ortalama R bilgi olarak basılır (M13).
 
+Aynı öneri kapsamında iki güvence daha vardır (2026-12-24, u2Algo-Trade'den): `oos_paired_baseline_lb` (aday − baz
+OOS ortalama NET R farkının, iki kol aynı hafta çekilişiyle puanlanarak bulunan 0.05/k alt sınırı > 0) ve
+`not_small_subset_cut` (baz eksi 1–29 IS işlemi olan, en çok %5 yeni işlem içeren aday geçmez). `info.oos_by_month`
+OOS'u aylara böler (yalnız rapor).
+
 **Spec (koşulardan ÖNCE commit'lenir):**
 
 ```yaml
@@ -177,6 +182,17 @@ oos_start: 2026-10-02                       # giriş zamanı kesimi (tarih, oran
 registered_at: 2026-12-05
 variants_tried: 1                           # en az; defterdeki sayı büyükse o geçerli
 ledger: docs/research/variant_ledger.jsonl
+holdout_start: 2026-06-08                   # isteğe bağlı: kilitli dönemin başı
+holdout_ledger: docs/research/holdout_ledger.jsonl   # holdout_start varsa zorunlu
+```
+
+**Holdout defteri:** `holdout_start`'tan sonrasına uzanan bir pencere, defterde bu family'nin satırı yoksa girdi
+hatasıdır (çıkış 3). Satır koşudan ÖNCE commit'lenir (ilk iki satır sonradan eklendi: o okumalar defterden önceydi). Aynı `holdout_start`'ı açan
+farklı family sayısı k'ye alt sınır olur. Eşleşme birebir tarihtir: örtüşen bir dönem için yeni tarih seçme, defterdeki
+tarihi kullan.
+
+```json
+{"family": "<family>", "holdout_start": "2026-06-08", "opened_at": "<YYYY-MM-DD>", "reason": "<neden>"}
 ```
 
 **Varyant defteri (M10):** `docs/research/variant_ledger.jsonl`, satır başına bir JSON; bir pencerede/veri

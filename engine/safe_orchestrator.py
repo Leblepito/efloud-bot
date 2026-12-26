@@ -284,6 +284,7 @@ class SafeOrchestrator:
             starting_balance=safety.get("starting_balance", None),
             emergency_balance_threshold=safety.get("emergency_balance_threshold", None),
             reserve_balance=safety.get("reserve_balance", 0.0),
+            drawdown_half_size_pct=safety.get("drawdown_half_size_pct"),
         )
         pause_config = load_pause_config(safety)
         self.pos_guard = PositionGuard(
@@ -299,6 +300,7 @@ class SafeOrchestrator:
             pause_config=pause_config,
             hedge_mode=self.config.get("exchange", {}).get("hedge_mode", False),
             reject_wide_sl=safety.get("reject_wide_sl", False),
+            max_same_direction=safety.get("max_same_direction"),
         )
         orphan_cfg = load_orphan_protection_config(safety)
         self.orphan_protector = OrphanProtector(orphan_cfg, self.client) if self.client is not None else None
@@ -1035,6 +1037,13 @@ class SafeOrchestrator:
                 except Exception as e:
                     log.error(f"Error during automated regime ML training: {e}")
 
+    def _entry_size(self, symbol: str, size: float) -> float:
+        """Apply the drawdown rule (safety.drawdown_half_size_pct) to a new entry's size."""
+        factor = self.breaker.entry_size_factor()
+        if factor != 1.0:
+            log.warning(f"[{symbol}] Drawdown rule: entry size x{factor}")
+        return size * factor
+
     def _check_leblep_limits(self, balance, symbol, direction, entry, size, existing_positions):
         """Leblep risk-ops enforcement (PR #234).
 
@@ -1624,6 +1633,7 @@ class SafeOrchestrator:
                                         f"delta=${actual_balance-sizing_bal:.2f} locked)"
                                     )
             
+                            size = self._entry_size(symbol, size)
                             atr = self.intent._atr(df_entry, 14)
             
                             # ═══ Leblep Risk-Ops Enforcement (PR #234) ═══
@@ -1922,6 +1932,8 @@ class SafeOrchestrator:
                             max_notional_pct=max_notional,
                         )
             
+                    add_size = self._entry_size(symbol, add_size)
+
                     # Add guard first so pause_new_entries does not mask real rejection reasons.
                     add_check = self.pos_guard.can_add_to_position(existing, add_size, current_price)
                     if not add_check.allowed:
@@ -3176,6 +3188,7 @@ class SafeOrchestrator:
                     leverage=leverage,
                     max_notional_pct=max_notional,
                 )
+            size = self._entry_size(cand.symbol, size)
         except (TypeError, ValueError, ZeroDivisionError, AttributeError) as e:
             log.warning(f"[v2 reject] {cand.symbol}: sizing failed ({e})")
             return None
