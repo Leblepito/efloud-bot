@@ -491,3 +491,9 @@
 - ne yapıldı: runbook tek kurulum bloğuna indirildi; VPS'te imaj kurulmaz, çalışan V1 imajı etiketlenir. Blok sahte docker/crontab ile sınandı. Gölge kodu 400 günlük pencerede tam geçmişle aynı sinyali verdi (190/190) ve holdout sonucunu (+35.9 %) aynen üretti. DECISIONS'a karar satırı eklendi.
 - VPS: N/A
 - istek: operator → kurulum bloğunu çalıştır
+
+## 2026-12-26 00:50 UTC — Günlük trend gölgesi VPS'te kuruldu
+- task: operatör kararı ("Günlük trende geç") | branch/PR: claude/loving-feynman-tpa2b8-entry-study | commit: PR'da
+- ne yapıldı: operatör kurulum bloğunu çalıştırdı: 10 satır yazıldı (2026-12-25), cron eklendi, `efloud-bot` healthy. STATUS ve runbook güncellendi.
+- VPS: gölge cron'u + `efloud-shadow:20261226` etiketi; bot değişmedi
+- istek: operator → 2026-12-27 00:10 UTC sonrası ilk cron koşusunu kontrol et

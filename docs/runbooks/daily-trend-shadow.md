@@ -6,7 +6,7 @@ açık günlük mum uç noktasını çağırır. Gerekçe ve sınırlar:
 `docs/research/2026-12-25-daily-trend-holdout-result.md`.
 
 Zamanlanmadıkça çalışmaz. Kurmak operatör işidir. Kurulum bloğu sahte `docker` / `crontab` ile, sinyal kodu
-gerçek günlük veriyle sınandı; VPS'te **henüz çalıştırılmadı**.
+gerçek günlük veriyle sınandı; VPS'te 2026-12-26'da kuruldu (ilk kayıt günü 2026-12-25, 10 satır).
 
 ## Kurulum (tek blok)
 
