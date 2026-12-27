@@ -583,4 +583,5 @@
 - task: operatör isteği | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
 - ne yapıldı: F1 saklı dönemde FAIL (%4.94/yıl). Beş yeni sinyal ve birleşik P1 DEV'de koşuldu; P1 Sharpe 1.42 ama DSR 0.75, aday değil. Canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-new-information-result.md`.
 - VPS: N/A
-- istek: operator → P1 için saklı dönem istisnası ya da gölge kayıt kararı
+- ek: P1 saklı dönem okuması PASS (Sharpe 1.06, aylık +1.91 %, düşüş −30 %); emirsiz kayıt aracı `scripts/portfolio_shadow.py` yazıldı.
+- istek: operator → `docs/runbooks/portfolio-shadow.md` bloğunu VPS'te çalıştır

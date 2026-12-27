@@ -60,6 +60,7 @@
 | 2026-12-27 | Funding taşıma: spot long + futures short | bu PR | 2021-03 → 2023-08: F1 (BTC + ETH, hep açık) NET +7.2 %/yıl, düşüş -0.6 %, ikinci yarı toplam +3.5 %; k = 4 | ADAY — saklı dönem okuması operatör kararı; canlı izni değil | `docs/research/2026-12-27-funding-carry-result.md` |
 | 2026-12-27 | Düzeltme: üstteki funding satırı — saklı dönem F1 için okundu | bu PR | 2023-09 → 2026-05, BTC + ETH: NET +4.94 %/yıl (eşik %5) | FAIL — family kapandı | `docs/research/2026-12-27-funding-carry-result.md` |
 | 2026-12-27 | Fiyat dışı bilgi (listelenme, akış, açık pozisyon) ve birleşik portföy P1 | bu PR | 2021-03 → 2023-08: P1 NET Sharpe 1.42, aylık +1.44 %, düşüş -10 %, DSR 0.75; toplam deneme 34 | ADAY YOK — DSR eşiği geçilmedi; saklı dönem açılmadı | `docs/research/2026-12-27-new-information-result.md` |
+| 2026-12-27 | Düzeltme: üstteki P1 satırı — DSR istisnasıyla saklı dönem okundu | bu PR | 2023-09 → 2026-05: NET Sharpe 1.06, aylık +1.91 %, düşüş −30 %; hiçbir boyutta aylık %7 yok | PASS (dar) — emirsiz ileri kayıt, canlı yok | `docs/research/2026-12-27-new-information-result.md` |
 
 **Okuma:** her düğüm bir öncekinin şikâyetine yanıt; BT-23 = 6.0 ve `min_sl_atr` 2.0 dışında hiçbiri NET-cost
 kapısını geçerek canlıya girmedi. Negatiflik motor değiştikçe sürdü → ortak etken maliyet/R oranı ve giriş

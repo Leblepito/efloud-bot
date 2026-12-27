@@ -56,3 +56,39 @@ sonuç daha düşük beklenir. Yönetilebilir aralık 2–3×: DEV'de aylık %2.
 `new-information` ve `combined-portfolio` family'leri DEV'de kapandı. 0.90 eşiği bu sonuçtan sonra gevşetilmedi. Kalan tek
 anlamlı sınav görülmemiş veridir: ya saklı dönemin P1 için bir kez okunması (ön kayda **istisna**, operatör kararı) ya da
 ileriye dönük emirsiz gölge kayıt.
+
+## Ek — P1 saklı dönem okuması (2026-12-27): PASS, hedef yine tutmuyor
+
+İstisna ve ölçütler okumadan önce push'landı (`4f42721`; `2026-12-27-combined-portfolio-spec.md` eki). Pencere 2023-09-01 →
+2026-05-31, 653 coin, 430 yeni listelenme. Ham çıktı: `outputs/2026-12-27-combined-portfolio/sealed.json`.
+
+| | NET Sharpe | Aylık NET | En büyük düşüş | En iyi 2 coin + ay çıkınca |
+|---|---|---|---|---|
+| **P1** | **1.06** (DEV 1.42) | **+1.91 %** | **−30 %** | +5 % |
+| N3 — alıcı payı | 1.70 (DEV 0.76) | +2.85 % | −23 % | +46 % |
+| S4 + 2 ATR | 0.77 (DEV 0.52) | +1.23 % | −28 % | −7 % |
+| N1 — listelenme short | 0.37 (DEV 1.14) | +0.22 % | **−81 %** | −70 % |
+
+Üç ölçüt de geçti: %95 alt sınır > 0 (0.0018 %/gün, sınırda), Sharpe ≥ 0.71, en iyiler çıkınca > 0. İki kat masrafta da pozitif.
+
+1. **PASS dar.** Alt sınır sıfıra çok yakın; 33 ayın 20'si pozitif; pencere sonunda eğri zirvesinin %25 altında.
+2. **N1 tek başına çöktü.** 2023 sonrası listelenme sayısı katlandı, pozisyon üst sınıra dayandı ve tek coin'ler (COAI) büyük
+   zarar yazdı. DEV'in en güçlü parçası en zayıf parça oldu.
+3. **N3 taşıyıcı parça.** Motordan bağımsız haftalık hesap (kaldıraç hedefi yok): Sharpe 1.54, t = 2.6; işlem 1 ve 2 gün
+   geciktirilince 1.34 ve 1.59. Yine de N3'ü seçmek artık sonucu gördükten sonra yapılan seçimdir.
+
+**Aylık %7–10 (tanımlayıcı, sonradan hesaplandı):**
+
+| Boyut | P1 saklı dönem | N3 saklı dönem | N3 DEV |
+|---|---|---|---|
+| 1× | 1.9 % / −30 % | 2.9 % / −23 % | 1.2 % / −19 % |
+| 2× | 3.3 % / −53 % | 5.4 % / −41 % | 2.0 % / −36 % |
+| 3× | 4.3 % / −70 % | 7.6 % / −55 % | 2.4 % / −51 % |
+| 4× | 4.7 % / −82 % | 9.4 % / −67 % | 2.4 % / −63 % |
+
+P1 hiçbir boyutta %7'ye çıkmıyor: 4×'ten sonra büyütmek getiriyi azaltıyor. N3 yalnız iki dönemin iyisinde, hesabın
+yarısından fazlasını kaybederek çıkıyor. Yıllık %30 oynaklıkta aylık %7 için NET Sharpe ≈ 2.9 gerekir; ölçülen en iyi
+birleşik değer 1.06–1.42.
+
+**Karar:** canlıya geçiş yok. Emirsiz ileri kayıt: `2026-12-27-portfolio-shadow-spec.md`. Bu pencerede başka varyant denenmez;
+futures arşivi (2021-03 → 2026-05) artık tamamen görülmüş veridir.
