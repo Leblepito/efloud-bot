@@ -91,4 +91,5 @@ yarısından fazlasını kaybederek çıkıyor. Yıllık %30 oynaklıkta aylık 
 birleşik değer 1.06–1.42.
 
 **Karar:** canlıya geçiş yok. Emirsiz ileri kayıt: `2026-12-27-portfolio-shadow-spec.md`. Bu pencerede başka varyant denenmez;
-futures arşivi (2021-03 → 2026-05) artık tamamen görülmüş veridir.
+futures arşivi (2021-03 → 2026-05) artık tamamen görülmüş veridir. 2026-06 ve sonrası
+hâlâ saklıdır (`2026-12-27-portfolio-shadow-spec.md` eki).

@@ -22,6 +22,9 @@ kripto perpetual'ları (`contractType = PERPETUAL`, `underlyingType = COIN`).
 
 ## Ek — 180 günlük bakışın öne alınması (2026-12-27, getiri okunmadan push'lanır)
 
+> **BEKLİYOR — pencere açılmadı.** 2026-06 ve sonrası deponun ortak saklı dönemidir; `tools/binance_archive_panel.py` indirmeyi
+> reddeder. Açmak operatörün açık kararını ister. Veri indirilmedi, hiçbir getiri okunmadı.
+
 Arşivde 2026-06-01 → 2026-11-30 (183 gün) var ve P1 / N3 bu dönemde hiç koşulmadı. Yukarıdaki 180 gün kuralı bu pencereye
 **bir kez** uygulanır; VPS kaydı ayrıca sürer.
 
