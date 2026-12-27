@@ -33,6 +33,10 @@ PANEL = Path("cache/archive_panel/futures_2020-08_2023-08")
 FLOW = Path("cache/archive_flow/futures_2021-02_2023-08")
 METRICS = Path("cache/archive_flow/metrics_sundays.parquet")
 NEW = REPO / "docs/research/outputs/2026-12-27-new-information/dev.json"
+COMBINED = REPO / "docs/research/outputs/2026-12-27-combined-portfolio/dev.json"
+SEALED = ("2023-09-01", "2026-05-31")
+SEALED_PANELS = [Path("cache/archive_sealed") / f"futures_{a}_{b}" for a, b in
+                 (("2023-03", "2024-03"), ("2024-04", "2025-04"), ("2025-05", "2026-05"))]
 LATE = ("2021-12-19", "2022-10-31")       # first scored day and split of N4 and N5
 
 
@@ -60,16 +64,16 @@ def fetch() -> None:
     print(f"{len(got)} of {len(jobs)} Sunday readings")
 
 
-def score_window(r: sl.Result, start: str, split: str) -> dict:
-    net = r.net.loc[start:ladder.END]
+def score_window(r: sl.Result, start: str, split: str, end: str = ladder.END) -> dict:
+    net = r.net.loc[start:end]
     curve = (1 + net).cumprod()
     months = len(net) * 12 / pt.YEAR
     return {"days": len(net), "sharpe": ladder.sharpe(net), "h1": ladder.sharpe(net.loc[:split]),
             "h2": ladder.sharpe(net.loc[net.index > split]),
             "monthly": float(curve.iloc[-1] ** (1 / months) - 1) if (curve > 0).all() else None,
             "total": float(net.sum()), "max_drawdown": float((curve / curve.cummax() - 1).min()),
-            "turnover_per_week": float(r.turnover.loc[start:ladder.END].mean() * 7),
-            "without_best": ni.without_best(r.by_symbol.loc[start:ladder.END]),
+            "turnover_per_week": float(r.turnover.loc[start:end].mean() * 7),
+            "without_best": ni.without_best(r.by_symbol.loc[start:end]),
             "by_year": {str(y): float(g.sum()) for y, g in net.groupby(net.index.year)}}
 
 
@@ -98,22 +102,67 @@ def size_curve(net: pd.Series, sizes=(1, 2, 3, 4, 5, 6, 8, 10)) -> dict:
     return out
 
 
-def taker_signal(m: dict) -> pd.DataFrame:
+def taker_signal(m: dict, folder: Path = FLOW) -> pd.DataFrame:
     members = sl._members(m["eligible"])
-    flow = {f: pd.read_parquet(FLOW / f"{f}.parquet").loc[:ladder.END].reindex(columns=m["close"].columns)
+    flow = {f: pd.read_parquet(folder / f"{f}.parquet").loc[:m["close"].index[-1]].reindex(columns=m["close"].columns)
             for f in ("taker_buy_quote", "quote_volume")}
     taker = ni.taker_score(flow["taker_buy_quote"], flow["quote_volume"],
                            members.reindex(flow["quote_volume"].index)).reindex(m["close"].index)
     return taker
 
 
+def portfolio(m: dict, archive_start: str, folder: Path = FLOW, last_listing: str | None = None):
+    """Runner for the parts of P1; its argument multiplies every cost."""
+    listed = ni.listing_weights(m["close"], 30, archive_start=archive_start, last_listing=last_listing)
+    plan = {"N1": (listed, {"band": 0.25}),
+            "N3": (sl.weights(m["close"], m["eligible"], taker_signal(m, folder)), {}),
+            "S4": (sl.weights(m["close"], m["eligible"], sl.scores("S4", m, m["eligible"])), {"stop": 2})}
+    return lambda x: {n: sl.simulate(m, w, m["atr"], cost=pt.COST_PER_LEG * x, stop_slip=sl.STOP_SLIP * x, **k)
+                      for n, (w, k) in plan.items()}
+
+
+def sealed_verdict(d: dict, dev_sharpe: float) -> dict:
+    checks = {"lower_bound_positive": d["lb95"] > 0, "sharpe_at_least_half_of_dev": d["sharpe"] >= dev_sharpe / 2,
+              "positive_without_best": d["without_best"] > 0}
+    return {"checks": checks, "verdict": "PASS" if all(checks.values()) else "FAIL"}
+
+
+def open_sealed(out: Path) -> int:
+    """The one read of the sealed window for P1 (spec appendix)."""
+    if out.exists():
+        print("refused: the sealed window is read once", file=sys.stderr)
+        return 3
+    first, last = SEALED
+    raw = [{f: pd.read_parquet(d / f"{f}.parquet") for f in ap.FIELDS} for d in SEALED_PANELS]
+    m = {f: pd.concat([x[f] for x in raw]).loc[:last] for f in ap.FIELDS}
+    whole_dir = SEALED_PANELS[0].parent / "sealed_whole"
+    whole_dir.mkdir(exist_ok=True)
+    for f in ("taker_buy_quote", "quote_volume"):
+        m[f].to_parquet(whole_dir / f"{f}.parquet")
+    m |= {"eligible": pt.universe(m["close"], m["quote_volume"]), "atr": sl.atr(m)}
+    run = portfolio(m, "2023-03-01", whole_dir, last_listing="2026-01-31")
+    parts, twice = run(1), average(list(run(2).values()))
+    whole = average(list(parts.values()))
+    net, middle = whole.net.loc[first:last], "2025-01-15"
+    d = score_window(whole, first, middle, last)
+    d |= {"lb95": pt.block_bootstrap_lb(net), "double_cost_total": float(twice.net.loc[first:last].sum()),
+          "size_curve": size_curve(net),
+          "by_quarter": {str(q): float(g.sum()) for q, g in net.groupby(net.index.to_period("Q"))}}
+    dev = json.loads(COMBINED.read_text(encoding="utf-8"))["P1"]["sharpe"]
+    first_day = m["close"].apply(pd.Series.first_valid_index)
+    report = {"window": SEALED, "P1": d, **sealed_verdict(d, dev),
+              "symbols": int(m["close"].shape[1]),
+              "listings": int(((first_day > first) & (first_day <= "2026-01-31")).sum()),
+              "parts": {n: score_window(r, first, middle, last) for n, r in parts.items()}}
+    text = json.dumps(report, indent=1)
+    out.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0
+
+
 def combined(m: dict) -> dict:
     """P1 of docs/research/2026-12-27-combined-portfolio-spec.md."""
-    plan = {"N1": (ni.listing_weights(m["close"], 30, archive_start="2020-08-01"), {"band": 0.25}),
-            "N3": (sl.weights(m["close"], m["eligible"], taker_signal(m)), {}),
-            "S4": (sl.weights(m["close"], m["eligible"], sl.scores("S4", m, m["eligible"])), {"stop": 2})}
-    run = lambda x: {n: sl.simulate(m, w, m["atr"], cost=pt.COST_PER_LEG * x, stop_slip=sl.STOP_SLIP * x, **k)
-                     for n, (w, k) in plan.items()}
+    run = portfolio(m, "2020-08-01")
     parts = run(1)
     whole = average(list(parts.values()))
     d = score_window(whole, ladder.START, ladder.SPLIT)
@@ -161,12 +210,14 @@ def run_all() -> dict:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("fetch", "run", "combine"))
+    p.add_argument("stage", choices=("fetch", "run", "combine", "open"))
     p.add_argument("--out")
     a = p.parse_args(argv)
     if a.stage == "fetch":
         fetch()
         return 0
+    if a.stage == "open":
+        return open_sealed(Path(a.out))
     if a.stage == "combine":
         report = combined(ladder.load(PANEL))
         text = json.dumps(report, indent=1)

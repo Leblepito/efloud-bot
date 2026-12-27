@@ -24,3 +24,14 @@ iki kat masrafta > 0, en iyi 2 coin + ay çıkınca > 0). Aday ise saklı dönem
 okunur. PASS ⇔ NET ortalamanın %95 tek yönlü alt sınırı > 0; Sharpe ≥ DEV'in yarısı; en iyi 2 coin + ay çıkınca NET > 0.
 
 Aday değilse saklı dönem açılmaz. Rapor: aylık %7 ve %10 için gereken boyut ve o boyutta düşüş.
+
+## Ek — saklı dönem istisnası (2026-12-27, okumadan önce push'lanır)
+
+DEV'de DSR 0.75 çıktı ve yukarıdaki kurala göre saklı dönem açılmayacaktı. Operatörün "sonuca ulaşana kadar devam et,
+sorma, önerdiğin şekilde ilerle" talimatıyla bu kural için **istisna** yapılıyor; 0.90 eşiği değişmiş sayılmaz. İstisna
+okumanın tarafsızlığını bozmaz: tek kural okunur ve PASS ölçütleri yukarıdakiyle aynıdır. Bedeli pencerenin harcanmasıdır.
+
+- Pencere 2023-09-01 → 2026-05-31, P1, tek okuma. Isınma verisi 2023-03'ten. Kural, masraf ve boyut değişmez.
+- N1 yalnız 2026-01-31'e kadar listelenenleri alır: dışlama listesi sonraki hisse/emtia kontratlarını içermiyor
+  (`portfolio_trend_excluded.txt` başlığı). Getiri görülmeden seçildi.
+- FAIL olursa P1 kapanır ve bu pencerede başka varyant denenmez.

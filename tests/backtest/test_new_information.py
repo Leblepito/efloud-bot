@@ -56,3 +56,9 @@ def test_without_best_removes_two_coins_and_the_best_month():
     by.iloc[0] = [5, 4, 1, 0]
     by.iloc[40] = [0, 0, 0, 0.5]
     assert ni.without_best(by) == pytest.approx(0.5)
+
+
+def test_listings_after_the_last_allowed_day_are_ignored():
+    args = dict(hold=3, archive_start="2021-12-01", known=["OLD", "BTCUSDT"])
+    assert (ni.listing_weights(_close(), last_listing="2022-01-03", **args) == 0).all().all()
+    assert (ni.listing_weights(_close(), last_listing="2022-01-04", **args)["NEW"] < 0).any()

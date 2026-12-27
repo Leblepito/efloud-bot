@@ -15,13 +15,15 @@ SLOT = 1 / 20
 
 
 def listing_weights(close: pd.DataFrame, hold: int, archive_start: str, known=(),
-                    hedge: str = "BTCUSDT") -> pd.DataFrame:
+                    hedge: str = "BTCUSDT", last_listing: str | None = None) -> pd.DataFrame:
     """Short each new contract for ``hold`` days from its third daily open."""
     first = close.apply(pd.Series.first_valid_index)
     month_end = pd.Timestamp(archive_start) + pd.offsets.MonthEnd(1)
     w = pd.DataFrame(0.0, close.index, close.columns)
     for name, day in first.dropna().items():
         if name == hedge or name in known or day <= month_end:
+            continue
+        if last_listing is not None and day > pd.Timestamp(last_listing):
             continue
         decide = day + pd.Timedelta(days=1)
         w.loc[decide:decide + pd.Timedelta(days=hold - 1), name] = -SLOT

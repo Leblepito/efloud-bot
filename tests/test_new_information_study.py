@@ -44,3 +44,13 @@ def test_size_curve_reports_ruin():
     net = pd.Series([0.1, -0.2, 0.15], pd.date_range("2022-01-01", periods=3))
     got = st.size_curve(net, (1, 5))
     assert got["1"]["monthly"] is not None and got["5"]["monthly"] is None
+
+
+def test_sealed_verdict_uses_the_three_fixed_criteria(tmp_path, capsys):
+    good = {"lb95": 1e-6, "sharpe": 0.71, "without_best": 0.01}
+    assert st.sealed_verdict(good, dev_sharpe=1.42)["verdict"] == "PASS"
+    for bad in ({"lb95": 0.0}, {"sharpe": 0.70}, {"without_best": 0.0}):
+        assert st.sealed_verdict(good | bad, dev_sharpe=1.42)["verdict"] == "FAIL"
+    out = tmp_path / "sealed.json"
+    out.write_text("{}")
+    assert st.main(["open", "--out", str(out)]) == 3 and "once" in capsys.readouterr().err
