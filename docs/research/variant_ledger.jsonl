@@ -64,3 +64,4 @@
 {"family": "new-information_1d_DEV-2021-03-01_2023-08-30", "variant": "N3", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-new-information-spec.md", "desc": "follow 7d taker buy share"}
 {"family": "new-information_1d_DEV-2021-03-01_2023-08-30", "variant": "N4", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-new-information-spec.md", "desc": "fade 7d open interest growth"}
 {"family": "new-information_1d_DEV-2021-03-01_2023-08-30", "variant": "N5", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-new-information-spec.md", "desc": "fade long/short account ratio"}
+{"family": "combined-portfolio_1d_DEV-2021-03-01_2023-08-30", "variant": "P1", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-combined-portfolio-spec.md", "desc": "equal thirds of N1, N3 and S4 + 2 ATR stop"}

@@ -1,0 +1,175 @@
+{
+ "family": "new-information_1d_DEV-2021-03-01_2023-08-30",
+ "k": 5,
+ "all_trials": 33,
+ "trial_sd": 0.42376079326275623,
+ "variants": {
+  "N1": {
+   "days": 913,
+   "sharpe": 1.1368388384720867,
+   "h1": 0.6903185323280955,
+   "h2": 1.635999643816832,
+   "monthly": 0.019028450457488022,
+   "total": 0.6268184451687907,
+   "max_drawdown": -0.12070233455792312,
+   "turnover_per_week": 0.18843775893134534,
+   "without_best": 0.36663437812757893,
+   "by_year": {
+    "2021": 0.17719092089338462,
+    "2022": 0.12623717508525845,
+    "2023": 0.3233903491901477
+   },
+   "dsr": 0.6469850582533905,
+   "double_cost_total": 0.6038746864496312,
+   "checks": {
+    "sharpe_at_least_1": true,
+    "both_halves_positive": true,
+    "dsr_at_least_0.90": false,
+    "positive_at_double_cost": true,
+    "positive_without_best": true
+   },
+   "candidate": false
+  },
+  "N2": {
+   "days": 913,
+   "sharpe": 0.6436958503010092,
+   "h1": -0.020252286024983916,
+   "h2": 1.7428385871411518,
+   "monthly": 0.016366589417941446,
+   "total": 0.7678605297750846,
+   "max_drawdown": -0.40953035885772604,
+   "turnover_per_week": 0.262943311711797,
+   "without_best": 0.314931789304847,
+   "by_year": {
+    "2021": -0.2630848293649266,
+    "2022": 0.29275810084583864,
+    "2023": 0.7381872582941728
+   },
+   "dsr": 0.3432897106849685,
+   "double_cost_total": 0.6671171801452236,
+   "checks": {
+    "sharpe_at_least_1": false,
+    "both_halves_positive": false,
+    "dsr_at_least_0.90": false,
+    "positive_at_double_cost": true,
+    "positive_without_best": true
+   },
+   "candidate": false
+  },
+  "N3": {
+   "days": 913,
+   "sharpe": 0.7610137515916396,
+   "h1": 1.3587786060627778,
+   "h2": 0.1816213118974003,
+   "monthly": 0.011950051179253629,
+   "total": 0.4164097527959497,
+   "max_drawdown": -0.1909197614135535,
+   "turnover_per_week": 1.1175206538392812,
+   "without_best": 0.03945781949589186,
+   "by_year": {
+    "2021": 0.3146150755134105,
+    "2022": 0.11059267126306621,
+    "2023": -0.00879799398052699
+   },
+   "dsr": 0.4160967154466532,
+   "double_cost_total": 0.24166497067816328,
+   "checks": {
+    "sharpe_at_least_1": false,
+    "both_halves_positive": true,
+    "dsr_at_least_0.90": false,
+    "positive_at_double_cost": true,
+    "positive_without_best": true
+   },
+   "candidate": false
+  },
+  "N4": {
+   "days": 620,
+   "sharpe": -0.833853503198033,
+   "h1": -1.0613225774849318,
+   "h2": -0.6117348063145607,
+   "monthly": -0.015793348114247596,
+   "total": -0.28900928483296917,
+   "max_drawdown": -0.33738789481458853,
+   "turnover_per_week": 2.0586299124015772,
+   "without_best": -0.5162366510887986,
+   "by_year": {
+    "2021": -0.0061692664270264486,
+    "2022": -0.10299892628551782,
+    "2023": -0.17984109212042493
+   },
+   "dsr": 0.011784477039927743,
+   "double_cost_total": -0.5086762509301771,
+   "checks": {
+    "sharpe_at_least_1": false,
+    "both_halves_positive": false,
+    "dsr_at_least_0.90": false,
+    "positive_at_double_cost": false,
+    "positive_without_best": false
+   },
+   "candidate": false
+  },
+  "N5": {
+   "days": 620,
+   "sharpe": 0.8975530827317606,
+   "h1": 1.2726966813985898,
+   "h2": 0.5295651643451887,
+   "monthly": 0.014987628370707107,
+   "total": 0.34773989707505937,
+   "max_drawdown": -0.17831941594570389,
+   "turnover_per_week": 0.9523011405105849,
+   "without_best": 0.02284213707484259,
+   "by_year": {
+    "2021": 0.005646533782616273,
+    "2022": 0.4379027516051208,
+    "2023": -0.09580938831267777
+   },
+   "dsr": 0.5012186465847804,
+   "double_cost_total": 0.24674899050229096,
+   "checks": {
+    "sharpe_at_least_1": false,
+    "both_halves_positive": true,
+    "dsr_at_least_0.90": false,
+    "positive_at_double_cost": true,
+    "positive_without_best": true
+   },
+   "candidate": false
+  }
+ },
+ "correlation": {
+  "N1": {
+   "N1": 1.0,
+   "N2": 0.81,
+   "N3": 0.09,
+   "N4": 0.02,
+   "N5": 0.05
+  },
+  "N2": {
+   "N1": 0.81,
+   "N2": 1.0,
+   "N3": 0.17,
+   "N4": 0.13,
+   "N5": 0.15
+  },
+  "N3": {
+   "N1": 0.09,
+   "N2": 0.17,
+   "N3": 1.0,
+   "N4": -0.06,
+   "N5": 0.74
+  },
+  "N4": {
+   "N1": 0.02,
+   "N2": 0.13,
+   "N3": -0.06,
+   "N4": 1.0,
+   "N5": 0.04
+  },
+  "N5": {
+   "N1": 0.05,
+   "N2": 0.15,
+   "N3": 0.74,
+   "N4": 0.04,
+   "N5": 1.0
+  }
+ }
+}
