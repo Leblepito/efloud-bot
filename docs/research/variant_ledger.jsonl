@@ -55,3 +55,7 @@
 {"family": "strategy-ladder_1d_top30_DEV-2021-03-01_2023-08-30", "variant": "DD", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-strategy-ladder-spec.md", "desc": "half size below -10% drawdown"}
 {"family": "strategy-ladder_1d_top30_DEV-2021-03-01_2023-08-30", "variant": "BTC200", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-strategy-ladder-spec.md", "desc": "BTC 200-day direction filter"}
 {"family": "strategy-ladder_1d_top30_DEV-2021-03-01_2023-08-30", "variant": "BAND", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-strategy-ladder-spec.md", "desc": "no trade below 25% weight change"}
+{"family": "funding-carry_1d_DEV-2021-03-01_2023-08-30", "variant": "F1", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-funding-carry-spec.md", "desc": "spot long + perp short: BTC+ETH always hedged"}
+{"family": "funding-carry_1d_DEV-2021-03-01_2023-08-30", "variant": "F2", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-funding-carry-spec.md", "desc": "spot long + perp short: BTC+ETH, 7d funding >10%/y in, <3%/y out"}
+{"family": "funding-carry_1d_DEV-2021-03-01_2023-08-30", "variant": "F3", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-funding-carry-spec.md", "desc": "spot long + perp short: top30 up to 10 pairs, 7d funding"}
+{"family": "funding-carry_1d_DEV-2021-03-01_2023-08-30", "variant": "F4", "registered_at": "2026-12-27", "spec": "docs/research/2026-12-27-funding-carry-spec.md", "desc": "spot long + perp short: top30 up to 10 pairs, 30d funding"}
