@@ -58,6 +58,8 @@
 | 2026-12-26 | Birleşik emir: canlı giriş yalnız günlük EMA 10/50 yönündeyse | bu PR | 2025-06-13 → 2026-06-08, 10 sembol: canlı n=683 NET −0.34 R [−0.47, −0.20], PF 0.63; L3 n=264 NET −0.09 R, PF 0.89; varyant 1 | NO-GO — zarar azalıyor, kâra dönmüyor; birleştirme kodlanmadı | `docs/research/2026-12-26-ema-agreement-result.md` |
 | 2026-12-27 | Strateji merdiveni: 8 sinyal + birleştirme + SL/TP + koruma (dört dış repodan fikirler) | bu PR | 2021-03 → 2023-08, ilk 30 coin: final (düşük oynaklık + 2 ATR stop) NET Sharpe 0.52, aylık +0.79 %, düşüş −26 %; DSR 0.43 (eşik 0.90); k = 24 | NO-GO — aylık %7–10'a hiçbir boyutta ulaşılmıyor; saklı dönem açılmadı | `docs/research/2026-12-27-strategy-ladder-result.md` |
 | 2026-12-27 | Funding taşıma: spot long + futures short | bu PR | 2021-03 → 2023-08: F1 (BTC + ETH, hep açık) NET +7.2 %/yıl, düşüş -0.6 %, ikinci yarı toplam +3.5 %; k = 4 | ADAY — saklı dönem okuması operatör kararı; canlı izni değil | `docs/research/2026-12-27-funding-carry-result.md` |
+| 2026-12-27 | Düzeltme: üstteki funding satırı — saklı dönem F1 için okundu | bu PR | 2023-09 → 2026-05, BTC + ETH: NET +4.94 %/yıl (eşik %5) | FAIL — family kapandı | `docs/research/2026-12-27-funding-carry-result.md` |
+| 2026-12-27 | Fiyat dışı bilgi (listelenme, akış, açık pozisyon) ve birleşik portföy P1 | bu PR | 2021-03 → 2023-08: P1 NET Sharpe 1.42, aylık +1.44 %, düşüş -10 %, DSR 0.75; toplam deneme 34 | ADAY YOK — DSR eşiği geçilmedi; saklı dönem açılmadı | `docs/research/2026-12-27-new-information-result.md` |
 
 **Okuma:** her düğüm bir öncekinin şikâyetine yanıt; BT-23 = 6.0 ve `min_sl_atr` 2.0 dışında hiçbiri NET-cost
 kapısını geçerek canlıya girmedi. Negatiflik motor değiştikçe sürdü → ortak etken maliyet/R oranı ve giriş

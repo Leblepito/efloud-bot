@@ -103,6 +103,7 @@ MODULES: tuple[Module, ...] = (
            ("backtest/", "scripts/evaluate_backtest_gates.py",
             "tools/binance_archive_panel.py", "tools/portfolio_trend_study.py",
             "tools/strategy_ladder_study.py", "tools/funding_carry_study.py",
+            "tools/new_information_study.py",
             "tools/wick_replication.py"),
            note="ADR-0003 gate. Slow full-engine tests run in the CI job `backtest (slow)`."),
     Module("scripts-misc", "Other operator/analysis scripts", ("scripts/",)),

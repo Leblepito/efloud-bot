@@ -578,3 +578,9 @@
 - ne yapıldı: ön kayıtlı 4 varyant koşuldu; F1 (BTC + ETH, hep açık) ADAY. Saklı dönem açılmadı, canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-funding-carry-result.md`.
 - VPS: N/A
 - istek: operator → saklı dönem F1 için okunsun mu kararı
+
+## 2026-12-27 — Funding saklı okuması + fiyat dışı bilgi + birleşik portföy
+- task: operatör isteği | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: F1 saklı dönemde FAIL (%4.94/yıl). Beş yeni sinyal ve birleşik P1 DEV'de koşuldu; P1 Sharpe 1.42 ama DSR 0.75, aday değil. Canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-new-information-result.md`.
+- VPS: N/A
+- istek: operator → P1 için saklı dönem istisnası ya da gölge kayıt kararı

@@ -2,7 +2,7 @@
 
     python tools/binance_archive_panel.py --market futures --start 2020-08 --end 2023-08
 
-Writes open/high/low/close/quote_volume/funding parquet files under cache/archive_panel/.
+Writes one parquet file per name in FIELDS files under cache/archive_panel/.
 Delisted symbols are included, because the archive keeps them. Each zip is checked
 against its published SHA-256; a missing month stays NaN, any other error stops.
 Days without volume are dropped: the archive repeats a frozen price after a delisting.
@@ -27,7 +27,7 @@ import pandas as pd
 
 HOST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
 KLINES = {"futures": "data/futures/um/monthly/klines/", "spot": "data/spot/monthly/klines/"}
-FIELDS = ("open", "high", "low", "close", "quote_volume", "funding")
+FIELDS = ("open", "high", "low", "close", "quote_volume", "taker_buy_quote", "funding")
 FUNDING = "data/futures/um/monthly/fundingRate/"
 
 
@@ -83,7 +83,7 @@ def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFram
     k = pd.concat([f.set_axis(range(f.shape[1]), axis=1) for f in [k, *found]], ignore_index=True)
     out = pd.DataFrame({"open": k.iloc[:, 1], "high": k.iloc[:, 2],
                         "low": k.iloc[:, 3], "close": k.iloc[:, 4],
-                        "quote_volume": k.iloc[:, 7]}).astype(float).set_index(utc_day(k.iloc[:, 0]))
+                        "quote_volume": k.iloc[:, 7], "taker_buy_quote": k.iloc[:, 10]}).astype(float).set_index(utc_day(k.iloc[:, 0]))
     out["funding"] = np.nan
     if market == "futures":
         f = read_zip(f"{FUNDING}{symbol}/{symbol}-fundingRate-{month}.zip", get)

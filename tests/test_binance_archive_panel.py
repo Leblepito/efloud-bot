@@ -34,7 +34,8 @@ FUND = ("calc_time,funding_interval_hours,last_funding_rate\n"
 def test_reads_one_month_and_sums_the_days_funding():
     d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW, F: FUND}))
     assert d.loc["2022-01-01"].to_dict() == pytest.approx(
-        {"open": 10, "high": 12, "low": 9, "close": 11, "quote_volume": 55, "funding": -0.0002})
+        {"open": 10, "high": 12, "low": 9, "close": 11, "quote_volume": 55,
+         "taker_buy_quote": 1, "funding": -0.0002})
 
 
 def test_header_row_and_microsecond_stamps_are_understood():

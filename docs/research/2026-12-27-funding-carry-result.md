@@ -43,3 +43,10 @@ Bot yalnız futures işler; spot bacağı, iki bacağı eşleyen emir mantığı
 Saklı dönem 2023-09-01 → 2026-05-31 yalnız **F1** için, tek kez, aynı masrafla okunur. **PASS** ⇔ hepsi: NET yıllık ≥ %5;
 günlük ortalamanın %95 tek yönlü alt sınırı > 0; en büyük düşüş ≤ %10; iki kat masrafta NET > 0. FAIL olursa family
 kapanır. PASS canlı izni değildir (ADR-0003, ADR-0011).
+
+## Ek — saklı dönem okuması (2026-12-27): FAIL, family kapandı
+
+Yalnız BTC ve ETH, 2023-09-01 → 2026-05-31, tek okuma (`6d0fcc0`). Yetki: operatörün "önerdiğin şekilde devam et, sorma"
+talimatı. NET yıllık **+4.94 %** (eşik %5), en büyük düşüş -0.5 %, alt sınır > 0, iki kat masrafta pozitif. Dört ölçütten
+üçü geçti, getiri ölçütü 0.06 puanla kaldı. Eşik sonradan değiştirilmedi. 2026'nın ilk iki çeyreğinde getiri sıfır (-0.01 %,
++0.01 %): bugün için pratik değeri de yok. Diğer coin'lerin saklı dönemi kapalı kaldı.

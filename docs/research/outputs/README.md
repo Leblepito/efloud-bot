@@ -20,3 +20,4 @@ işlem geçmişi veya secret İÇERMEZ). Commit'lemeden önce yerel yollar genel
 | `2026-12-26-ema-agreement/` | klasördeki betik; `2026-12-26-entry-vs-random/` işlem satırları + USD-M günlük kapanış | `docs/research/2026-12-26-ema-agreement-result.md` |
 | `2026-12-27-strategy-ladder/` | `tools/strategy_ladder_study.py`, 24 deneme, yalnız geliştirme dönemi | `docs/research/2026-12-27-strategy-ladder-result.md` |
 | `2026-12-27-funding-carry/` | `tools/funding_carry_study.py`, 4 varyant, yalnız geliştirme dönemi | `docs/research/2026-12-27-funding-carry-result.md` |
+| `2026-12-27-new-information/`, `2026-12-27-combined-portfolio/` | `tools/new_information_study.py`, 5 + 1 deneme, yalnız geliştirme dönemi | `docs/research/2026-12-27-new-information-result.md` |
