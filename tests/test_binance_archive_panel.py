@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import io
 import zipfile
 
@@ -31,7 +32,8 @@ FUND = ("calc_time,funding_interval_hours,last_funding_rate\n"
 
 def test_reads_one_month_and_sums_the_days_funding():
     d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW, F: FUND}))
-    assert d.loc["2022-01-01"].tolist() == pytest.approx([10, 11, 55, -0.0002])
+    assert d.loc["2022-01-01"].to_dict() == pytest.approx(
+        {"open": 10, "high": 12, "low": 9, "close": 11, "quote_volume": 55, "funding": -0.0002})
 
 
 def test_header_row_and_microsecond_stamps_are_understood():
@@ -92,3 +94,16 @@ def test_days_missing_from_the_monthly_file_come_from_the_daily_archive():
     daily = "data/futures/um/daily/klines/AUSDT/1d/AUSDT-1d-2022-01-02.zip"
     d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW, F: FUND, daily: second}))
     assert d.close.tolist() == [11, 13]
+
+
+def test_dropped_connection_is_retried(monkeypatch):
+    calls = []
+
+    def flaky(url, timeout):
+        calls.append(url)
+        if len(calls) < 3:
+            raise http.client.RemoteDisconnected("closed")
+        return io.BytesIO(b"ok")
+
+    monkeypatch.setattr(ap.urllib.request, "urlopen", flaky)
+    assert ap.fetch("https://x") == b"ok"
