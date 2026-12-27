@@ -559,3 +559,10 @@
 - ne yapıldı: kayıtlı işlemlerde "iki strateji aynı yöndeyse gir" kuralı ölçüldü; NO-GO (canlı −0.34 R, L3 −0.09 R). Rapor: `docs/research/2026-12-26-ema-agreement-result.md`.
 - VPS: N/A
 - istek: —
+
+## 2026-12-27 18:32 UTC — V1 yeni girişler açıldı (K1 geri alındı)
+- task: operatör isteği | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: operatör `EFLOUD_PAUSE_NEW_ENTRIES=false` yapıp `efloud-bot` + `alerter`'ı yeniden oluşturdu ve döngüyü başlattı. Çıktı: `effective=False`, healthz `ok`, breaker OPEN. Kod ve config değişmedi.
+- VPS: N/A
+- not: strateji ADR-0011'i geçmedi; operatör riski bilerek aldı, kapanışları elle yapacak. Önerilen durma noktası 20 işlem ya da −$27.
+- istek: operator → durma noktasında girişleri kapat, işlemleri incelemeye gönder
