@@ -3,6 +3,7 @@ import http.client
 import io
 import zipfile
 
+import pandas as pd
 import pytest
 
 from tools import binance_archive_panel as ap
@@ -107,3 +108,14 @@ def test_dropped_connection_is_retried(monkeypatch):
 
     monkeypatch.setattr(ap.urllib.request, "urlopen", flaky)
     assert ap.fetch("https://x") == b"ok"
+
+
+def test_only_the_named_symbols_can_be_downloaded(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(ap, "list_symbols", lambda *a: ["AUSDT", "BUSDT"])
+    monkeypatch.setattr(ap, "listed_months", lambda market, s, *a: seen.append(s) or ["2022-01"])
+    day = pd.DataFrame({f: [1.0] for f in ap.FIELDS}, pd.DatetimeIndex(["2022-01-01"]))
+    monkeypatch.setattr(ap, "symbol_month", lambda *a: day)
+    args = ["--market", "spot", "--start", "2022-01", "--end", "2022-01", "--out", str(tmp_path)]
+    assert ap.main([*args, "--only", "BUSDT,ZUSDT"]) == 0
+    assert seen == ["BUSDT"]

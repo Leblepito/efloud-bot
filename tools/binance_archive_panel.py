@@ -27,6 +27,7 @@ import pandas as pd
 
 HOST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
 KLINES = {"futures": "data/futures/um/monthly/klines/", "spot": "data/spot/monthly/klines/"}
+FIELDS = ("open", "high", "low", "close", "quote_volume", "funding")
 FUNDING = "data/futures/um/monthly/fundingRate/"
 
 
@@ -114,6 +115,7 @@ def main(argv=None) -> int:
     ap.add_argument("--market", choices=sorted(KLINES), required=True)
     ap.add_argument("--start", required=True, help="YYYY-MM")
     ap.add_argument("--end", required=True, help="YYYY-MM, inclusive")
+    ap.add_argument("--only", help="comma-separated symbols; default is every listed one")
     ap.add_argument("--exclude", default="docs/research/portfolio_trend_excluded.txt")
     ap.add_argument("--out", default="cache/archive_panel")
     a = ap.parse_args(argv)
@@ -123,6 +125,8 @@ def main(argv=None) -> int:
     lines = Path(a.exclude).read_text(encoding="utf-8").splitlines()
     excluded = {x.split("#")[0].strip() for x in lines} - {""}
     symbols = list_symbols(a.market, excluded)
+    if a.only:
+        symbols = [s for s in symbols if s in set(a.only.split(","))]
     with ThreadPoolExecutor(64) as pool:
         months = pool.map(lambda s: listed_months(a.market, s, a.start, a.end), symbols)
         jobs = [(s, m) for s, found in zip(symbols, months) for m in found]
@@ -135,7 +139,7 @@ def main(argv=None) -> int:
     days = pd.date_range(f"{a.start}-01", pd.Period(a.end, "M").end_time.normalize(), freq="D")
     out = Path(a.out) / f"{a.market}_{a.start}_{a.end}"
     out.mkdir(parents=True, exist_ok=True)
-    for field in ("open", "high", "low", "close", "quote_volume", "funding"):
+    for field in FIELDS:
         pd.DataFrame({s: d[field] for s, d in merged.items()}).reindex(days).to_parquet(
             out / f"{field}.parquet")
     print(f"{len(merged)} symbols, {len(days)} days -> {out}")

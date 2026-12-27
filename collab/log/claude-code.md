@@ -572,3 +572,9 @@
 - ne yapıldı: ön kayıtlı 24 deneme (sinyaller, birleştirme, SL/TP, koruma) günlük ilk 30 coin'de koşuldu; NO-GO. Saklı dönem açılmadı, canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-strategy-ladder-result.md`.
 - VPS: N/A
 - istek: —
+
+## 2026-12-27 — Funding taşıma çalışması (spot long + futures short)
+- task: operatör isteği | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: ön kayıtlı 4 varyant koşuldu; F1 (BTC + ETH, hep açık) ADAY. Saklı dönem açılmadı, canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-funding-carry-result.md`.
+- VPS: N/A
+- istek: operator → saklı dönem F1 için okunsun mu kararı
