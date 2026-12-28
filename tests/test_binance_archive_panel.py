@@ -1,7 +1,9 @@
 import hashlib
+import http.client
 import io
 import zipfile
 
+import pandas as pd
 import pytest
 
 from tools import binance_archive_panel as ap
@@ -31,7 +33,9 @@ FUND = ("calc_time,funding_interval_hours,last_funding_rate\n"
 
 def test_reads_one_month_and_sums_the_days_funding():
     d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW, F: FUND}))
-    assert d.loc["2022-01-01"].tolist() == pytest.approx([10, 11, 55, -0.0002])
+    assert d.loc["2022-01-01"].to_dict() == pytest.approx(
+        {"open": 10, "high": 12, "low": 9, "close": 11, "quote_volume": 55,
+         "taker_buy_quote": 1, "funding": -0.0002})
 
 
 def test_header_row_and_microsecond_stamps_are_understood():
@@ -92,3 +96,39 @@ def test_days_missing_from_the_monthly_file_come_from_the_daily_archive():
     daily = "data/futures/um/daily/klines/AUSDT/1d/AUSDT-1d-2022-01-02.zip"
     d = ap.symbol_month("futures", "AUSDT", "2022-01", _archive({K: ROW, F: FUND, daily: second}))
     assert d.close.tolist() == [11, 13]
+
+
+def test_dropped_connection_is_retried(monkeypatch):
+    calls = []
+
+    def flaky(url, timeout):
+        calls.append(url)
+        if len(calls) < 3:
+            raise http.client.RemoteDisconnected("closed")
+        return io.BytesIO(b"ok")
+
+    monkeypatch.setattr(ap.urllib.request, "urlopen", flaky)
+    assert ap.fetch("https://x") == b"ok"
+
+
+def test_only_the_named_symbols_can_be_downloaded(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(ap, "list_symbols", lambda *a: ["AUSDT", "BUSDT"])
+    monkeypatch.setattr(ap, "listed_months", lambda market, s, *a: seen.append(s) or ["2022-01"])
+    day = pd.DataFrame({f: [1.0] for f in ap.FIELDS}, pd.DatetimeIndex(["2022-01-01"]))
+    monkeypatch.setattr(ap, "symbol_month", lambda *a: day)
+    args = ["--market", "spot", "--start", "2022-01", "--end", "2022-01", "--out", str(tmp_path)]
+    assert ap.main([*args, "--only", "BUSDT,ZUSDT"]) == 0
+    assert seen == ["BUSDT"]
+
+
+def test_holdout_months_need_the_explicit_flag(tmp_path, monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(ap, "list_symbols", lambda *a, **k: seen.append(a) or [])
+    args = ["--market", "futures", "--start", "2026-06", "--end", "2026-11", "--out", str(tmp_path)]
+    assert ap.main(args) == 3 and not seen
+    try:
+        ap.main([*args, "--open-holdout"])
+    except Exception:
+        pass                                  # no symbols: only the gate matters here
+    assert seen

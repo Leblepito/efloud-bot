@@ -566,3 +566,28 @@
 - VPS: N/A
 - not: strateji ADR-0011'i geçmedi; operatör riski bilerek aldı, kapanışları elle yapacak. Önerilen durma noktası 20 işlem ya da −$27.
 - istek: operator → durma noktasında girişleri kapat, işlemleri incelemeye gönder
+
+## 2026-12-27 — Strateji merdiveni (nautilus_trader, qlib, freqtrade, TradingAgents fikirleri)
+- task: operatör isteği | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: ön kayıtlı 24 deneme (sinyaller, birleştirme, SL/TP, koruma) günlük ilk 30 coin'de koşuldu; NO-GO. Saklı dönem açılmadı, canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-strategy-ladder-result.md`.
+- VPS: N/A
+- istek: —
+
+## 2026-12-27 — Funding taşıma çalışması (spot long + futures short)
+- task: operatör isteği | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: ön kayıtlı 4 varyant koşuldu; F1 (BTC + ETH, hep açık) ADAY. Saklı dönem açılmadı, canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-funding-carry-result.md`.
+- VPS: N/A
+- istek: operator → saklı dönem F1 için okunsun mu kararı
+
+## 2026-12-27 — Funding saklı okuması + fiyat dışı bilgi + birleşik portföy
+- task: operatör isteği | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: F1 saklı dönemde FAIL (%4.94/yıl). Beş yeni sinyal ve birleşik P1 DEV'de koşuldu; P1 Sharpe 1.42 ama DSR 0.75, aday değil. Canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-new-information-result.md`.
+- VPS: N/A
+- ek: P1 saklı dönem okuması PASS (Sharpe 1.06, aylık +1.91 %, düşüş −30 %); emirsiz kayıt aracı `scripts/portfolio_shadow.py` yazıldı.
+- istek: yok (kurulum 2026-12-28'de geri çekildi)
+
+## 2026-12-28 — Portföyün 180 günlük bakışı
+- task: operatör isteği ("Haziran-Kasım'ı aç") | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: 2026-06 → 2026-11 bir kez okundu; P1 (−1.1 %) ve N3 (−0.7 %) elendi. İleri kayıt kurulumu geri çekildi. Rapor: `docs/research/2026-12-28-portfolio-look-result.md`.
+- VPS: N/A
+- istek: yok

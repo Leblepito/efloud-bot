@@ -2,7 +2,7 @@
 
     python tools/binance_archive_panel.py --market futures --start 2020-08 --end 2023-08
 
-Writes open/close/quote_volume/funding parquet files under cache/archive_panel/.
+Writes one parquet file per name in FIELDS files under cache/archive_panel/.
 Delisted symbols are included, because the archive keeps them. Each zip is checked
 against its published SHA-256; a missing month stays NaN, any other error stops.
 Days without volume are dropped: the archive repeats a frozen price after a delisting.
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import io
 import re
 import sys
@@ -26,6 +27,7 @@ import pandas as pd
 
 HOST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
 KLINES = {"futures": "data/futures/um/monthly/klines/", "spot": "data/spot/monthly/klines/"}
+FIELDS = ("open", "high", "low", "close", "quote_volume", "taker_buy_quote", "funding")
 FUNDING = "data/futures/um/monthly/fundingRate/"
 
 
@@ -40,7 +42,7 @@ def fetch(url: str) -> bytes | None:
                 return None
             if attempt == 3:
                 raise
-        except (urllib.error.URLError, TimeoutError):
+        except (OSError, http.client.HTTPException):
             if attempt == 3:
                 raise
 
@@ -67,7 +69,7 @@ def utc_day(stamp: pd.Series) -> pd.DatetimeIndex:
 
 
 def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFrame | None:
-    """Daily open, close, quote_volume and summed funding of one symbol and month.
+    """Daily open, high, low, close, quote_volume and summed funding of one symbol and month.
     Funding is NaN where the archive has none (spot, and some futures months)."""
     k = read_zip(f"{KLINES[market]}{symbol}/1d/{symbol}-1d-{month}.zip", get)
     if k is None:
@@ -79,8 +81,9 @@ def symbol_month(market: str, symbol: str, month: str, get=fetch) -> pd.DataFram
               if str(d) not in have]
     found = [f for f in (read_zip(f"{daily}{d}.zip", get) for d in absent) if f is not None]
     k = pd.concat([f.set_axis(range(f.shape[1]), axis=1) for f in [k, *found]], ignore_index=True)
-    out = pd.DataFrame({"open": k.iloc[:, 1], "close": k.iloc[:, 4],
-                        "quote_volume": k.iloc[:, 7]}).astype(float).set_index(utc_day(k.iloc[:, 0]))
+    out = pd.DataFrame({"open": k.iloc[:, 1], "high": k.iloc[:, 2],
+                        "low": k.iloc[:, 3], "close": k.iloc[:, 4],
+                        "quote_volume": k.iloc[:, 7], "taker_buy_quote": k.iloc[:, 10]}).astype(float).set_index(utc_day(k.iloc[:, 0]))
     out["funding"] = np.nan
     if market == "futures":
         f = read_zip(f"{FUNDING}{symbol}/{symbol}-fundingRate-{month}.zip", get)
@@ -112,16 +115,21 @@ def main(argv=None) -> int:
     ap.add_argument("--market", choices=sorted(KLINES), required=True)
     ap.add_argument("--start", required=True, help="YYYY-MM")
     ap.add_argument("--end", required=True, help="YYYY-MM, inclusive")
+    ap.add_argument("--only", help="comma-separated symbols; default is every listed one")
     ap.add_argument("--exclude", default="docs/research/portfolio_trend_excluded.txt")
     ap.add_argument("--out", default="cache/archive_panel")
+    ap.add_argument("--open-holdout", action="store_true",
+                    help="only after an operator decision recorded in holdout_ledger.jsonl")
     a = ap.parse_args(argv)
-    if a.end > "2026-05":
-        print("refused: 2026-06 and later is the sealed holdout", file=sys.stderr)
+    if a.end > "2026-05" and not a.open_holdout:
+        print("refused: 2026-06 and later is the sealed holdout (--open-holdout)", file=sys.stderr)
         return 3
     lines = Path(a.exclude).read_text(encoding="utf-8").splitlines()
     excluded = {x.split("#")[0].strip() for x in lines} - {""}
     symbols = list_symbols(a.market, excluded)
-    with ThreadPoolExecutor(24) as pool:
+    if a.only:
+        symbols = [s for s in symbols if s in set(a.only.split(","))]
+    with ThreadPoolExecutor(64) as pool:
         months = pool.map(lambda s: listed_months(a.market, s, a.start, a.end), symbols)
         jobs = [(s, m) for s, found in zip(symbols, months) for m in found]
         parts = list(pool.map(lambda j: symbol_month(a.market, *j), jobs))
@@ -133,7 +141,7 @@ def main(argv=None) -> int:
     days = pd.date_range(f"{a.start}-01", pd.Period(a.end, "M").end_time.normalize(), freq="D")
     out = Path(a.out) / f"{a.market}_{a.start}_{a.end}"
     out.mkdir(parents=True, exist_ok=True)
-    for field in ("open", "close", "quote_volume", "funding"):
+    for field in FIELDS:
         pd.DataFrame({s: d[field] for s, d in merged.items()}).reindex(days).to_parquet(
             out / f"{field}.parquet")
     print(f"{len(merged)} symbols, {len(days)} days -> {out}")

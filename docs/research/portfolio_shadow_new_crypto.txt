@@ -1,0 +1,21 @@
+# Crypto contracts first seen in 2026-06..2026-11 (docs/research/2026-12-27-portfolio-shadow-spec.md).
+# Chosen from names and weekend/weekday volume (>= 0.35) only, before any return was read.
+# Every other new symbol of that window is dropped: stocks, ETFs and private companies,
+# including IBIT, BITO, ZCSH, EIDO, OURA, ANTHROPIC and MOONSHOT, which pass the volume rule.
+OUSDT
+SLXUSDT
+CAPUSDT
+ARXUSDT
+BTWUSDT
+哈基米USDT
+牛来USDT
+DOSUSDT
+REUSDT
+PREDICTUSDT
+PONSUSDT
+ZESTUSDT
+MARSCOINUSDT
+GRVTUSDT
+CTUSDT
+GRAMUSDT
+DATAIPUSDT
