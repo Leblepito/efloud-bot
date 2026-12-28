@@ -118,9 +118,11 @@ def main(argv=None) -> int:
     ap.add_argument("--only", help="comma-separated symbols; default is every listed one")
     ap.add_argument("--exclude", default="docs/research/portfolio_trend_excluded.txt")
     ap.add_argument("--out", default="cache/archive_panel")
+    ap.add_argument("--open-holdout", action="store_true",
+                    help="only after an operator decision recorded in holdout_ledger.jsonl")
     a = ap.parse_args(argv)
-    if a.end > "2026-05":
-        print("refused: 2026-06 and later is the sealed holdout", file=sys.stderr)
+    if a.end > "2026-05" and not a.open_holdout:
+        print("refused: 2026-06 and later is the sealed holdout (--open-holdout)", file=sys.stderr)
         return 3
     lines = Path(a.exclude).read_text(encoding="utf-8").splitlines()
     excluded = {x.split("#")[0].strip() for x in lines} - {""}

@@ -120,3 +120,15 @@ def test_only_the_named_symbols_can_be_downloaded(tmp_path, monkeypatch):
     args = ["--market", "spot", "--start", "2022-01", "--end", "2022-01", "--out", str(tmp_path)]
     assert ap.main([*args, "--only", "BUSDT,ZUSDT"]) == 0
     assert seen == ["BUSDT"]
+
+
+def test_holdout_months_need_the_explicit_flag(tmp_path, monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(ap, "list_symbols", lambda *a, **k: seen.append(a) or [])
+    args = ["--market", "futures", "--start", "2026-06", "--end", "2026-11", "--out", str(tmp_path)]
+    assert ap.main(args) == 3 and not seen
+    try:
+        ap.main([*args, "--open-holdout"])
+    except Exception:
+        pass                                  # no symbols: only the gate matters here
+    assert seen
