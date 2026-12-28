@@ -37,6 +37,8 @@ COMBINED = REPO / "docs/research/outputs/2026-12-27-combined-portfolio/dev.json"
 SEALED = ("2023-09-01", "2026-05-31")
 SEALED_PANELS = [Path("cache/archive_sealed") / f"futures_{a}_{b}" for a, b in
                  (("2023-03", "2024-03"), ("2024-04", "2025-04"), ("2025-05", "2026-05"))]
+LOOK = ("2026-06-01", "2026-11-30")
+NEW_CRYPTO = REPO / "docs/research/portfolio_shadow_new_crypto.txt"
 LATE = ("2021-12-19", "2022-10-31")       # first scored day and split of N4 and N5
 
 
@@ -160,6 +162,49 @@ def open_sealed(out: Path) -> int:
     return 0
 
 
+def look_verdict(d: dict) -> str:
+    return "ELIMINATED" if d["compounded"] <= 0 or d["max_drawdown"] <= -0.35 else "STANDS"
+
+
+def kept_columns(old, new, crypto: set[str]) -> list[str]:
+    """Known contracts plus the new ones on the reviewed crypto list."""
+    return sorted(set(old) | (set(new) & crypto))
+
+
+def look(out: Path) -> int:
+    """The one 180-day look on 2026-06..2026-11 (portfolio-shadow spec, appendix)."""
+    if out.exists():
+        print("refused: the window is read once", file=sys.stderr)
+        return 3
+    first, last = LOOK
+    folders = [SEALED_PANELS[-1], SEALED_PANELS[-1].parent / "futures_2026-06_2026-11"]
+    raw = [{f: pd.read_parquet(d / f"{f}.parquet") for f in ap.FIELDS} for d in folders]
+    lines = NEW_CRYPTO.read_text(encoding="utf-8").splitlines()
+    crypto = {x.strip() for x in lines if x.strip() and not x.startswith("#")}
+    names = kept_columns(raw[0]["close"].columns, raw[1]["close"].columns, crypto)
+    m = {f: pd.concat([x[f] for x in raw]).loc[:last].reindex(columns=names) for f in ap.FIELDS}
+    whole_dir = SEALED_PANELS[0].parent / "look_whole"
+    whole_dir.mkdir(exist_ok=True)
+    for f in ("taker_buy_quote", "quote_volume"):
+        m[f].to_parquet(whole_dir / f"{f}.parquet")
+    m |= {"eligible": pt.universe(m["close"], m["quote_volume"]), "atr": sl.atr(m)}
+    run = portfolio(m, "2025-05-01", whole_dir)
+    results = run(1)
+    results = {"P1": average(list(results.values())), **results}
+    report = {"window": LOOK, "symbols": len(names)}
+    for n, r in results.items():
+        net = r.net.loc[first:last]
+        report[n] = score_window(r, first, "2026-08-31", last) | {
+            "compounded": float((1 + net).prod() - 1), "size_curve": size_curve(net),
+            "by_month": {str(k): float((1 + g).prod() - 1) for k, g in net.groupby(net.index.to_period("M"))}}
+    report["double_cost_total"] = float(average(list(run(2).values())).net.loc[first:last].sum())
+    report["verdict"] = {n: look_verdict(report[n]) for n in ("P1", "N3")}
+    text = json.dumps(report, indent=1)
+    out.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0
+
+
 def combined(m: dict) -> dict:
     """P1 of docs/research/2026-12-27-combined-portfolio-spec.md."""
     run = portfolio(m, "2020-08-01")
@@ -210,12 +255,14 @@ def run_all() -> dict:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("stage", choices=("fetch", "run", "combine", "open"))
+    p.add_argument("stage", choices=("fetch", "run", "combine", "open", "look"))
     p.add_argument("--out")
     a = p.parse_args(argv)
     if a.stage == "fetch":
         fetch()
         return 0
+    if a.stage == "look":
+        return look(Path(a.out))
     if a.stage == "open":
         return open_sealed(Path(a.out))
     if a.stage == "combine":

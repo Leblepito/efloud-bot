@@ -54,3 +54,13 @@ def test_sealed_verdict_uses_the_three_fixed_criteria(tmp_path, capsys):
     out = tmp_path / "sealed.json"
     out.write_text("{}")
     assert st.main(["open", "--out", str(out)]) == 3 and "once" in capsys.readouterr().err
+
+
+def test_look_verdict_and_new_symbol_filter(tmp_path, capsys):
+    assert st.look_verdict({"compounded": 0.01, "max_drawdown": -0.34}) == "STANDS"
+    assert st.look_verdict({"compounded": 0.0, "max_drawdown": -0.1}) == "ELIMINATED"
+    assert st.look_verdict({"compounded": 0.2, "max_drawdown": -0.35}) == "ELIMINATED"
+    assert st.kept_columns(["OLD"], ["OLD", "CAP", "TSLA"], {"CAP"}) == ["CAP", "OLD"]
+    out = tmp_path / "look.json"
+    out.write_text("{}")
+    assert st.main(["look", "--out", str(out)]) == 3 and "once" in capsys.readouterr().err
