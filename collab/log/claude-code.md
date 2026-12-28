@@ -584,4 +584,10 @@
 - ne yapıldı: F1 saklı dönemde FAIL (%4.94/yıl). Beş yeni sinyal ve birleşik P1 DEV'de koşuldu; P1 Sharpe 1.42 ama DSR 0.75, aday değil. Canlıya dokunulmadı. Rapor: `docs/research/2026-12-27-new-information-result.md`.
 - VPS: N/A
 - ek: P1 saklı dönem okuması PASS (Sharpe 1.06, aylık +1.91 %, düşüş −30 %); emirsiz kayıt aracı `scripts/portfolio_shadow.py` yazıldı.
-- istek: operator → `docs/runbooks/portfolio-shadow.md` bloğunu VPS'te çalıştır
+- istek: yok (kurulum 2026-12-28'de geri çekildi)
+
+## 2026-12-28 — Portföyün 180 günlük bakışı
+- task: operatör isteği ("Haziran-Kasım'ı aç") | branch/PR: claude/compassionate-pascal-76zqmn | commit: PR'da
+- ne yapıldı: 2026-06 → 2026-11 bir kez okundu; P1 (−1.1 %) ve N3 (−0.7 %) elendi. İleri kayıt kurulumu geri çekildi. Rapor: `docs/research/2026-12-28-portfolio-look-result.md`.
+- VPS: N/A
+- istek: yok

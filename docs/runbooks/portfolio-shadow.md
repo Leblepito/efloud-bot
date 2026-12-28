@@ -1,5 +1,8 @@
 # Portföy ileri kaydı (emir yok)
 
+> **KURMAYIN (2026-12-28).** Kurallar 180 günlük bakışta elendi: `docs/research/2026-12-28-portfolio-look-result.md`. Belge ve araç
+> kayıt için duruyor.
+
 `scripts/portfolio_shadow.py` P1 portföyünün (yeni listelenen short, alıcı payı, düşük oynaklık) **yalnız kâğıt sonucunu**
 tutar. Emir açmaz, motoru ya da borsa adaptörünü import etmez, API anahtarı okumaz. Kurallar ve karar ölçütleri:
 `docs/research/2026-12-27-portfolio-shadow-spec.md`.
